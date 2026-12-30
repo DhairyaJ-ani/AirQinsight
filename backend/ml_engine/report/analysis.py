@@ -24,6 +24,7 @@ from ..config import PRETRAINED_SURFACE_MODEL, DispersionConfig
 from ..dispersion import AdvectionDiffusionSolver
 from ..export import HAZARD_BANDS
 from ..grid import GridSpec, upsample_bilinear
+from ..service import downscale_holdout
 
 log = logging.getLogger(__name__)
 
@@ -38,7 +39,7 @@ HOTSPOT_SMOOTH_PX = 2.0
 HOTSPOT_SEPARATION_PX = 10  # ~2.6 km between reported hotspots
 NEAR_STATION_KM = 6.0
 MIN_TREND_DAYS = 10
-FACTS_VERSION = 6  # bump when the facts change, to recompute cached analyses (2: satellite column, 3-4: anomalies)
+FACTS_VERSION = 9  # bump when the facts change, to recompute cached analyses (2: satellite column, 3-4: anomalies, 7: drivers, 8: ensemble, 9: calibration)
 
 
 def classify_status(area_mean: float, share_above_standard: float) -> str:
@@ -153,12 +154,17 @@ def _hotspots(surface: np.ndarray, grid: GridSpec, static: xr.Dataset | None, st
     return out
 
 
+def people_per_cell(static: xr.Dataset, grid: GridSpec) -> np.ndarray:
+    """Residents in each fine-grid cell, from the stored GHSL counts per 100 m cell."""
+    dx, dy = grid.pixel_size_m()
+    # GHSL marks no-data (open sea) as -200: count no one there.
+    return np.clip(np.nan_to_num(static["population"].values.astype(np.float64), nan=0.0), 0, None) * dx * dy / GHSL_CELL_M2
+
+
 def _population(surface: np.ndarray, grid: GridSpec, static: xr.Dataset | None) -> dict | None:
     if static is None or "population" not in static:
         return None
-    dx, dy = grid.pixel_size_m()
-    # GHSL marks no-data (open sea) as -200: count no one there.
-    people = np.clip(np.nan_to_num(static["population"].values.astype(np.float64), nan=0.0), 0, None) * dx * dy / GHSL_CELL_M2
+    people = people_per_cell(static, grid)
     valid = np.isfinite(surface)
     total = float(people[valid].sum())
     if total <= 0:
@@ -394,6 +400,16 @@ def _anomalies(surface_all: xr.DataArray, t: int, grid: GridSpec, static: xr.Dat
     return found[:MAX_ANOMALIES]
 
 
+def _ensemble(report: dict, date: str) -> dict | None:
+    """The run's downscaling ensemble: weights, accuracy on held-out days, and how far its models differ on ``date``."""
+    e = report.get("ensemble_downscaler")
+    if not e:
+        return None
+    return {"weights": e["weights"], "r2": round(float(e["temporal_holdout_ensemble"]["r2"]), 3),
+            "model_r2": {k: round(float(m["r2"]), 3) for k, m in e["model_holdouts"].items()},
+            "spread_pct": e["spread_pct_by_day"][date]}
+
+
 def _pretrained_accuracy() -> dict:
     path = PRETRAINED_SURFACE_MODEL.with_name(PRETRAINED_SURFACE_MODEL.stem + "_report.json")
     try:
@@ -453,6 +469,18 @@ def _flight_plans(run_dir: Path, facts: dict) -> list[dict]:
     static = xr.load_dataset(static_path, engine="h5netcdf") if static_path.exists() else None
     latest = (facts.get("haze") or {}).get("latest")
     return plans_for(facts, static, facts.get("grid"), latest)
+
+
+def _drivers(run_dir: Path, date: str) -> dict | None:
+    """SHAP drivers of the model's estimate at each hotspot; None when this map cannot be explained."""
+    from ..xai.surface_shap import explain_hotspots  # imports this module
+
+    try:
+        explained = explain_hotspots(run_dir, date)
+    except LookupError as exc:
+        log.info("No drivers for %s: %s", run_dir.name, exc)
+        return None
+    return {k: explained[k] for k in ("base_value", "hotspots")}
 
 
 def _compute_facts(run_dir: Path, date: str, area_name: str = "") -> dict:
@@ -519,12 +547,15 @@ def _compute_facts(run_dir: Path, date: str, area_name: str = "") -> dict:
         "window_stats": {"mean": round(window_mean, 1),
                          "pct_vs_annual": round((window_mean - NAAQS_ANNUAL) / NAAQS_ANNUAL * 100, 1)},
         "hotspots": hotspots,
+        "drivers": _section("drivers", lambda: _drivers(run_dir, str(day.date())), None),
         "population": _section("population", lambda: _population(surface, grid, static), None),
         "forecast": forecast,
         "trend": trend,
         "model": {
             "gapfill_r2": round(float(report["gapfill_holdout"]["all"]["r2"]), 2),
-            "downscale_r2": round(float(report["downscaler"]["temporal_holdout_coarse"]["r2"]), 2),
+            "downscale_r2": round(float(downscale_holdout(report)["r2"]), 2),
+            "ensemble": _ensemble(report, str(day.date())),
+            "calibration": report.get("pretrained_surface_model", {}).get("calibration"),
             **_pretrained_accuracy(),
         },
         "column": column,

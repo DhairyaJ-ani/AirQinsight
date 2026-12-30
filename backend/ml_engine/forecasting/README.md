@@ -1,6 +1,6 @@
 # Hybrid NO₂ Forecasting Engine
 
-Productionized, physics-informed spatiotemporal forecasting engine combining atmospheric advection-diffusion-reaction modeling with a deep ConvLSTM residual correction neural network.
+Productionized, physics-informed spatiotemporal forecasting engine based on atmospheric advection-diffusion-reaction modeling. A ConvLSTM residual correction is included as an experiment and is **switched off by default**, because it scored worse than physics alone (section 1.7).
 
 ```
                            ┌────────────────────────────────────────┐
@@ -11,7 +11,7 @@ Productionized, physics-informed spatiotemporal forecasting engine combining atm
                         ┌──────────────────────┴──────────────────────┐
                         ▼                                             ▼
        ┌─────────────────────────────────┐           ┌─────────────────────────────────┐
-       │     Improved Physics Solver     │           │   ConvLSTM Residual AI Model    │
+       │     Improved Physics Solver     │           │  ConvLSTM Residual (OFF, 1.7)   │
        │                                 │           │                                 │
        │  • Semi-Lagrangian Advection    │           │  • Multi-scale U-Net Encoder    │
        │  • Explicit Laplacian Diffusion │           │  • Static Feature Embedding     │
@@ -99,13 +99,35 @@ $$M_0 = \iint_{\Omega} C_0(x, y) \, dx \, dy, \quad C_{\text{corrected}}(x, y) =
 ---
 
 ### 1.7 ConvLSTM Residual Correction Network
-While the physics solver resolves bulk transport, unmodeled non-linear atmospheric interactions (e.g. boundary layer mixing, microclimates) are captured by the residual neural network:
+While the physics solver resolves bulk transport, unmodeled non-linear atmospheric interactions (e.g. boundary layer mixing, microclimates) were meant to be captured by a residual neural network:
 
 $$\hat{C}(t + k) = \max\Big(0,\, C_{\text{physics}}(t + k) + \Delta_{\text{AI}}(t + k)\Big)$$
 
 The network operates on:
 * **Dynamic sequences** ($10$ channels across sequence length $T=4$): $\text{NO}_2$, $\text{CO}$, $u$, $v$, wind speed, temperature, pressure, humidity, boundary layer height.
 * **Static embeddings** ($7$ channels): DEM elevation, slope, road density, built-up fraction, VIIRS night lights, population, power plant masks.
+
+**Status on the map: off (`use_ai_residual = False`).** Tested on 2026-12-30 with hourly CPCB readings from 35 Mumbai stations (via OpenAQ). A quarter of the stations was hidden at a time and the forecast scored at those (starts from 07:00 to 19:00); the network was retrained on Oct 2025 - Sep 2026 and every row is scored on the same 78 days of Oct - Dec 2026. Error is RMSE in ug/m3, lower is better.
+
+| Forecast | +60 min | +120 min |
+|---|---|---|
+| Physics only | **17.4** | **17.8** |
+| Physics + saved ConvLSTM | 17.6 | 18.0 |
+| Physics + ConvLSTM retrained on real history | 19.0 | 19.2 |
+
+Reasons: the saved checkpoint was trained only on synthetic data, it predicts the whole field on a log scale rather than a residual in ug/m3, and it does not load with the default `ConvLSTMConfig`.
+
+### 1.8 ConvLSTM at CPCB stations (in use: `GET /api/v1/trends/station` and chatbot forecasts)
+`station_convlstm.py` starts from live hourly CPCB readings instead of the satellite map, and forecasts 1, 2, 3 and 6 hours after the latest reading at the stations themselves. Trained on Feb 2025 - Sep 2026; every row below is scored on the same hours of Oct - Dec 2026, which it never saw. RMSE in ug/m3, lower is better.
+
+| Forecast | Mumbai +1 h | +2 h | +3 h | +6 h | Delhi +1 h | +2 h | +3 h | +6 h |
+|---|---|---|---|---|---|---|---|---|
+| Physics from station readings | 16.1 | 16.7 | 17.7 | 19.2 | 23.8 | 25.7 | 27.4 | 30.8 |
+| No change from the last reading | 8.2 | 11.6 | 14.3 | 18.9 | 11.4 | 18.0 | 21.8 | 28.6 |
+| **ConvLSTM** | **8.4** | **10.2** | **11.1** | **12.4** | **11.1** | **14.5** | **15.9** | **18.1** |
+| XGBoost on the same readings (reference, not shipped) | 7.5 | 9.3 | 10.3 | 11.7 | 9.9 | 13.7 | 15.1 | 17.3 |
+
+Limits: only at working stations in Mumbai and Delhi, NO2 only; readings arrive 2-3 hours late, so +3 h and +6 h are the useful horizons.
 
 ---
 

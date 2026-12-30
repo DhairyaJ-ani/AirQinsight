@@ -344,9 +344,9 @@ class ForecastConfig:
     # Earth Engine project (overridden by EE_PROJECT env var at runtime).
     ee_project: str | None = None
 
-    # If True, the ConvLSTM residual is added on top of physics output.
-    # If False, only the physics solver runs (useful for ablation / no-data).
-    use_ai_residual: bool = True
+    # Adds the ConvLSTM output on top of physics. Off: it scored worse than physics alone against
+    # CPCB stations (see README section 1.7).
+    use_ai_residual: bool = False
 
     # If True, log detailed step-by-step timing.
     verbose: bool = False

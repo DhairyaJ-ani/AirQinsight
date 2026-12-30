@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 from pydantic import BaseModel, Field
+
+from ml_engine.report.texts import DRIVER
 
 
 class NodeOverride(BaseModel):
@@ -41,10 +43,25 @@ class SimulatorRunRequest(BaseModel):
     preset_id: str | None = None
 
 
+class Driver(BaseModel):
+    key: Literal[tuple(DRIVER["en"])]
+    shap: float
+
+
+class HotspotDrivers(BaseModel):
+    near: str
+    value: float
+    drivers: list[Driver]
+
+
+class MapDrivers(BaseModel):
+    base_value: float
+    hotspots: list[HotspotDrivers]
+
+
 class SimulatorReportRequest(BaseModel):
     region_name: str = "Mumbai (MMR / Shivaji Park)"
     scenario_name: str = "Custom What-If Policy Intervention"
     impact: dict[str, Any]
-    xai: dict[str, Any]
-    anomalies: list[dict[str, Any]] = Field(default_factory=list)
     policy_changes: dict[str, float] = Field(default_factory=dict)
+    drivers: MapDrivers | None = None

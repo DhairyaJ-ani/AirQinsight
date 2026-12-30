@@ -48,7 +48,8 @@ INTENT_KEYWORDS: dict[str, list[str]] = {
     "forecast":   ["forecast", "predict", "prediction", "future", "trend", "upcoming", "next hour", "next day"],
     "report":     ["report", "pdf", "generate report", "analysis report", "document"],
     "hotspot":    ["hotspot", "source", "pinpoint", "attribution", "pollution source", "factory", "industrial"],
-    "analysis":   ["analysis", "analyse", "analyze", "compare", "standard", "naaqs", "who standard"],
+    "analysis":   ["analysis", "analyse", "analyze", "compare", "standard", "naaqs", "who standard",
+                   "what if", "what-if", "simulat", "scenario"],
     "greeting":   ["hello", "hi", "hey", "good morning", "good afternoon", "good evening", "namaste"],
     "help":       ["help", "what can you do", "capabilities", "features", "how to use"],
 }
@@ -84,6 +85,8 @@ def _detect_intent(text: str) -> str:
 
     # Action tasks take priority over conversational intents
     action_tasks = [t for t in ("downscale", "forecast", "report", "hotspot", "analysis") if t in scores]
+    if set(action_tasks) == {"hotspot", "analysis"}:  # "what if we shut industrial plants": the analysis lists hotspots
+        return "analysis"
     if len(action_tasks) > 1:
         return "multi_task"
     if len(action_tasks) == 1:

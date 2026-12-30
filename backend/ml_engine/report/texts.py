@@ -232,6 +232,33 @@ SOURCE = {
            "dense_urban": "दाट शहरी व व्यावसायिक क्रियाकलाप", "background": "सामान्य शहरी पार्श्वभूमी"},
 }
 
+# Drivers of the ground-level model (groups of its inputs, see ml_engine.xai.surface_shap)
+DRIVER = {
+    "en": {"satellite": "Satellite NO₂ signal", "roads": "Road density", "urban": "Buildings and night lights",
+           "population": "Population density", "power_plants": "Power plants nearby", "wind": "Wind",
+           "mixing": "Air mixing height", "weather": "Temperature, sun, rain, pressure", "calendar": "Day of the week",
+           "terrain": "Terrain"},
+    "hi": {"satellite": "उपग्रह का NO₂ संकेत", "roads": "सड़कों का घनत्व", "urban": "इमारतें और रात की रोशनी",
+           "population": "जनसंख्या घनत्व", "power_plants": "पास के बिजली संयंत्र", "wind": "हवा",
+           "mixing": "वायु मिश्रण की ऊँचाई", "weather": "तापमान, धूप, वर्षा, दाब", "calendar": "सप्ताह का दिन",
+           "terrain": "भू-आकृति"},
+    "mr": {"satellite": "उपग्रहाचा NO₂ संकेत", "roads": "रस्त्यांची घनता", "urban": "इमारती आणि रात्रीचे दिवे",
+           "population": "लोकसंख्येची घनता", "power_plants": "जवळील वीज प्रकल्प", "wind": "वारा",
+           "mixing": "हवेच्या मिश्रणाची उंची", "weather": "तापमान, ऊन, पाऊस, दाब", "calendar": "आठवड्याचा दिवस",
+           "terrain": "भूरचना"},
+}
+DRIVER_TXT = {
+    "en": {"h": "Why the Model Shows High Values Here", "up": "Raises the estimate (µg/m³)", "down": "Lowers the estimate (µg/m³)",
+           "note": "SHAP values of the ground-level model for this date, relative to its average of {base} µg/m³. They show what "
+                   "the model relied on; they are not measured emission shares."},
+    "hi": {"h": "मॉडल यहाँ अधिक मान क्यों दिखाता है", "up": "अनुमान बढ़ाते हैं (µg/m³)", "down": "अनुमान घटाते हैं (µg/m³)",
+           "note": "इस तिथि के लिए भू-स्तर मॉडल के SHAP मान, उसके औसत {base} µg/m³ की तुलना में। ये बताते हैं कि मॉडल किन बातों पर "
+                   "निर्भर रहा; ये उत्सर्जन के मापे गए हिस्से नहीं हैं।"},
+    "mr": {"h": "मॉडेल येथे जास्त मूल्ये का दाखवते", "up": "अंदाज वाढवतात (µg/m³)", "down": "अंदाज कमी करतात (µg/m³)",
+           "note": "या दिनांकासाठी भू-स्तर मॉडेलची SHAP मूल्ये, त्याच्या {base} µg/m³ सरासरीच्या तुलनेत. मॉडेल कशावर अवलंबून होते ते ही "
+                   "मूल्ये दाखवतात; हे उत्सर्जनाचे मोजलेले वाटे नाहीत."},
+}
+
 SUMMARY = {
     "en": "On {date}, the average ground-level {no2} across {area} was {mean} {ug}, {pct}% {dir} the national "
           "24-hour standard of 80 {ug} (status: {status}). {share}% of the area exceeded the standard, and the "
@@ -386,21 +413,21 @@ RECOMMENDATIONS = {
 }
 METHOD = {
     "en": "Maps are produced by the {no2} ML engine from Sentinel-5P satellite data (cloud gaps filled by a Random "
-          "Forest, downscaled to about {res} m with XGBoost) and converted to ground-level concentrations by a model "
+          "Forest, downscaled to about {res} m with {downscaler}) and converted to ground-level concentrations by a model "
           "trained on 212 CPCB stations in 115 cities. On cities it never saw, this model explains about {r2}% of the "
           "variation, with a typical error of ±{rmse} {ug} for a single day at a single location. Use the values for "
           "patterns, hotspots and trends rather than as exact measurements, and confirm critical findings with ground "
           "monitoring. Standards: CPCB NAAQS {no2} 24-hour 80 {ug}, annual 40 {ug}; WHO 2021 24-hour guideline 25 {ug}. "
           "Population: GHSL. Forecast: advection–diffusion model with the day's ERA5 wind.",
     "hi": "मानचित्र {no2} ML इंजन द्वारा Sentinel-5P उपग्रह डेटा से बनाए गए हैं (बादलों से खाली हिस्से Random Forest से भरे गए, "
-          "XGBoost से लगभग {res} मी. तक सूक्ष्म किए गए) और 115 शहरों के 212 CPCB स्टेशनों पर प्रशिक्षित मॉडल द्वारा ज़मीनी "
+          "{downscaler} से लगभग {res} मी. तक सूक्ष्म किए गए) और 115 शहरों के 212 CPCB स्टेशनों पर प्रशिक्षित मॉडल द्वारा ज़मीनी "
           "स्तर की सांद्रता में बदले गए। जिन शहरों को मॉडल ने कभी नहीं देखा, वहाँ यह लगभग {r2}% उतार-चढ़ाव समझाता है, और किसी "
           "एक स्थान पर एक दिन के लिए सामान्य त्रुटि ±{rmse} {ug} है। मानों का उपयोग सटीक माप के बजाय पैटर्न, हॉटस्पॉट और "
           "रुझानों के लिए करें, और गंभीर निष्कर्षों की पुष्टि ज़मीनी निगरानी से करें। मानक: CPCB NAAQS {no2} 24-घंटे 80 {ug}, "
           "वार्षिक 40 {ug}; WHO 2021 24-घंटे दिशानिर्देश 25 {ug}। जनसंख्या: GHSL। पूर्वानुमान: उस दिन की ERA5 हवा के साथ "
           "एडवेक्शन–डिफ्यूज़न मॉडल।",
     "mr": "नकाशे {no2} ML इंजिनद्वारे Sentinel-5P उपग्रह माहितीवरून तयार केले आहेत (ढगांमुळे रिकामे भाग Random Forest ने "
-          "भरले, XGBoost ने सुमारे {res} मी. पर्यंत सूक्ष्म केले) आणि 115 शहरांतील 212 CPCB स्थानकांवर प्रशिक्षित मॉडेलद्वारे "
+          "भरले, {downscaler} ने सुमारे {res} मी. पर्यंत सूक्ष्म केले) आणि 115 शहरांतील 212 CPCB स्थानकांवर प्रशिक्षित मॉडेलद्वारे "
           "जमिनीलगतच्या सांद्रतेत रूपांतरित केले आहेत. मॉडेलने कधीही न पाहिलेल्या शहरांमध्ये ते सुमारे {r2}% चढ-उतार स्पष्ट "
           "करते, आणि एका ठिकाणी एका दिवसासाठी सामान्य त्रुटी ±{rmse} {ug} आहे. मूल्यांचा वापर अचूक मोजमापाऐवजी नमुने, "
           "हॉटस्पॉट आणि कल यांसाठी करा, आणि गंभीर निष्कर्षांची खात्री जमिनीवरील देखरेखीने करा. मानके: CPCB NAAQS {no2} "
@@ -769,7 +796,22 @@ def notice_text(notice: dict, lang: str) -> str:
     return T[lang][key].format(requested=fmt_date(notice["requested_date"], lang), used=used, reason=reason)
 
 
+CALIBRATION = {
+    "en": " In this city the values are multiplied by {factor} to match {n} CPCB stations; at stations and periods "
+          "left out of that fit, the typical error is ±{rmse} {ug} and the average offset {bias} {ug}.",
+    "hi": " इस शहर में मानों को {n} CPCB स्टेशनों से मिलाने के लिए {factor} से गुणा किया गया है; जो स्टेशन और अवधियाँ इसमें शामिल नहीं थीं, "
+          "वहाँ सामान्य त्रुटि ±{rmse} {ug} और औसत अंतर {bias} {ug} है।",
+    "mr": " या शहरात मूल्ये {n} CPCB स्थानकांशी जुळवण्यासाठी {factor} ने गुणली आहेत; यात न वापरलेल्या स्थानकांवर आणि कालावधींत "
+          "सामान्य त्रुटी ±{rmse} {ug} आणि सरासरी फरक {bias} {ug} आहे.",
+}
+
+
 def method_text(facts: dict, lang: str) -> str:
     m = facts["model"]
-    return METHOD[lang].format(no2=NO2, ug=UG, res=facts["data"]["resolution_m"],
+    downscaler = "XGBoost + Random Forest + LightGBM" if m.get("ensemble") else "XGBoost"
+    text = METHOD[lang].format(no2=NO2, ug=UG, res=facts["data"]["resolution_m"], downscaler=downscaler,
                                r2=f"{(m['unseen_city_r2'] or 0) * 100:.0f}", rmse=m["rmse"] or "—")
+    if c := m.get("calibration"):
+        after = c["validation"]["after"]
+        text += CALIBRATION[lang].format(ug=UG, factor=c["factor"], n=c["stations"], rmse=after["rmse"], bias=after["bias"])
+    return text

@@ -60,10 +60,10 @@ class DroneResult(TypedDict, total=False):
     deploy: bool
     flight_plans: list[dict[str, Any]]
     haze_summary: dict[str, Any] | None
-    vlos_ok: bool
-    airspace_ok: bool
-    battery_ok: bool
-    weather_ok: bool
+    vlos_ok: bool | None                    # None: not checked
+    airspace_ok: bool | None
+    battery_ok: bool | None
+    weather_ok: bool | None
     decision_reason: str
     evidence: list[str]
     pollutant: str
@@ -101,34 +101,23 @@ class XAIResult(TypedDict, total=False):
 
 
 class SimulatorResult(TypedDict, total=False):
-    """Output of the Simulator Agent (What-If Scenarios)."""
+    """Output of the Simulator Agent (What-If Scenarios); only ``evidence`` when there is no map to simulate."""
     scenario_name: str
-    scenario_params: dict[str, Any]
-    baseline_peak_no2: float
-    simulated_peak_no2: float
-    peak_no2_change_ugm3: float
-    peak_no2_change_pct: float
-    baseline_exposed_pop: int
-    simulated_exposed_pop: int
-    exposed_pop_change: int
-    plume_displacement_km: float
-    plume_heading_deg: float
-    compliance_improved: bool
+    request: dict[str, Any]                   # the simulator request that gave ``impact``; the card re-runs it
+    estimated: bool                           # cloudy day: the map is the model's gap-filled estimate
+    impact: dict[str, Any]
     executive_summary: str
     policy_recommendation: str
     evidence: list[str]
 
 
 class EnsembleConfidenceResult(TypedDict, total=False):
-    """Output of the Ensemble Confidence Node."""
-    confidence_score: float                   # 0.0 - 1.0 (e.g. 0.94)
-    confidence_label: str                     # "High (94%)" | "Moderate"
-    disagreement_ugm3: float                  # Model standard deviation across models
-    model_agreement: str                      # "High Agreement across XGBoost, RF, LightGBM"
-    model_weights: dict[str, float]           # {"xgboost": 0.5, "random_forest": 0.3, "lightgbm": 0.2}
+    """Output of the Ensemble Node: the measured figures of the downscaling ensemble behind the map; empty without one."""
+    weights: dict[str, float]                 # {"xgboost": 0.5, "random_forest": 0.3, "lightgbm": 0.2}
+    r2: float                                 # ensemble on held-out days
+    model_r2: dict[str, float]                # each model alone on the same days
+    spread_pct: float                         # how far the models differ on the map's day, % of the mean
     evidence: list[str]
-    pollutant: str
-    model_capability: str                     # from pollutant registry
 
 
 class MissionBrief(TypedDict, total=False):

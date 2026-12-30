@@ -9,6 +9,9 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+import pandas as pd
+from fastapi import HTTPException
+
 from app.agent.state import AgentState
 
 log = logging.getLogger("agent.tools")
@@ -75,25 +78,30 @@ async def run_downscale(state: AgentState) -> dict[str, Any]:
 
 
 async def run_forecast(state: AgentState) -> dict[str, Any]:
-    """Call the trends service for spatiotemporal forecast."""
-    from app.services import trends_service
+    """24-hour physics forecast from the area's ground-level map of a past day (the stored maps the analysis uses)."""
+    from app.agent.validators import live_city
+    from app.services import reports_service
+    from ml_engine.service import cached_runs
 
-    bbox_tuple = _bbox_parts(state.get("bbox"))
-    timestamp = state.get("observation_date", "")
-    interval = 30  # default 30-min intervals
-
-    duration = state.get("forecast_duration")
-    if duration and duration in (60, 90, 120):
-        interval = duration
+    if live_city(state):  # forecast_agent answers with the live station forecast instead
+        return {"status": "skipped"}
+    box = _bbox_parts(state.get("bbox"))
+    bbox = ",".join(str(v) for v in box)
+    date = state.get("observation_date", "")
+    location = state.get("location", "Region")
 
     try:
-        result = await trends_service.get_spatial_forecast(
-            _supabase(), _demo_user()["id"], bbox_tuple, timestamp or None, interval
-        )
+        try:
+            facts = await reports_service.analyse_area(location, bbox, date, city=location)
+        except HTTPException:
+            if not cached_runs(box, pd.Timestamp(date[:10])):
+                raise
+            facts = await reports_service.analyse_area(location, bbox, date)  # a stored map of this smaller box
         return {
             "status": "success",
             "type": "forecast",
-            "data": result.model_dump() if hasattr(result, "model_dump") else dict(result),
+            "data": {**facts["forecast"], "map_date": facts["date"], "requested_date": date[:10],
+                     "map_bbox": facts["area"]["bbox"]},
         }
     except Exception as exc:  # noqa: BLE001
         log.error("Forecast tool error: %s", exc)

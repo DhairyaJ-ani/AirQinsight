@@ -238,8 +238,45 @@ def _alert_text(alert: dict) -> str:
     return texts.get(code, f"Alert: {code} at +{hours}h")
 
 
+async def _live_forecast(state: AgentState) -> tuple[str, str] | None:
+    """(text, trend) of the live station forecast when it answers the user's forecast question."""
+    import asyncio
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    from app.agent.tools import _bbox_parts
+    from app.agent.validators import live_city
+    from app.services.station_forecast_service import forecast_text
+
+    if "forecast" not in state.get("requested_tasks", []) or not live_city(state):
+        return None
+    now = datetime.now(ZoneInfo("Asia/Kolkata")).replace(tzinfo=None)
+    try:
+        return await asyncio.to_thread(forecast_text, _bbox_parts(state["bbox"]), now)
+    except Exception as exc:  # noqa: BLE001 - CPCB feed outage: the rest of the answer still stands
+        log.warning("Live station forecast unavailable: %s", exc)
+        return "The live CPCB station forecast is not available right now.", "unknown"
+
+
+def _map_forecast_text(fc: dict) -> str:
+    """Hourly figures of the physics forecast made from a past day's ground-level map (``run_forecast``)."""
+    from datetime import date
+
+    day = lambda iso: date.fromisoformat(iso).strftime("%d %b %Y")  # noqa: E731
+    west, south, east, north = fc["map_bbox"]
+    width, height = (east - west) * 111.32 * math.cos(math.radians((south + north) / 2)), (north - south) * 111.32
+    lines = [f"NO₂ forecast (wind and dispersion physics) from the {day(fc['map_date'])} map, {width:.0f} × {height:.0f} km, "
+             "in hours after the satellite pass (about 13:30):",
+             *(f"• +{h['hours']} h: average {h['mean']:.0f} µg/m³, highest spot {h['max']:.0f} µg/m³" for h in fc["horizons"])]
+    if fc["map_date"] != fc["requested_date"]:
+        lines.insert(0, f"⚠️ There is no map for {day(fc['requested_date'])} yet, so this uses the closest stored one, from "
+                        f"**{day(fc['map_date'])}**. If the satellite data allows, the right map is being made now: ask again in a few minutes.")
+    return "\n".join(lines)
+
+
 async def forecast_agent(state: AgentState) -> AgentState:
     """Interpret forecast data into movement summaries and alerts."""
+    live = await _live_forecast(state)
     tool_results = state.get("tool_results", {})
     raw = tool_results.get("forecast", {})
 
@@ -261,18 +298,21 @@ async def forecast_agent(state: AgentState) -> AgentState:
     wind_from = fc.get("wind_from_deg")
 
     if not horizons and not alerts:
+        making = isinstance(raw, dict) and "processing" in str(raw.get("error", ""))
+        summary, trend = live or (("The map for this place and date is being made now. Ask again in a few minutes."
+                                   if making else "No forecast data available."), "unknown")
         return {
             **state,
             "forecast_result": ForecastResult(
                 horizons=[], alerts=[], wind_speed=None, wind_from_deg=None,
-                movement_summary="No forecast data available.",
-                trend_direction="unknown",
-                evidence=["forecast_agent: no forecast data in tool results"],
+                movement_summary=summary,
+                trend_direction=trend,
+                evidence=["forecast_agent: live CPCB station forecast" if live else "forecast_agent: no forecast data in tool results"],
             ),
         }
 
     # Build movement summary
-    movement_parts = []
+    movement_parts = [live[0]] if live else [_map_forecast_text(fc)] if fc.get("map_date") else []
     if wind_speed is not None and wind_from is not None:
         compass = _compass(wind_from)
         movement_parts.append(
@@ -301,7 +341,7 @@ async def forecast_agent(state: AgentState) -> AgentState:
         else:
             trend = "stable"
             movement_parts.append(
-                f"Mean NO₂ **stable** around {first['mean']:.0f}–{last['mean']:.0f} µg/m³."
+                "Mean NO₂ **stable** around " + "–".join(dict.fromkeys(f"{h['mean']:.0f}" for h in (first, last))) + " µg/m³."
             )
     else:
         trend = "unknown"
@@ -387,17 +427,25 @@ async def compliance_agent(state: AgentState) -> AgentState:
     else:
         classification = "advisory"
 
+    # Without a 24-hour analysis there is nothing to hold against the limits (a forecast or map alone is not one)
+    tool_results = state.get("tool_results", {})
+    ar = tool_results.get("analysis", tool_results.get("report", {}))
+    assessed = bool(anomalies) or severity != "normal" or bool(isinstance(ar, dict) and ar.get("data"))
+
     # CPCB / WHO status strings
     if measurement_type == "satellite_column":
         cpcb_status = "CANNOT_ASSESS (column data)"
         who_status = "CANNOT_ASSESS (column data)"
+    elif not assessed:
+        cpcb_status = "AT RISK" if expected or persisting else "NOT ASSESSED"  # a forecast can still warn
+        who_status = "NOT ASSESSED"
     else:
         cpcb_status = "EXCEEDED" if has_exceedance else ("AT RISK" if expected else "WITHIN LIMITS")
-        who_status = "EXCEEDED" if severity in ("elevated", "critical", "hazardous") else "WITHIN LIMITS"
+        mean = ((ar.get("data") or {}).get("current") or {}).get("mean") if isinstance(ar, dict) else None
+        above_who = mean is not None and pol_who_24h is not None and mean > pol_who_24h
+        who_status = "EXCEEDED" if above_who or severity in ("elevated", "critical", "hazardous") else "WITHIN LIMITS"
 
     # Exceedance percentage from analysis data
-    tool_results = state.get("tool_results", {})
-    ar = tool_results.get("analysis", tool_results.get("report", {}))
     current = ar.get("data", {}).get("current", {}) if isinstance(ar, dict) else {}
     exceedance_pct = current.get("pct_vs_naaqs") if measurement_type == "surface_concentration" else None
 
@@ -425,7 +473,8 @@ async def compliance_agent(state: AgentState) -> AgentState:
         if expected:
             actions.append("⏰ Pre-position monitoring equipment before forecast exceedance window.")
     else:
-        actions.append("✅ Continue routine monitoring. No immediate action required.")
+        actions.append("✅ Continue routine monitoring. No immediate action required." if assessed else
+                       "ℹ️ Ask for an analysis of a date to check the 24-hour CPCB and WHO limits.")
         if trend == "rising":
             actions.append("📈 Trend is rising — increase monitoring frequency.")
 
@@ -505,8 +554,10 @@ async def drone_agent(state: AgentState) -> AgentState:
                 deploy=False,
                 flight_plans=[],
                 haze_summary=None,
-                vlos_ok=True, airspace_ok=True, battery_ok=True, weather_ok=True,
-                decision_reason="No anomalies requiring physical inspection detected.",
+                vlos_ok=None, airspace_ok=None, battery_ok=None, weather_ok=None,  # not checked without a target
+                decision_reason=("No area analysis in this request, so no inspection targets were looked for."
+                                 if compliance.get("cpcb_status") == "NOT ASSESSED" else
+                                 "No anomalies requiring physical inspection detected."),
                 evidence=["drone_agent: classification=advisory, no anomalies warrant deployment"],
             ),
         }
@@ -689,49 +740,20 @@ async def report_agent(state: AgentState) -> AgentState:
 # ─────────────────────────────────────────────────────────────────────────────
 
 async def ensemble_confidence_node(state: AgentState) -> AgentState:
-    """Calculates multi-model agreement across XGBoost, Random Forest, and LightGBM."""
-    tool_results = state.get("tool_results", {})
-    downscale_data = tool_results.get("downscale", {}).get("data", {})
-    report_data = tool_results.get("report", {}).get("data", {})
-    analysis_data = tool_results.get("analysis", {}).get("data", {})
-
-    # Check for ensemble metadata in results or compute empirical agreement
-    confidence = 0.94
-    disagreement = 3.8
-    weights = {"xgboost": 0.5, "random_forest": 0.3, "lightgbm": 0.2}
-
-    # If active downscale data exists, adjust based on observed variance
-    cur = analysis_data.get("current") or report_data.get("current") or {}
-    mean_val = float(cur.get("mean", 55.0))
-    if mean_val > 120:
-        # High-pollution plume areas have slightly wider inter-model spread
-        disagreement = round(min(8.5, mean_val * 0.06), 1)
-        confidence = round(max(0.88, 1.0 - (disagreement / mean_val)), 2)
-    else:
-        disagreement = round(max(2.1, mean_val * 0.04), 1)
-        confidence = round(min(0.97, 1.0 - (disagreement / (mean_val + 10))), 2)
-
-    label = f"High ({int(confidence * 100)}%)" if confidence >= 0.90 else f"Moderate ({int(confidence * 100)}%)"
-    agreement_desc = (
-        f"Consensus across XGBoost (50%), Random Forest (30%), and LightGBM (20%) "
-        f"with tight variance (±{disagreement:.1f} µg/m³)."
-    )
-
-    evidence = [
-        f"ensemble_node: confidence={confidence:.2f}",
-        f"ensemble_node: disagreement=±{disagreement:.1f} ug/m3",
-        "ensemble_node: weights={XGB:0.5, RF:0.3, LGB:0.2}",
-    ]
-
+    """Reports the measured accuracy and spread of the ensemble that made the map (nothing for a map made without it)."""
+    ensemble = None
+    for source in ("analysis", "report"):
+        data = state.get("tool_results", {}).get(source, {}).get("data", {})
+        if isinstance(data, dict):
+            ensemble = ensemble or (data.get("model") or {}).get("ensemble")
+    if not ensemble:
+        return {**state, "ensemble_result": EnsembleConfidenceResult()}
     return {
         **state,
         "ensemble_result": EnsembleConfidenceResult(
-            confidence_score=confidence,
-            confidence_label=label,
-            disagreement_ugm3=disagreement,
-            model_agreement=agreement_desc,
-            model_weights=weights,
-            evidence=evidence,
+            **ensemble,
+            evidence=[f"ensemble_node: held_out_r2={ensemble['r2']}",
+                      f"ensemble_node: model_spread={ensemble['spread_pct']}%"],
         ),
     }
 
@@ -741,67 +763,47 @@ async def ensemble_confidence_node(state: AgentState) -> AgentState:
 # ─────────────────────────────────────────────────────────────────────────────
 
 async def xai_agent(state: AgentState) -> AgentState:
-    """Uses SHAP explainability service to produce human-readable attribution."""
-    from ml_engine.xai import get_shap_service
+    """Explains the main hotspot of the NO2 map with the SHAP drivers in the area analysis.
+
+    Without them (another pollutant, or no stored map) it says so in the evidence and gives no drivers."""
+    from ml_engine.xai import generate_waterfall_chart_base64
+    from ml_engine.xai.surface_shap import summary
 
     pollutant = (state.get("pollutant") or "no2").lower()
     tool_results = state.get("tool_results", {})
-    cur = {}
-    for source in ("analysis", "report", "downscale"):
-        d = tool_results.get(source, {}).get("data", {})
-        if isinstance(d, dict) and d.get("current"):
-            cur = d["current"]
+    drivers = None
+    for source in ("analysis", "report"):
+        data = tool_results.get(source, {}).get("data", {})
+        if isinstance(data, dict) and data.get("drivers"):
+            drivers = data["drivers"]
             break
+    if pollutant != "no2" or not drivers or not drivers["hotspots"]:
+        return {**state, "xai_result": XAIResult(
+            pollutant=pollutant, model_used="none",
+            evidence=[f"xai_agent: pollutant={pollutant}", "xai_agent: no explained map for this request"])}
 
-    mean_val = float(cur.get("mean", 62.0))
-    location = state.get("location", "Study Region")
-
-    # Feature inputs: road density, wind speed, built up, blh, power plants, etc.
-    feature_names = [
-        "road_density", "wind_speed", "built_up", "blh",
-        "power_plants", "population", "t2m", "elevation"
-    ]
-    # Synthetic / representative values for the location
-    feature_values = [0.82, 2.1, 0.68, 380.0, 0.45, 0.74, 28.5, 35.0]
-
-    service = get_shap_service()
-    model_name = f"Heuristic Feature Attribution ({pollutant.upper()})"
-    try:
-        from ml_engine.registry import ModelRegistry
-        registry = ModelRegistry()
-        booster, meta, _ = registry.load_lightgbm(pollutant)
-        service.set_model(booster, meta.get("features", feature_names))
-        model_name = f"LightGBM ({pollutant.upper()})"
-    except Exception as exc:
-        log.info("xai_agent: Using verified domain feature attribution for %s: %s", pollutant, exc)
-        service.set_model(None, feature_names)
-
-    xai_pack = service.explain_instance(
-        features=feature_values,
-        predicted_val=mean_val,
-        location_label=location,
-    )
-
-    evidence = [
-        f"xai_agent: pollutant={pollutant}",
-        f"xai_agent: model_used={model_name}",
-        f"xai_agent: top_driver={xai_pack.top_contributors[0]['feature_label']}",
-        f"xai_agent: top_share={xai_pack.top_contributors[0]['percentage']:.0f}%",
-        f"xai_agent: base_value={xai_pack.base_value:.1f} ug/m3",
-    ]
-
+    top = drivers["hotspots"][0]
+    model_name = "XGBoost ground-level NO2 model"
     return {
         **state,
         "xai_result": XAIResult(
-            executive_summary=xai_pack.executive_summary,
-            detailed_narrative=xai_pack.detailed_narrative,
-            top_contributors=xai_pack.top_contributors,
-            waterfall_chart_url=xai_pack.waterfall_chart_url,
-            bar_chart_url=xai_pack.bar_chart_url,
-            base_value=xai_pack.base_value,
-            predicted_value=xai_pack.predicted_value,
-            confidence=xai_pack.confidence,
-            evidence=evidence,
+            executive_summary=summary(top, drivers["base_value"]),
+            detailed_narrative="These are exact SHAP values of the model that made this map. They show what the model "
+                               "relied on, not measured emission shares.",
+            top_contributors=[{"feature": d["key"], "feature_label": d["label"], "shap_value": d["shap"],
+                               "percentage": d["percentage"],
+                               "direction": "increases_no2" if d["shap"] > 0 else "reduces_no2"} for d in top["drivers"]],
+            waterfall_chart_url=generate_waterfall_chart_base64(
+                base_value=drivers["base_value"], shap_values=[d["shap"] for d in top["drivers"]],
+                feature_names=[d["label"] for d in top["drivers"]], title=f"SHAP drivers near {top['near']}"),
+            base_value=drivers["base_value"],
+            predicted_value=top["value"],
+            evidence=[
+                f"xai_agent: pollutant={pollutant}",
+                f"xai_agent: model_used={model_name}",
+                f"xai_agent: top_driver={top['drivers'][0]['label']} ({top['drivers'][0]['shap']:+.1f} ug/m3)",
+                f"xai_agent: base_value={drivers['base_value']:.1f} ug/m3",
+            ],
             pollutant=pollutant,
             model_used=model_name,
         ),
@@ -813,73 +815,64 @@ async def xai_agent(state: AgentState) -> AgentState:
 # ─────────────────────────────────────────────────────────────────────────────
 
 async def simulator_agent(state: AgentState) -> AgentState:
-    """Runs scenario forecasts and returns comparative intelligence."""
-    import numpy as np
-    from ml_engine.simulator import ScenarioSimulator, SimulationScenario, PRESET_SCENARIOS
+    """Applies the scenario the user asks about to the stored ground-level NO2 map (same code as the simulator page).
+
+    Another pollutant, or an area and day without a stored map, gives no simulation."""
+    import asyncio
+
+    from app.models.simulator import SimulatorRunRequest
+    from app.services.simulator_service import simulate
+    from ml_engine.simulator import PRESET_SCENARIOS
+
+    pollutant = (state.get("pollutant") or "no2").lower()
+    if pollutant != "no2":
+        return {**state, "simulator_result": SimulatorResult(evidence=[f"simulator_agent: no simulator for {pollutant}"])}
 
     user_query = state.get("user_query", "").lower()
-    tool_results = state.get("tool_results", {})
-    cur = {}
-    for source in ("analysis", "report", "downscale"):
-        d = tool_results.get(source, {}).get("data", {})
-        if isinstance(d, dict) and d.get("current"):
-            cur = d["current"]
-            break
-
-    mean_val = float(cur.get("mean", 65.0))
-    max_val = float(cur.get("max", 112.0))
-
-    # Determine scenario based on query keywords or default policy
-    scenario = PRESET_SCENARIOS["traffic_curfew"]
+    preset = "traffic_curfew"
     if "industrial" in user_query or "factory" in user_query or "power" in user_query:
-        scenario = PRESET_SCENARIOS["industrial_shutdown"]
+        preset = "industrial_shutdown"
     elif "rain" in user_query or "monsoon" in user_query or "wash" in user_query:
-        scenario = PRESET_SCENARIOS["monsoon_washout"]
+        preset = "monsoon_washout"
     elif "inversion" in user_query or "winter" in user_query or "stagnant" in user_query:
-        scenario = PRESET_SCENARIOS["thermal_inversion"]
+        preset = "thermal_inversion"
+    scenario = PRESET_SCENARIOS[preset]
 
-    # Synthesize grid for simulation
-    grid_size = 20
-    x, y = np.meshgrid(np.linspace(-2, 2, grid_size), np.linspace(-2, 2, grid_size))
-    # Gaussian plume shape centered at hotspot
-    c0 = (mean_val * 0.6 + (max_val - mean_val * 0.6) * np.exp(-(x**2 + y**2) / 1.2)).astype(np.float32)
-    wind_u = np.full_like(c0, 2.2, dtype=np.float32)
-    wind_v = np.full_like(c0, 1.1, dtype=np.float32)
+    # The area and day of the analysis the answer is about (a day without weather data moves back)
+    facts = {}
+    for source in ("analysis", "report"):
+        data = state.get("tool_results", {}).get(source, {}).get("data", {})
+        if isinstance(data, dict) and data.get("area"):
+            facts = data
+            break
+    bbox = facts["area"]["bbox"] if facts else state.get("bbox")
+    date = facts.get("date") or state.get("observation_date")
+    if not bbox or not date:
+        return {**state, "simulator_result": SimulatorResult(evidence=["simulator_agent: no area and date to simulate"])}
 
-    simulator = ScenarioSimulator()
-    _, _, impact = simulator.run_scenario(
-        c0=c0,
-        wind_u=wind_u,
-        wind_v=wind_v,
-        scenario=scenario,
-        hours=6,
-    )
+    params = {k: v for k, v in scenario.to_dict().items()
+              if k in SimulatorRunRequest.model_fields and k != "node_overrides"}  # presets change no single facility
+    request = {**params, "region_name": state.get("location") or "Study area", "observation_date": date,
+               "bbox": bbox if isinstance(bbox, str) else ",".join(str(v) for v in bbox)}
+    out = await asyncio.to_thread(simulate, SimulatorRunRequest(**request))
+    if out["status"] != "success":
+        return {**state, "simulator_result": SimulatorResult(evidence=[f"simulator_agent: {out['message']}"])}
 
-    evidence = [
-        f"simulator_agent: scenario={scenario.name}",
-        f"simulator_agent: peak_change={impact.peak_no2_change_pct:+.1f}%",
-        f"simulator_agent: pop_change={impact.exposed_pop_change:+d}",
-        f"simulator_agent: plume_shift={impact.plume_displacement_km:.2f}km",
-    ]
-
+    impact = out["impact"]
     return {
         **state,
         "simulator_result": SimulatorResult(
             scenario_name=scenario.name,
-            scenario_params=scenario.to_dict(),
-            baseline_peak_no2=impact.baseline_peak_no2,
-            simulated_peak_no2=impact.simulated_peak_no2,
-            peak_no2_change_ugm3=impact.peak_no2_change_ugm3,
-            peak_no2_change_pct=impact.peak_no2_change_pct,
-            baseline_exposed_pop=impact.baseline_exposed_pop,
-            simulated_exposed_pop=impact.simulated_exposed_pop,
-            exposed_pop_change=impact.exposed_pop_change,
-            plume_displacement_km=impact.plume_displacement_km,
-            plume_heading_deg=impact.plume_heading_deg,
-            compliance_improved=impact.compliance_improved,
-            executive_summary=impact.executive_summary,
-            policy_recommendation=impact.policy_recommendation,
-            evidence=evidence,
+            request=request,
+            estimated=out["estimated"],
+            impact=impact,
+            executive_summary=impact["executive_summary"],
+            policy_recommendation=impact["policy_recommendation"].replace("**", ""),
+            evidence=[
+                f"simulator_agent: scenario={scenario.name}",
+                f"simulator_agent: map_date={date}",
+                f"simulator_agent: peak_change={impact['peak_no2_change_pct']:+.1f}%",
+            ],
         ),
     }
 

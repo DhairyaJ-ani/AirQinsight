@@ -147,17 +147,17 @@ class EnsembleDownscaler:
 
         # 2. Random Forest
         rf_estimators = min(100, max(30, best_trees // 2))
-        self.rf_model = RandomForestRegressor(
+        rf_params = dict(
             n_estimators=rf_estimators,
             max_depth=min(12, cfg.max_depth + 4),
             min_samples_split=4,
             random_state=cfg.random_state,
             n_jobs=1,
         )
-        self.rf_model.fit(X_all, y_all)
+        self.rf_model = RandomForestRegressor(**rf_params).fit(X_all, y_all)
 
         # 3. LightGBM
-        self.lgb_model = lgb.LGBMRegressor(
+        lgb_params = dict(
             n_estimators=best_trees,
             max_depth=cfg.max_depth,
             learning_rate=cfg.learning_rate,
@@ -167,12 +167,12 @@ class EnsembleDownscaler:
             n_jobs=1,
             verbosity=-1,
         )
-        self.lgb_model.fit(X_all, y_all)
+        self.lgb_model = lgb.LGBMRegressor(**lgb_params).fit(X_all, y_all)
 
-        # Evaluate ensemble on holdout
+        # Evaluate on the held-out days with models that never saw them (the saved ones are refitted on all days)
         pred_xgb = probe.predict(X_va)
-        pred_rf = self.rf_model.predict(X_va)
-        pred_lgb = self.lgb_model.predict(X_va)
+        pred_rf = RandomForestRegressor(**rf_params).fit(X_tr, y_tr).predict(X_va)
+        pred_lgb = lgb.LGBMRegressor(**lgb_params).fit(X_tr, y_tr).predict(X_va)
 
         ensemble_val = (
             self.weights["xgboost"] * pred_xgb
@@ -296,7 +296,12 @@ class EnsembleDownscaler:
         fine_y: np.ndarray,
     ) -> xr.DataArray:
         """Drop-in compatibility with single NO2Downscaler.predict."""
-        days = [self.predict_day(coarse, no2_filled, t) for t in range(coarse.sizes["time"])]
+        days, spread = [], {}
+        for t, stamp in enumerate(coarse.time.values):
+            res = self.predict_day_ensemble(coarse, no2_filled, t)
+            days.append(res.prediction)
+            spread[str(pd.Timestamp(stamp).date())] = round(100 * res.disagreement / float(res.prediction.mean()), 1)
+        self.metadata["spread_pct_by_day"] = spread  # how far the three models differ, % of the day's mean
         return xr.DataArray(
             np.stack(days),
             coords={"time": coarse.time.values, "y": fine_y, "x": fine_x},

@@ -35,7 +35,7 @@ class ForecastEngine:
     ----------
     cfg             : ForecastConfig master configuration.
     checkpoint_path : path to a trained ConvLSTM checkpoint (.pt file).
-                      If None (default), only the physics solver runs.
+                      Used only when cfg.use_ai_residual is True (default False).
     """
 
     def __init__(
@@ -107,7 +107,7 @@ class ForecastEngine:
             "mean mass_err=%.4f | AI=%s",
             result.horizons_min,
             float(np.mean(result.mass_error)) if result.mass_error else 0.0,
-            self.cfg.use_ai_residual and self.checkpoint_path is not None,
+            bool(np.any(result.no2_residual)),
         )
         return result
 

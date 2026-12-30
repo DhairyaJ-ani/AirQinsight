@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
-import Link from 'next/link';
 import {
   Sliders,
   Wind,
@@ -16,8 +15,6 @@ import {
   ShieldCheck,
   CheckCircle2,
   XCircle,
-  TrendingDown,
-  TrendingUp,
   Users,
   Compass,
   Flame,
@@ -30,19 +27,17 @@ import {
   Loader2,
   Radio,
   FileText,
-  BarChart2,
   MapPin,
   ExternalLink,
   Sparkles,
   Calendar,
-  Bot,
   Eye,
-  Crosshair,
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import { loadGoogleMaps, DARK_MAP_STYLES } from '@/lib/googleMaps';
 import { createNO2HeatmapOverlay, INO2HeatmapOverlay } from '../components/NO2HeatmapOverlay';
 import DatePicker from '../visualization/_components/DatePicker';
+import DriversPanel, { type MapDrivers } from './_components/DriversPanel';
 import { PRESET_REGIONS, KNOWN_POIS } from '@/lib/constants';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
@@ -58,26 +53,6 @@ interface FacilityNode {
   details: string;
 }
 
-interface SuspiciousMarker {
-  id: string;
-  name: string;
-  lat: number;
-  lon: number;
-  category: string;
-  observed_no2: number;
-  simulated_no2: number;
-  baseline: number;
-  finding: string;
-  severity: string;
-  cpcb_compliant: boolean;
-  who_compliant: boolean;
-  recommended_action: string;
-  drone_recommendation?: string;
-  inspection_priority?: string;
-  shap_explanation?: string;
-  likely_contributors?: string[];
-}
-
 interface SimulationImpactData {
   baseline_peak_no2: number;
   simulated_peak_no2: number;
@@ -87,13 +62,13 @@ interface SimulationImpactData {
   simulated_mean_no2: number;
   mean_no2_change_ugm3: number;
   mean_no2_change_pct: number;
-  baseline_exposed_pop: number;
-  simulated_exposed_pop: number;
-  exposed_pop_change: number;
-  exposed_pop_change_pct: number;
-  baseline_who_exposed_pop: number;
-  simulated_who_exposed_pop: number;
-  who_exposed_pop_change: number;
+  baseline_exposed_pop: number | null;
+  simulated_exposed_pop: number | null;
+  exposed_pop_change: number | null;
+  exposed_pop_change_pct: number | null;
+  baseline_who_exposed_pop: number | null;
+  simulated_who_exposed_pop: number | null;
+  who_exposed_pop_change: number | null;
   plume_displacement_km: number;
   plume_heading_deg: number;
   baseline_compliance: string;
@@ -103,28 +78,9 @@ interface SimulationImpactData {
   policy_recommendation: string;
 }
 
-interface XAIContributor {
-  feature?: string;
-  feature_label?: string;
-  percentage?: number;
-  contribution_pct?: number;
-  shap_value?: number;
-  direction?: string;
-}
-
-interface XAIData {
-  executive_summary: string;
-  detailed_narrative?: string;
-  top_contributors: XAIContributor[];
-  positive_contributors?: XAIContributor[];
-  negative_contributors?: XAIContributor[];
-  waterfall_chart_url?: string;
-  beeswarm_chart_url?: string;
-  bar_chart_url?: string;
-  base_value?: number;
-  predicted_value?: number;
-  confidence?: number;
-}
+/** "+1,234" / "-1,234"; undefined (no chip) when there is no population map. */
+const signedCount = (n: number | null) =>
+  n === null ? undefined : `${n > 0 ? '+' : ''}${n.toLocaleString()}`;
 
 /** One KPI of the bottom bar: small label, then the value with its unit, and a change chip that never wraps. */
 function KpiCard({
@@ -198,11 +154,10 @@ export default function SimulatorPage() {
   const [mapInstance, setMapInstance] = useState<any>(null);
   const mapInstanceRef = useRef<any>(null);
   const heatmapOverlayRef = useRef<INO2HeatmapOverlay | null>(null);
-  const markersRef = useRef<any[]>([]);
   const facilityMarkersRef = useRef<any[]>([]);
+  const hotspotMarkersRef = useRef<any[]>([]);
 
   // Interactive Popup / Floating card state
-  const [selectedHotspot, setSelectedHotspot] = useState<SuspiciousMarker | null>(null);
   const [selectedFacility, setSelectedFacility] = useState<FacilityNode | null>(null);
   const [popupAnchor, setPopupAnchor] = useState<{ x: number; y: number } | null>(null);
   const popupCardRef = useRef<HTMLDivElement>(null);
@@ -211,10 +166,13 @@ export default function SimulatorPage() {
   const [viewMode, setViewMode] = useState<'simulated' | 'baseline'>('simulated');
   const [isSimulating, setIsSimulating] = useState(false);
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
+  // the initial impact values are placeholders: only a finished run for the current levers may be exported
+  const [reportReady, setReportReady] = useState(false);
+  // why the chosen area and day cannot be simulated (no stored map, no finished run yet); null when there is a result
+  const [noData, setNoData] = useState<string | null>('The simulation has not finished yet.');
+  // clouds hid the whole area: the map is the downscaling model's gap-filled estimate
+  const [estimated, setEstimated] = useState(false);
   const [showFacilities, setShowFacilities] = useState(true);
-
-  // XAI plot display toggle: 'waterfall' | 'beeswarm' | 'bar'
-  const [xaiPlotTab, setXaiPlotTab] = useState<'waterfall' | 'beeswarm' | 'bar'>('waterfall');
 
   // Environmental Weather Levers
   const [windSpeed, setWindSpeed] = useState(1.0); // 0.2x to 3.0x
@@ -269,129 +227,33 @@ export default function SimulatorPage() {
 
   // Current Results from Backend Simulator API
   const [impactData, setImpactData] = useState<SimulationImpactData>({
-    baseline_peak_no2: 148.5,
-    simulated_peak_no2: 104.2,
-    peak_no2_change_ugm3: -44.3,
-    peak_no2_change_pct: -29.8,
-    baseline_mean_no2: 68.4,
-    simulated_mean_no2: 48.1,
-    mean_no2_change_ugm3: -20.3,
-    mean_no2_change_pct: -29.7,
-    baseline_exposed_pop: 285000,
-    simulated_exposed_pop: 92000,
-    exposed_pop_change: -193000,
-    exposed_pop_change_pct: -67.7,
-    baseline_who_exposed_pop: 540000,
-    simulated_who_exposed_pop: 310000,
-    who_exposed_pop_change: -230000,
-    plume_displacement_km: 2.14,
-    plume_heading_deg: 135.0,
-    baseline_compliance: 'EXCEEDANCE',
-    simulated_compliance: 'EXCEEDANCE',
-    compliance_improved: true,
-    executive_summary:
-      'Simulated policy intervention projects a -29.8% reduction in peak NO₂ (148.5 → 104.2 µg/m³). 193,000 residents are protected from CPCB non-compliant exposure.',
-    policy_recommendation:
-      'Action Recommended: Enact simulated traffic and industrial curtailments to contract downwind exceedance plume zones.',
+    baseline_peak_no2: 0,
+    simulated_peak_no2: 0,
+    peak_no2_change_ugm3: 0,
+    peak_no2_change_pct: 0,
+    baseline_mean_no2: 0,
+    simulated_mean_no2: 0,
+    mean_no2_change_ugm3: 0,
+    mean_no2_change_pct: 0,
+    baseline_exposed_pop: 0,
+    simulated_exposed_pop: 0,
+    exposed_pop_change: 0,
+    exposed_pop_change_pct: 0,
+    baseline_who_exposed_pop: 0,
+    simulated_who_exposed_pop: 0,
+    who_exposed_pop_change: 0,
+    plume_displacement_km: 0,
+    plume_heading_deg: 0,
+    baseline_compliance: '',
+    simulated_compliance: '',
+    compliance_improved: false,
+    executive_summary: '',
+    policy_recommendation: '',
   });
 
-  const [xaiData, setXaiData] = useState<XAIData>({
-    executive_summary:
-      'Road traffic density and industrial refinery stacks account for 68% of localized concentration, while boundary layer ventilation provides active natural dilution.',
-    top_contributors: [
-      { feature_label: 'Road Traffic Density', percentage: 38.5, direction: 'increases_no2' },
-      { feature_label: 'Industrial Emission Stacks', percentage: 29.2, direction: 'increases_no2' },
-      { feature_label: 'Boundary Layer Stagnation', percentage: 18.4, direction: 'increases_no2' },
-      { feature_label: 'Wind Ventilation Shear', percentage: 13.9, direction: 'reduces_no2' },
-    ],
-    positive_contributors: [
-      { feature_label: 'Road Traffic Density', percentage: 38.5, direction: 'increases_no2' },
-      { feature_label: 'Industrial Emission Stacks', percentage: 29.2, direction: 'increases_no2' },
-      { feature_label: 'Boundary Layer Stagnation', percentage: 18.4, direction: 'increases_no2' },
-    ],
-    negative_contributors: [
-      { feature_label: 'Wind Ventilation Shear', percentage: 13.9, direction: 'reduces_no2' },
-    ],
-  });
-
-  const [hotspots, setHotspots] = useState<SuspiciousMarker[]>([
-    {
-      id: 'spot-ind-1',
-      name: 'Mahul Petrochem & MIDC Belt',
-      lat: 19.008,
-      lon: 72.895,
-      category: 'FACTORY',
-      observed_no2: 141.2,
-      simulated_no2: 98.4,
-      baseline: 55.0,
-      finding: 'Continuous refinery process stacks and flared hydrocarbon emissions',
-      severity: 'critical',
-      cpcb_compliant: false,
-      who_compliant: false,
-      recommended_action: 'Mandate selective catalytic reduction and temporary stack scrubbers.',
-      drone_recommendation: 'Deploy DJI Matrice 350 RTK with Sniffer4D optical gas imaging for flare line inspection.',
-      inspection_priority: 'CRITICAL',
-      shap_explanation: 'Stack plumes and thermal inversion account for 74% of localized concentration.',
-      likely_contributors: ['Refinery Stacks', 'Boundary Stagnation', 'Fugitive VOCs'],
-    },
-    {
-      id: 'spot-traf-1',
-      name: 'Western Express Highway Arterial Choke',
-      lat: 19.038,
-      lon: 72.845,
-      category: 'TRAFFIC_CORRIDOR',
-      observed_no2: 148.5,
-      simulated_no2: 104.2,
-      baseline: 58.0,
-      finding: 'Severe stop-and-go diesel transit congestion along 8-lane expressway corridor',
-      severity: 'critical',
-      cpcb_compliant: false,
-      who_compliant: false,
-      recommended_action: 'Implement odd-even freight diversion to peripheral ring road during peak hours.',
-      drone_recommendation: 'Deploy aerial traffic monitoring drone to optimize synchronized traffic signals.',
-      inspection_priority: 'HIGH',
-      shap_explanation: 'Commercial vehicle density drives 44% of localized roadside NO₂.',
-      likely_contributors: ['Commercial Diesels', 'Stop-and-Go Congestion', 'Low Wind Ventilation'],
-    },
-    {
-      id: 'spot-susp-1',
-      name: 'Dharavi Unregulated Recycling Cluster',
-      lat: 19.043,
-      lon: 72.856,
-      category: 'SUSPICIOUS_LOCAL_SOURCE',
-      observed_no2: 124.7,
-      simulated_no2: 85.2,
-      baseline: 46.0,
-      finding: 'Suspicious unpermitted thermal smelting, scrap copper burning, and plastic curing',
-      severity: 'critical',
-      cpcb_compliant: false,
-      who_compliant: false,
-      recommended_action: 'Emergency municipal cease-and-desist order with immediate physical enforcement.',
-      drone_recommendation: 'Autonomous thermal FLIR drone patrol to detect illegal furnace heat signatures.',
-      inspection_priority: 'CRITICAL',
-      shap_explanation: 'Anomalous ground-level combustion plume discordant with regional traffic patterns.',
-      likely_contributors: ['Informal Smelting', 'Plastic Pyrolysis', 'Upwind Surface Dispersion'],
-    },
-    {
-      id: 'spot-power-1',
-      name: 'Trombay Thermal Power Outskirts',
-      lat: 18.995,
-      lon: 72.915,
-      category: 'POWER_PLANT',
-      observed_no2: 130.5,
-      simulated_no2: 89.6,
-      baseline: 50.0,
-      finding: 'Base-load power generation with thermal buoyancy plume dispersion',
-      severity: 'high',
-      cpcb_compliant: false,
-      who_compliant: false,
-      recommended_action: 'Transition to combined-cycle natural gas during adverse meteorological stagnation.',
-      drone_recommendation: 'Fly stack-top sensor payload to verify continuous emission monitoring system calibration.',
-      inspection_priority: 'HIGH',
-      shap_explanation: 'High-temperature elevated stack plume disperses over 5 km downwind sector.',
-      likely_contributors: ['Coal-Fired Boiler', 'Thermal Lift', 'Background Plume'],
-    },
-  ]);
+  // SHAP drivers of the day's map at its hotspots; null when the map cannot be explained
+  const [drivers, setDrivers] = useState<MapDrivers | null>(null);
+  const [selectedHotspot, setSelectedHotspot] = useState(0);
 
   // Grids for heatmap rendering
   const [baselineGrid, setBaselineGrid] = useState<number[][] | null>(null);
@@ -417,7 +279,6 @@ export default function SimulatorPage() {
         // Dismiss popup if click outside
         const mapDiv = mapContainerRef.current;
         if (mapDiv && !mapDiv.contains(e.target as Node)) {
-          setSelectedHotspot(null);
           setSelectedFacility(null);
           setPopupAnchor(null);
         }
@@ -450,7 +311,6 @@ export default function SimulatorPage() {
 
           // Dismiss popup on map background click
           map.addListener('click', () => {
-            setSelectedHotspot(null);
             setSelectedFacility(null);
             setPopupAnchor(null);
           });
@@ -486,6 +346,7 @@ export default function SimulatorPage() {
       // or an earlier slider position) must not overwrite it
       const runId = ++simRunRef.current;
       setIsSimulating(true);
+      setReportReady(false);
       const wSpeed = overrides?.windSpeed ?? windSpeed;
       const wDir = overrides?.windDir ?? windDirection;
       const traf = overrides?.traffic ?? trafficEmission;
@@ -509,6 +370,12 @@ export default function SimulatorPage() {
           },
           body: JSON.stringify({
             region_name: currentRegion.name,
+            bbox: [
+              currentRegion.center[1] - 0.06,
+              currentRegion.center[0] - 0.06,
+              currentRegion.center[1] + 0.06,
+              currentRegion.center[0] + 0.06,
+            ].join(','),
             observation_date: targetDate,
             wind_speed_factor: wSpeed,
             wind_direction_delta_deg: wDir,
@@ -533,9 +400,20 @@ export default function SimulatorPage() {
         if (res.ok) {
           const data = await res.json();
           if (runId !== simRunRef.current) return;
-          if (data.impact) setImpactData(data.impact);
-          if (data.xai) setXaiData(data.xai);
-          if (data.hotspots) setHotspots(data.hotspots);
+          if (data.status === 'no_data') {
+            setNoData(`${data.message} Choose another date or area.`);
+            setBaselineGrid(null);
+            setSimulatedGrid(null);
+            setDrivers(null);
+            return;
+          }
+          setNoData(null);
+          setEstimated(Boolean(data.estimated));
+          setDrivers(data.drivers ?? null);
+          if (data.impact) {
+            setImpactData(data.impact);
+            setReportReady(true);
+          }
           if (data.baseline_grid) setBaselineGrid(data.baseline_grid);
           if (data.simulated_grid) setSimulatedGrid(data.simulated_grid);
           if (Array.isArray(data.bounds) && data.bounds.length === 4) setGridBounds(data.bounds);
@@ -566,6 +444,7 @@ export default function SimulatorPage() {
 
   // Initial simulation run on load or date change
   useEffect(() => {
+    setSelectedHotspot(0);
     executeSimulation();
   }, [selectedRegionIndex, selectedDate]);
 
@@ -575,7 +454,11 @@ export default function SimulatorPage() {
     if (!map) return;
 
     const grid = viewMode === 'simulated' ? simulatedGrid || baselineGrid : baselineGrid;
-    if (!grid || grid.length === 0) return;
+    if (!grid || grid.length === 0) {
+      heatmapOverlayRef.current?.setMap(null);
+      heatmapOverlayRef.current = null;
+      return;
+    }
 
     const H = grid.length;
     const W = grid[0].length;
@@ -618,70 +501,31 @@ export default function SimulatorPage() {
     }
   }, [simulatedGrid, baselineGrid, viewMode, currentRegion, gridBounds]);
 
-  // Render Suspicious & Hazard Markers on Map
+  // Numbered markers on the hotspots explained in the drivers panel
   useEffect(() => {
-    const map = mapInstanceRef.current;
     const google = (window as any).google;
-    if (!map || !google?.maps) return;
-
-    markersRef.current.forEach((m) => m.setMap(null));
-    markersRef.current = [];
-
-    hotspots.forEach((spot) => {
-      const val = viewMode === 'simulated' ? spot.simulated_no2 : spot.observed_no2;
-      // CPCB hazard scale colors:
-      let pinColor = '#10b981'; // Good (0-40)
-      if (val > 180) {
-        pinColor = '#ef4444'; // Hazardous (>180)
-      } else if (val > 80) {
-        pinColor = '#f97316'; // Exceedance (80-180)
-      } else if (val > 40) {
-        pinColor = '#facc15'; // Moderate (40-80)
-      }
-
-      // Suspicious local source gets distinct purple indicator
-      const isSuspicious = spot.category === 'SUSPICIOUS_LOCAL_SOURCE' || spot.id.includes('susp');
-      if (isSuspicious) {
-        pinColor = '#a855f7';
-      }
-
+    hotspotMarkersRef.current.forEach((m) => m.setMap(null));
+    hotspotMarkersRef.current = [];
+    if (!mapInstance || !google?.maps) return;
+    drivers?.hotspots.forEach((h, i) => {
       const marker = new google.maps.Marker({
-        position: { lat: spot.lat, lng: spot.lon },
-        map,
-        title: spot.name,
+        position: { lat: h.lat, lng: h.lon },
+        map: mapInstance,
+        title: `Hotspot ${h.rank}: near ${h.near}, ${h.value.toFixed(1)} µg/m³`,
+        label: { text: String(h.rank), color: '#ffffff', fontSize: '12px', fontWeight: '700' },
         icon: {
           path: google.maps.SymbolPath.CIRCLE,
-          scale: isSuspicious ? 11 : 9,
-          fillColor: pinColor,
-          fillOpacity: 0.95,
-          strokeWeight: 2.5,
+          scale: i === selectedHotspot ? 14 : 11,
+          fillColor: '#be123c',
+          fillOpacity: 1,
+          strokeWeight: 2,
           strokeColor: '#ffffff',
         },
       });
-
-      marker.addListener('click', (e: any) => {
-        const mapDiv = mapContainerRef.current;
-        if (mapDiv) {
-          const rect = mapDiv.getBoundingClientRect();
-          if (e.domEvent?.clientX && e.domEvent?.clientY) {
-            setPopupAnchor({
-              x: e.domEvent.clientX - rect.left,
-              y: e.domEvent.clientY - rect.top,
-            });
-          } else {
-            setPopupAnchor({
-              x: mapDiv.clientWidth / 2,
-              y: Math.max(140, mapDiv.clientHeight / 2 - 80),
-            });
-          }
-        }
-        setSelectedHotspot(spot);
-        setSelectedFacility(null);
-      });
-
-      markersRef.current.push(marker);
+      marker.addListener('click', () => setSelectedHotspot(i));
+      hotspotMarkersRef.current.push(marker);
     });
-  }, [hotspots, viewMode, mapInstance]);
+  }, [drivers, selectedHotspot, mapInstance]);
 
   // Render Facility Nodes on Map
   useEffect(() => {
@@ -729,7 +573,6 @@ export default function SimulatorPage() {
           }
         }
         setSelectedFacility(fac);
-        setSelectedHotspot(null);
       });
 
       facilityMarkersRef.current.push(marker);
@@ -809,10 +652,9 @@ export default function SimulatorPage() {
         },
         body: JSON.stringify({
           region_name: currentRegion.name,
-          scenario_name: 'Policy What-If Simulation Report',
+          scenario_name: `Policy What-If Simulation Report${estimated ? ' (cloudy day: NO₂ estimated by the model)' : ''}`,
+          drivers,
           impact: impactData,
-          xai: xaiData,
-          anomalies: hotspots,
           policy_changes: {
             'Traffic Emission Level': trafficEmission,
             'Industrial Emission Level': industrialEmission,
@@ -925,7 +767,7 @@ export default function SimulatorPage() {
 
           <button
             onClick={downloadReportPdf}
-            disabled={isDownloadingPdf}
+            disabled={isDownloadingPdf || !reportReady}
             className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium flex items-center gap-1.5 shadow-sm shadow-blue-600/30 transition-all disabled:opacity-50"
           >
             {isDownloadingPdf ? (
@@ -1266,16 +1108,24 @@ export default function SimulatorPage() {
                 <span className="text-zinc-300 font-semibold">CPCB Hazard Scale</span>
                 <span
                   className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
-                    impactData.simulated_compliance === 'COMPLIANT'
+                    noData
+                      ? 'bg-zinc-500/20 text-zinc-300 border border-zinc-500/30'
+                      : impactData.simulated_compliance === 'COMPLIANT'
                       ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
                       : impactData.simulated_compliance === 'CRITICAL'
                       ? 'bg-purple-500/20 text-purple-300 border border-purple-500/30'
                       : 'bg-rose-500/20 text-rose-400 border border-rose-500/30'
                   }`}
                 >
-                  {impactData.simulated_compliance}
+                  {noData ? 'NO DATA' : impactData.simulated_compliance}
                 </span>
               </div>
+
+              {estimated && !noData && (
+                <div role="status" className="w-56 text-[10px] text-amber-200">
+                  Cloudy day: NO₂ is estimated by the downscaling model, not observed.
+                </div>
+              )}
 
               {/* Continuous CPCB Color Gradient */}
               <div className="space-y-1">
@@ -1306,7 +1156,7 @@ export default function SimulatorPage() {
           </div>
 
           {/* FLOATING ANCHORED POPUP CARD (Z-50, Highest Z-index, Auto-flip) */}
-          {popupAnchor && (selectedHotspot || selectedFacility) && (
+          {popupAnchor && selectedFacility && (
             <div
               ref={popupCardRef}
               style={{
@@ -1377,17 +1227,6 @@ export default function SimulatorPage() {
                     </div>
                   </div>
 
-                  {/* Impact metrics for this node */}
-                  <div className="text-[11px] space-y-1 text-zinc-300 bg-zinc-900/60 p-2 rounded border border-zinc-800/80">
-                    <div>
-                      <strong className="text-zinc-200">Receptor Exposure:</strong> ~
-                      {Math.round(42000 * selectedFacility.emissionFactor).toLocaleString()} residents downwind
-                    </div>
-                    <div>
-                      <strong className="text-zinc-200">Plume Trajectory:</strong> Disperses east-northeastward toward Chembur corridor
-                    </div>
-                  </div>
-
                   {/* Fast Action Buttons */}
                   <div className="flex gap-2 pt-1">
                     <button
@@ -1412,129 +1251,15 @@ export default function SimulatorPage() {
                 </>
               )}
 
-              {/* SUSPICIOUS HOTSPOT DETAIL POPUP */}
-              {selectedHotspot && (
-                <>
-                  <div className="flex items-start justify-between border-b border-zinc-800/80 pb-2">
-                    <div className="space-y-0.5">
-                      <div className="flex items-center gap-1.5">
-                        {selectedHotspot.category === 'SUSPICIOUS_LOCAL_SOURCE' ? (
-                          <Flame className="w-4 h-4 text-purple-400" />
-                        ) : (
-                          <AlertTriangle className="w-4 h-4 text-amber-400" />
-                        )}
-                        <h4 className="text-xs font-bold text-white leading-tight">
-                          {selectedHotspot.name}
-                        </h4>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span
-                          className={`text-[9px] uppercase font-mono px-1.5 py-0.2 rounded font-semibold ${
-                            selectedHotspot.category === 'SUSPICIOUS_LOCAL_SOURCE'
-                              ? 'bg-purple-500/20 text-purple-300 border border-purple-500/40'
-                              : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                          }`}
-                        >
-                          {selectedHotspot.category.replace('_', ' ')}
-                        </span>
-                        <span className="text-[10px] text-zinc-400 font-mono">
-                          {selectedHotspot.lat.toFixed(3)}°N, {selectedHotspot.lon.toFixed(3)}°E
-                        </span>
-                      </div>
-                    </div>
-                    <button
-                      onClick={() => {
-                        setSelectedHotspot(null);
-                        setPopupAnchor(null);
-                      }}
-                      className="text-zinc-400 hover:text-white text-xs p-1"
-                    >
-                      ✕
-                    </button>
-                  </div>
-
-                  {/* Observed vs Simulated Metrics */}
-                  <div className="grid grid-cols-2 gap-2 py-1.5 border-y border-zinc-800 text-xs">
-                    <div>
-                      <div className="text-[10px] text-zinc-400">Observed NO₂</div>
-                      <div className="font-mono font-bold text-rose-400 text-sm">
-                        {selectedHotspot.observed_no2.toFixed(1)} µg/m³
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[10px] text-zinc-400">Simulated NO₂</div>
-                      <div className="font-mono font-bold text-blue-400 text-sm">
-                        {selectedHotspot.simulated_no2.toFixed(1)} µg/m³
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Compliance badges */}
-                  <div className="flex gap-2">
-                    <span
-                      className={`text-[9px] px-1.5 py-0.5 rounded font-mono font-semibold ${
-                        selectedHotspot.cpcb_compliant
-                          ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
-                          : 'bg-rose-500/20 text-rose-400 border border-rose-500/30'
-                      }`}
-                    >
-                      CPCB: {selectedHotspot.cpcb_compliant ? '✔ COMPLIANT' : '✖ NON-COMPLIANT'}
-                    </span>
-                    <span
-                      className={`text-[9px] px-1.5 py-0.5 rounded font-mono font-semibold ${
-                        selectedHotspot.who_compliant
-                          ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
-                          : 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
-                      }`}
-                    >
-                      WHO: {selectedHotspot.who_compliant ? '✔ COMPLIANT' : '✖ EXCEEDED'}
-                    </span>
-                  </div>
-
-                  {/* Finding Narrative */}
-                  <div className="text-[11px] text-zinc-300 leading-relaxed bg-black/40 p-2 rounded border border-zinc-800/80">
-                    <strong>Finding:</strong> {selectedHotspot.finding}
-                  </div>
-
-                  {/* SHAP Explanation */}
-                  {selectedHotspot.shap_explanation && (
-                    <div className="text-[11px] text-indigo-300 bg-indigo-950/40 p-2 rounded border border-indigo-800/40">
-                      <strong>XAI Explanation:</strong> {selectedHotspot.shap_explanation}
-                    </div>
-                  )}
-
-                  {/* Drone Recommendation */}
-                  {selectedHotspot.drone_recommendation && (
-                    <div className="text-[11px] text-blue-300 bg-blue-950/40 p-2 rounded border border-blue-800/40 space-y-1">
-                      <div className="flex items-center justify-between font-semibold text-blue-200">
-                        <span className="flex items-center gap-1">
-                          <Bot className="w-3.5 h-3.5 text-blue-400" />
-                          Drone Reconnaissance:
-                        </span>
-                        <span className="text-[9px] font-mono px-1 rounded bg-blue-500/20 text-blue-300 border border-blue-500/30">
-                          PRIORITY: {selectedHotspot.inspection_priority || 'CRITICAL'}
-                        </span>
-                      </div>
-                      <p className="text-[10px] leading-tight text-zinc-300">
-                        {selectedHotspot.drone_recommendation}
-                      </p>
-                    </div>
-                  )}
-
-                  {/* Drone Mission CTA */}
-                  <Link
-                    href="/drone"
-                    className="w-full py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
-                  >
-                    <Crosshair className="w-3.5 h-3.5" />
-                    <span>Plan Drone Surveillance Flight</span>
-                  </Link>
-                </>
-              )}
             </div>
           )}
 
           {/* Bottom Live KPI Bar: one card per metric (label / value / change chip), never overlapping */}
+          {noData ? (
+            <div role="status" className="absolute bottom-4 left-4 right-4 z-10 p-4 rounded-xl bg-[#11141d]/90 border border-amber-500/40 text-sm text-amber-200">
+              <span className="font-semibold">No data.</span> {noData}
+            </div>
+          ) : (
           <div className="absolute bottom-4 left-4 right-4 z-10 p-2 rounded-xl bg-[#11141d]/90 backdrop-blur-md border border-[#242938] shadow-2xl flex flex-wrap gap-2">
             <KpiCard
               label="Peak NO₂"
@@ -1551,10 +1276,16 @@ export default function SimulatorPage() {
               good={impactData.mean_no2_change_pct <= 0}
             />
             <KpiCard
-              label="Exposed Population"
-              value={impactData.simulated_exposed_pop.toLocaleString()}
-              change={`${impactData.exposed_pop_change > 0 ? '+' : ''}${impactData.exposed_pop_change.toLocaleString()}`}
-              good={impactData.exposed_pop_change <= 0}
+              label="People above CPCB limit"
+              value={impactData.simulated_exposed_pop?.toLocaleString() ?? 'No data'}
+              change={signedCount(impactData.exposed_pop_change)}
+              good={(impactData.exposed_pop_change ?? 0) <= 0}
+            />
+            <KpiCard
+              label="People above WHO limit"
+              value={impactData.simulated_who_exposed_pop?.toLocaleString() ?? 'No data'}
+              change={signedCount(impactData.who_exposed_pop_change)}
+              good={(impactData.who_exposed_pop_change ?? 0) <= 0}
             />
             <KpiCard
               label="Plume Shift"
@@ -1573,162 +1304,13 @@ export default function SimulatorPage() {
               statusText={impactData.simulated_peak_no2 <= 25 ? 'COMPLIANT' : 'EXCEEDED'}
             />
           </div>
+          )}
         </main>
 
-        {/* RIGHT COLUMN: XAI Dashboard, Contributors & Dynamic Mission Cards */}
+        {/* RIGHT COLUMN: guideline check and recommendation */}
+        {!noData && (
         <aside className="w-92 h-full bg-[#11141d] border-l border-[#242938] flex flex-col shrink-0 overflow-y-auto p-3.5 space-y-4 z-20">
-          {/* Header */}
-          <div className="flex items-center justify-between border-b border-[#242938] pb-2.5">
-            <div className="flex items-center gap-1.5">
-              <BarChart2 className="w-4 h-4 text-blue-400" />
-              <h3 className="text-xs font-bold text-white uppercase tracking-wider font-mono">
-                XAI ATTRIBUTION DASHBOARD
-              </h3>
-            </div>
-            <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/30">
-              TreeSHAP Live
-            </span>
-          </div>
-
-          {/* Natural Language AI Explanation */}
-          <div className="p-3 rounded-lg bg-gradient-to-br from-blue-950/40 to-slate-900/60 border border-blue-500/30 space-y-1.5 shadow-md">
-            <div className="flex items-center gap-1 text-[11px] font-semibold text-blue-300">
-              <Sparkles className="w-3.5 h-3.5 text-blue-400" />
-              <span>Autonomous Reasoning Summary</span>
-            </div>
-            <p className="text-xs text-zinc-300 leading-relaxed font-sans">
-              "{xaiData.executive_summary}"
-            </p>
-          </div>
-
-          {/* SHAP Plot View Selector */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between text-[11px] font-semibold text-zinc-400 uppercase tracking-wider font-mono">
-              <span>SHAP Explainability Plots</span>
-              <div className="flex bg-[#161a26] border border-[#2b3347] rounded p-0.5 text-[9px]">
-                <button
-                  onClick={() => setXaiPlotTab('waterfall')}
-                  className={`px-1.5 py-0.5 rounded transition-all ${
-                    xaiPlotTab === 'waterfall'
-                      ? 'bg-blue-600 text-white font-semibold'
-                      : 'text-zinc-400 hover:text-zinc-200'
-                  }`}
-                >
-                  Waterfall
-                </button>
-                <button
-                  onClick={() => setXaiPlotTab('beeswarm')}
-                  className={`px-1.5 py-0.5 rounded transition-all ${
-                    xaiPlotTab === 'beeswarm'
-                      ? 'bg-blue-600 text-white font-semibold'
-                      : 'text-zinc-400 hover:text-zinc-200'
-                  }`}
-                >
-                  Beeswarm
-                </button>
-                <button
-                  onClick={() => setXaiPlotTab('bar')}
-                  className={`px-1.5 py-0.5 rounded transition-all ${
-                    xaiPlotTab === 'bar'
-                      ? 'bg-blue-600 text-white font-semibold'
-                      : 'text-zinc-400 hover:text-zinc-200'
-                  }`}
-                >
-                  Bar
-                </button>
-              </div>
-            </div>
-
-            {/* Rendered Chart Image */}
-            <div className="rounded-lg border border-[#242938] overflow-hidden bg-[#0c0e15] flex items-center justify-center min-h-[140px]">
-              {xaiPlotTab === 'waterfall' && xaiData.waterfall_chart_url && (
-                <img
-                  src={xaiData.waterfall_chart_url}
-                  alt="SHAP Waterfall Plot"
-                  className="w-full h-auto object-contain"
-                />
-              )}
-              {xaiPlotTab === 'beeswarm' && xaiData.beeswarm_chart_url && (
-                <img
-                  src={xaiData.beeswarm_chart_url}
-                  alt="SHAP Beeswarm Plot"
-                  className="w-full h-auto object-contain"
-                />
-              )}
-              {xaiPlotTab === 'bar' && xaiData.bar_chart_url && (
-                <img
-                  src={xaiData.bar_chart_url}
-                  alt="SHAP Bar Plot"
-                  className="w-full h-auto object-contain"
-                />
-              )}
-              {!xaiData.waterfall_chart_url && (
-                <div className="text-[11px] text-zinc-500 py-6 font-mono">
-                  Loading model SHAP vectors...
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Top Positive Contributors (Aggravating Factors) */}
-          <div className="space-y-1.5">
-            <div className="text-[10px] font-semibold text-rose-400 uppercase tracking-wider font-mono flex items-center justify-between">
-              <span>Top Positive Drivers (Increases NO₂)</span>
-              <TrendingUp className="w-3.5 h-3.5" />
-            </div>
-            <div className="space-y-1.5">
-              {(xaiData.positive_contributors || xaiData.top_contributors.filter(c => (c.direction || '').includes('increase'))).slice(0, 3).map((c: any, i: number) => {
-                const label = c.feature_label || c.feature || 'Aggravating Factor';
-                const pctVal = c.percentage ?? c.contribution_pct ?? 0;
-                return (
-                  <div key={i} className="p-2 rounded-lg bg-[#141824] border border-rose-950/40 space-y-1">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-zinc-200 font-medium">{label}</span>
-                      <span className="font-mono text-[11px] font-bold text-rose-400">
-                        +{Number(pctVal).toFixed(1)}%
-                      </span>
-                    </div>
-                    <div className="w-full h-1.5 rounded-full bg-zinc-800 overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-rose-500 transition-all duration-300"
-                        style={{ width: `${Math.min(100, Math.max(0, Number(pctVal) * 2.2))}%` }}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Top Negative Contributors (Natural Dispersion & Mitigators) */}
-          <div className="space-y-1.5">
-            <div className="text-[10px] font-semibold text-emerald-400 uppercase tracking-wider font-mono flex items-center justify-between">
-              <span>Natural Dispersion Mitigators (Dilutes NO₂)</span>
-              <TrendingDown className="w-3.5 h-3.5" />
-            </div>
-            <div className="space-y-1.5">
-              {(xaiData.negative_contributors || xaiData.top_contributors.filter(c => (c.direction || '').includes('reduce'))).slice(0, 2).map((c: any, i: number) => {
-                const label = c.feature_label || c.feature || 'Mitigating Factor';
-                const pctVal = c.percentage ?? c.contribution_pct ?? 0;
-                return (
-                  <div key={i} className="p-2 rounded-lg bg-[#141824] border border-emerald-950/40 space-y-1">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-zinc-200 font-medium">{label}</span>
-                      <span className="font-mono text-[11px] font-bold text-emerald-400">
-                        -{Number(pctVal).toFixed(1)}%
-                      </span>
-                    </div>
-                    <div className="w-full h-1.5 rounded-full bg-zinc-800 overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-emerald-500 transition-all duration-300"
-                        style={{ width: `${Math.min(100, Math.max(0, Number(pctVal) * 2.2))}%` }}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+          <DriversPanel drivers={drivers} selected={selectedHotspot} onSelect={setSelectedHotspot} />
 
           {/* DYNAMIC MISSION CARDS & GUIDELINE VERIFICATION */}
           <div className="p-3 rounded-lg bg-[#141824] border border-[#242938] space-y-2.5">
@@ -1781,6 +1363,7 @@ export default function SimulatorPage() {
             </div>
           </div>
         </aside>
+        )}
       </div>
     </div>
   );

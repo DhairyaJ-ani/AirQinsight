@@ -112,8 +112,10 @@ def print_summary(r: dict, out_dir: Path) -> None:
     print(f" Stage 1  gap-fill : {g['cloudy_fraction_in']:.1%} cloudy in -> {g['nan_fraction_out']:.1%} NaN out | "
           f"RF days {g['rf_days']}, fallback days {g['fallback_days']}")
     print(f"          hold-out : {_fmt(r['gapfill_holdout']['all'])}  [umol/m2]")
-    d = r["downscaler"]
-    print(f" Stage 2  downscale: temporal hold-out (coarse) {_fmt(d['temporal_holdout_coarse'])}  [umol/m2]")
+    from .service import downscale_holdout
+
+    d = r.get("ensemble_downscaler") or r["downscaler"]
+    print(f" Stage 2  downscale: temporal hold-out (coarse) {_fmt(downscale_holdout(r))}  [umol/m2]")
     top = ", ".join(f"{k}={v:.2f}" for k, v in list(d["feature_importance"].items())[:5])
     print(f"          top features: {top}")
     if "synthetic_fine_truth" in r:

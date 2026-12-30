@@ -192,9 +192,8 @@ async def test_langgraph_specialist_orchestration():
 
     # Validate Ensemble card fields
     ens_card = next(c for c in cards if c.get("type") == "ensemble")
-    assert "confidence_score" in ens_card
-    assert ens_card["confidence_score"] >= 0.85
-    assert "disagreement_ugm3" in ens_card
+    assert set(ens_card["model_r2"]) == set(ens_card["weights"]) == {"xgboost", "random_forest", "lightgbm"}
+    assert ens_card["r2"] < 1 and ens_card["spread_pct"] > 0
 
     # Validate XAI card fields
     xai_card = next(c for c in cards if c.get("type") == "xai")
@@ -203,8 +202,8 @@ async def test_langgraph_specialist_orchestration():
 
     # Validate Simulator card fields
     sim_card = next(c for c in cards if c.get("type") == "simulator")
-    assert "peak_no2_change_pct" in sim_card
-    assert "policy_recommendation" in sim_card
+    assert "peak_no2_change_pct" in sim_card["impact"]
+    assert sim_card["request"]["bbox"]
 
 
 def test_simulation_impact_report_pdf():

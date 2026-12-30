@@ -1,9 +1,11 @@
 """Report agent: analysis facts, templates (en/hi/mr), Gemini guard-rails (mocked) and PDF output."""
 
+import io
 import json
 
 import numpy as np
 import pandas as pd
+import pdfplumber
 import pytest
 
 from ml_engine import service
@@ -151,12 +153,42 @@ def test_pdf_english(facts):
     assert pdf[:4] == b"%PDF" and _pages(pdf) >= 2
 
 
+def _text(pdf: bytes) -> str:
+    with pdfplumber.open(io.BytesIO(pdf)) as doc:
+        return " ".join(" ".join(p.extract_text() for p in doc.pages).split())
+
+
+def test_location_report_has_no_fixed_results(facts):
+    text = _text(build_pdf(facts, "en", None))
+    assert f"{facts['current']['max']:.0f} µg/m³" in text
+    for fixed in ("41%, low wind", "94%</b>", "agreement score", "±3.8", "112.0", "75.7", "18,500", "TreeSHAP"):
+        assert fixed not in text
+
+
+def test_simulation_report_prints_only_given_values():
+    from ml_engine.report.pdf import build_simulation_report_pdf
+
+    # what the simulator page sends: site markers and preset-weight drivers must not appear as findings
+    text = _text(build_simulation_report_pdf({
+        "impact": {"baseline_peak_no2": 51.3, "simulated_peak_no2": 47.2, "peak_no2_change_ugm3": -4.1,
+                   "peak_no2_change_pct": -8.0, "baseline_compliance": "COMPLIANT", "simulated_compliance": "COMPLIANT"},
+        "xai": {"top_contributors": [{"feature_label": "Road traffic density", "percentage": 16.7}]},
+        "anomalies": [{"name": "Mahul", "lat": 19.008, "lon": 72.895, "observed_no2": 48.7, "baseline": 55.0}]}))
+    assert "51.3 µg/m³" in text and "47.2 µg/m³" in text and "Unchanged" in text
+    for fixed in ("85 µg/m³", "Non-Compliant", "185,000", "450,000", "54.0", "2.30 km", "SHAP", "Road Traffic"):
+        assert fixed not in text
+    assert _text(build_simulation_report_pdf({"impact": {}})).count("—") >= 10
+
+
 @pytest.mark.skipif(not resolve_fonts()[2], reason="no Devanagari font on this machine")
 @pytest.mark.parametrize("lang", ["hi", "mr"])
 def test_pdf_devanagari(facts, lang):
     narrative = {"executive_summary": "सारांश NO2 80", "recommendations": ["पहला", "दूसरा"], "model": "test"}
     pdf = build_pdf(facts, lang, narrative)
     assert pdf[:4] == b"%PDF" and _pages(pdf) >= 2
+    with pdfplumber.open(io.BytesIO(pdf)) as doc:  # Arial Bold has no Devanagari: headings came out as empty boxes
+        fonts = {c["fontname"] for p in doc.pages for c in p.chars if "\u0900" <= c["text"] <= "\u097f"}
+    assert fonts and not any("Arial-Bold" in f for f in fonts)
 
 
 def test_generate_report_end_to_end(runs_root, monkeypatch, tmp_path):

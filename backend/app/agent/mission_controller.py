@@ -97,8 +97,8 @@ def _forecast_card(forecast: dict) -> dict | None:
         "trend": forecast.get("trend_direction", "unknown"),
         "wind_speed": forecast.get("wind_speed"),
         "wind_from_deg": forecast.get("wind_from_deg"),
-        "alert_count": len(forecast.get("alerts", [])),
-        "summary": forecast.get("movement_summary", ""),
+        "alert_count": sum(a.get("level") != "info" for a in forecast.get("alerts", [])),  # "info" is good news
+        "summary": forecast.get("movement_summary", "").replace("**", ""),  # the card shows plain text
     }
 
 
@@ -155,18 +155,14 @@ def _ensemble_card(ensemble: dict) -> dict | None:
         return None
     return {
         "type": "ensemble",
-        "title": "Ensemble Confidence",
+        "title": "Model Ensemble",
         "icon": "layers",
-        "confidence_score": ensemble.get("confidence_score", 0.94),
-        "confidence_label": ensemble.get("confidence_label", "High (94%)"),
-        "disagreement_ugm3": ensemble.get("disagreement_ugm3", 3.8),
-        "model_agreement": ensemble.get("model_agreement", "Consensus across models"),
-        "model_weights": ensemble.get("model_weights", {"xgboost": 0.5, "random_forest": 0.3, "lightgbm": 0.2}),
+        **{k: ensemble[k] for k in ("weights", "r2", "model_r2", "spread_pct")},
     }
 
 
 def _xai_card(xai: dict) -> dict | None:
-    if not xai:
+    if not xai.get("top_contributors"):
         return None
     return {
         "type": "xai",
@@ -179,31 +175,17 @@ def _xai_card(xai: dict) -> dict | None:
         "bar_chart_url": xai.get("bar_chart_url", ""),
         "base_value": xai.get("base_value", 0.0),
         "predicted_value": xai.get("predicted_value", 0.0),
-        "confidence": xai.get("confidence", 0.92),
     }
 
 
 def _simulator_card(sim: dict) -> dict | None:
-    if not sim:
+    if not sim.get("impact"):
         return None
     return {
         "type": "simulator",
         "title": "Scenario Simulator",
         "icon": "sliders",
-        "scenario_name": sim.get("scenario_name", "Policy Simulation"),
-        "scenario_params": sim.get("scenario_params", {}),
-        "baseline_peak_no2": sim.get("baseline_peak_no2", 0.0),
-        "simulated_peak_no2": sim.get("simulated_peak_no2", 0.0),
-        "peak_no2_change_ugm3": sim.get("peak_no2_change_ugm3", 0.0),
-        "peak_no2_change_pct": sim.get("peak_no2_change_pct", 0.0),
-        "baseline_exposed_pop": sim.get("baseline_exposed_pop", 0),
-        "simulated_exposed_pop": sim.get("simulated_exposed_pop", 0),
-        "exposed_pop_change": sim.get("exposed_pop_change", 0),
-        "plume_displacement_km": sim.get("plume_displacement_km", 0.0),
-        "plume_heading_deg": sim.get("plume_heading_deg", 0.0),
-        "compliance_improved": sim.get("compliance_improved", False),
-        "executive_summary": sim.get("executive_summary", ""),
-        "policy_recommendation": sim.get("policy_recommendation", ""),
+        **{k: sim[k] for k in ("scenario_name", "request", "estimated", "impact")},
     }
 
 
@@ -232,6 +214,8 @@ async def mission_controller(state: AgentState) -> AgentState:
     )
 
     headline = RISK_HEADLINES.get(risk_level, "Assessment complete")
+    if compliance.get("cpcb_status") == "NOT ASSESSED":
+        headline = "24-hour air-quality limits not checked in this request"
     status_label = RISK_LABELS.get(risk_level, risk_level)
 
     # Build the evidence chain
@@ -249,8 +233,8 @@ async def mission_controller(state: AgentState) -> AgentState:
         actions_taken.append(f"Generated {len(drone.get('flight_plans', []))} drone flight plan(s)")
     if report.get("generated"):
         actions_taken.append("Auto-generated regulatory PDF report")
-    if ensemble.get("confidence_label"):
-        actions_taken.append(f"Ensemble learning verified: {ensemble['confidence_label']}")
+    if ensemble:
+        actions_taken.append(f"Map made by a three-model ensemble (R² {ensemble['r2']:.2f} on held-out days)")
     if xai.get("top_contributors"):
         actions_taken.append(f"SHAP explanation generated: {len(xai['top_contributors'])} factors identified")
     if simulator.get("scenario_name"):
@@ -266,11 +250,11 @@ async def mission_controller(state: AgentState) -> AgentState:
     response_parts.append(f"## {status_label} — {headline}\n")
     response_parts.append(f"**Location:** {location}\n")
 
-    # Ensemble confidence banner
-    if ensemble.get("confidence_label"):
+    # Downscaling ensemble
+    if ensemble:
         response_parts.append(
-            f"**Ensemble Learning:** {ensemble.get('model_agreement')} "
-            f"(Confidence: **{ensemble['confidence_label']}**)\n"
+            f"**Model ensemble:** XGBoost, Random Forest and LightGBM made the satellite map finer. On held-out days "
+            f"they reach R² {ensemble['r2']:.2f}; on this day they differ by {ensemble['spread_pct']}%.\n"
         )
 
     # Analysis section
@@ -353,7 +337,7 @@ async def mission_controller(state: AgentState) -> AgentState:
         active.append("drone")
     if report.get("generated"):
         active.append("report")
-    if ensemble.get("confidence_label"):
+    if ensemble:
         active.append("ensemble")
     if xai.get("executive_summary"):
         active.append("xai")

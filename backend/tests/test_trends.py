@@ -117,3 +117,30 @@ async def test_predict_missing_params(auth_client):
         params={"lon": 72.87, "hours": 6},
     )
     assert response.status_code == 422
+
+
+# ---------------------------------------------------------------------------
+# GET /api/v1/trends/station - live ConvLSTM forecast at the nearest CPCB station
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_station_forecast_picks_the_nearest_station(auth_client):
+    station = lambda name, lat, lon: {"name": name, "lat": lat, "lon": lon, "value": 30.0, "horizons": []}  # noqa: E731
+    result = {"model": "convlstm", "stations": [station("Far", 19.25, 72.86), station("Near", 19.06, 72.86)]}
+    with patch("app.services.station_forecast_service._city_forecast", return_value=result):
+        response = await auth_client.get("/api/v1/trends/station", params={"lat": 19.07, "lon": 72.87})
+    assert response.status_code == 200
+    assert response.json()["station"]["name"] == "Near"
+    assert response.json()["station"]["distance_km"] == pytest.approx(1.5, abs=0.1)
+
+
+@pytest.mark.asyncio
+async def test_station_forecast_errors_are_clear(auth_client):
+    outside = await auth_client.get("/api/v1/trends/station", params={"lat": 13.0, "lon": 77.6})
+    assert outside.status_code == 404
+    failed = MagicMock(returncode=1, stderr="boom")
+    with patch("app.services.station_forecast_service.subprocess.run", return_value=failed):
+        response = await auth_client.get("/api/v1/trends/station", params={"lat": 19.07, "lon": 72.87})
+    assert response.status_code == 503
+    assert "boom" not in response.text

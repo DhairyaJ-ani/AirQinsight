@@ -21,7 +21,7 @@
 ### 1.3 Major Capabilities
 - **Physics-Ensemble Satellite Downscaling:** Downscales regional satellite rasters from coarse resolution (~2.5 km) to street-level granularity (~250 m) using a physics-preserving machine learning ensemble (XGBoost, Random Forest, LightGBM) calibrated on spatial block folds, enforcing mass conservation through iterative backprojection.
 - **Multi-Pollutant Geospatial Visualizations:** Unified multi-pollutant exploration supporting Nitrogen Dioxide ($\text{NO}_2$), Fine Particulate Matter ($\text{PM}_{2.5}$), Coarse Particulate Matter ($\text{PM}_{10}$), Sulfur Dioxide ($\text{SO}_2$), Ozone ($\text{O}_3$), and Carbon Monoxide ($\text{CO}$), respecting distinct physical measurement types (tropospheric vertical column density vs. surface concentration).
-- **Physical Plume Advection & Spatiotemporal Forecasting:** Hybrid physics engine solving the 2D Advection-Diffusion Equation with ERA5 wind vector fields, complemented by a spatiotemporal ConvLSTM neural network predicting short-term plume dispersion over 30- to 120-minute lead horizons.
+- **Physical Plume Advection & Spatiotemporal Forecasting:** Physics engine solving the 2D Advection-Diffusion Equation with ERA5 wind vector fields, predicting short-term plume dispersion over 30- to 120-minute lead horizons. A ConvLSTM forecasts NO₂ 1–6 hours ahead at CPCB stations in Mumbai and Delhi from their live readings.
 - **Explainable AI (XAI) & Dynamic Attribution:** Game-theoretic SHAP (SHapley Additive exPlanations) tree explainers and perturbation-based recurrent explanations providing feature-level percentage drivers (road density, boundary layer height, temperature, industrial proximity) paired with entropy-grounded confidence scores.
 - **Interactive Policy "What-If" Simulator:** Digital twin counterfactual scenario simulator projecting local concentration changes under policy interventions (e.g., 30% traffic reduction, 50% industrial abatement, construction halts).
 - **Autonomous Multi-Agent Orchestration:** LangGraph-powered mission control coordinating 8 specialist agents (Analysis, XAI, Forecast, Simulator, Compliance, Drone, Report, Ensemble) that autonomously triage environmental hazards and synthesize PDF compliance briefs.
@@ -83,7 +83,7 @@ flowchart TB
         Downscaler["Downscaling Ensemble\n(XGBoost 0.5 + RF 0.3 + LGBM 0.2)"]
         Backprojector["Iterative Mass Conservation\nBackprojection Filter"]
         PhysicsSolver["2D Advection-Diffusion Solver\n(ERA5 Wind Field Advection)"]
-        ConvLSTM_Model["Spatiotemporal ConvLSTM\n(Residual Neural Forecasting)"]
+        ConvLSTM_Model["Physics Forecaster (map)\n+ ConvLSTM (CPCB stations)"]
         SHAP_Engine["SHAP TreeExplainer &\nEntropy-Scaled Confidence"]
         PolicySimulator["Policy Abatement Engine"]
         SurfaceCalibrator["Boundary Layer Scaling &\nStation Calibration"]
@@ -157,7 +157,7 @@ The versions and libraries below are verified against the repository's dependenc
 | **DataFrames** | Pandas | `2.2.3` | Tabular sensor data wrangling, time-series alignments, CSV/Excel parsing. |
 | **Machine Learning** | Scikit-learn | `1.6.1` | Random Forest regressors, spatial k-fold cross-validation, preprocessing scalers. |
 | **Gradient Boosting** | XGBoost / LightGBM | `2.1.4` / `4.6.0` | High-performance gradient boosted decision trees for spatial downscaling and station estimation. |
-| **Deep Learning** | PyTorch | `2.6.0` | Spatiotemporal ConvLSTM recurrent networks, custom tensor losses, GPU/MPS acceleration. |
+| **Deep Learning** | PyTorch | `2.6.0` | Spatiotemporal ConvLSTM (CPCB station forecasts), custom tensor losses, GPU/MPS acceleration. |
 | **Explainable AI** | SHAP | `0.46.0` | TreeExplainer game-theoretic Shapley value computations, waterfall and summary visuals. |
 | **Agent Orchestration** | LangGraph / LangChain | `0.2.74` / `0.3.19` | Stateful cyclic multi-agent graph workflows, conditional edge routing, tool binding. |
 | **LLM Provider** | Groq / Google GenAI | `0.18.0` / `0.8.4` | High-speed LLM inference (Llama-3.3-70B, Gemini) for report drafting and intent extraction. |
@@ -295,6 +295,7 @@ AirQ Insight strictly decouples four distinct AI/ML subsystems:
 - **Numerical Scheme:** First-order upwind spatial differencing with forward Euler temporal integration under explicit Courant–Friedrichs–Lewy (CFL) numerical stability checks ($\Delta t \le \min(\Delta x/|u|, \Delta y/|v|)$).
 
 ### 7.3 Subsystem 3: Spatiotemporal ConvLSTM Forecasting
+- **Status:** Used at CPCB stations (`station_convlstm.py`, `GET /api/v1/trends/station`, and the chatbot's forecast answers for Mumbai and Delhi), not on the map, where it scored worse than physics. Results: `backend/ml_engine/forecasting/README.md` sections 1.7 and 1.8. The loss and benchmark below belong to the map version.
 - **Implementation:** `backend/ml_engine/forecasting/convlstm.py` & `backend/ml_engine/forecasting/engine.py`
 - **Architecture:** 2-layer Convolutional Long Short-Term Memory recurrent neural network capturing temporal memory combined with 2D spatial feature convolutions (kernel size $3 \times 3$, hidden dimensions $[64, 32]$).
 - **Mask-Aware Loss (`MaskAwareForecastLoss`):** Formulates masked MSE and spatial Sobel gradient loss that explicitly excludes cloud-masked (NaN) pixels from loss gradients:
@@ -338,7 +339,7 @@ sequenceDiagram
     Triggers->>EnsNode: ensemble_confidence_node()
     EnsNode->>Analysis: analysis_agent() [Computes pollutant spatial statistics]
     Analysis->>XAI: xai_agent() [Generates SHAP attributions & waterfall chart]
-    XAI->>Forecast: forecast_agent() [Invokes ConvLSTM & Advection-Diffusion]
+    XAI->>Forecast: forecast_agent() [Invokes Advection-Diffusion]
     Forecast->>Sim: simulator_agent() [Calculates counterfactual policy impact]
     Sim->>Compliance: compliance_agent() [Audits NAAQS limits & legal thresholds]
     Compliance->>Drone: drone_agent() [Computes flight scan path & waypoints]
@@ -458,7 +459,7 @@ cd frontend && npm run build
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Downscaling Ensemble** | High-resolution satellite downscaling | `backend/ml_engine/ensemble.py`, `backend/ml_engine/pipeline.py` | Coarse GeoTIFFs, ERA5 covariates | Fine-grid GeoTIFF, backprojected columns | XGBoost, Scikit-learn, LightGBM, Rasterio | **Fulfilled** |
 | **Physics Solver** | 2D plume advection and diffusion forward modeling | `backend/ml_engine/dispersion.py`, `backend/ml_engine/forecasting/physics.py` | Raster concentration, ERA5 u/v wind | Advected concentration arrays | NumPy, SciPy | **Fulfilled** |
-| **ConvLSTM Forecaster** | Spatiotemporal recurrent neural plume forecasting | `backend/ml_engine/forecasting/convlstm.py`, `backend/ml_engine/forecasting/engine.py` | Multi-step raster time series | Predicted lead horizons (30–120m) | PyTorch | **Fulfilled** |
+| **ConvLSTM Forecaster** | NO₂ forecasts at CPCB stations | `backend/ml_engine/forecasting/station_convlstm.py`, `backend/app/services/station_forecast_service.py` | Live hourly CPCB readings | NO₂ 1, 2, 3 and 6 h ahead | PyTorch | **Fulfilled (Mumbai, Delhi)** |
 | **Multi-Pollutant XAI** | Game-theoretic SHAP feature attribution | `backend/ml_engine/xai/shap_service.py`, `backend/ml_engine/xai/multipollutant_xai.py` | Trained ensemble, pixel feature vector | Shapley values, charts, confidence | SHAP, Matplotlib | **Fulfilled** |
 | **Multi-Agent Graph** | Autonomous agent coordination and triage | `backend/app/agent/graph.py`, `backend/app/agent/specialists.py` | Natural language query, session history | Mission cards, PDF report, flight plans | LangGraph, LangChain, Groq | **Fulfilled** |
 | **What-If Simulator** | Counterfactual policy intervention simulation | `backend/ml_engine/simulator/runner.py`, `backend/app/api/v1/simulator/router.py` | Sectoral emission percentage reductions | Delta spatial concentration map | NumPy, Rasterio | **Fulfilled** |

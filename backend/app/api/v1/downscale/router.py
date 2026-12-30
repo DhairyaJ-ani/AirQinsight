@@ -156,9 +156,9 @@ async def get_map(
     bbox: str,
     timestamp: str,
     ensemble: bool = Query(
-        False,
-        description="Set true to use the three-model ensemble downscaler (XGBoost + RF + LightGBM) "
-                    "instead of the single-model XGBoost baseline.",
+        True,
+        description="Three-model ensemble downscaler (XGBoost + RF + LightGBM); "
+                    "set false for the single-model XGBoost baseline.",
     ),
     current_user: dict = Depends(get_current_user),
 ) -> DownscaleMapResponse:
@@ -167,7 +167,7 @@ async def get_map(
 
     - **bbox**: Comma-separated float coordinates: min_lon,min_lat,max_lon,max_lat
     - **timestamp**: ISO 8601 datetime string for the observation time
-    - **ensemble**: Activate three-model ensemble downscaler (default false)
+    - **ensemble**: Three-model ensemble downscaler (default true)
     """
     supabase = get_supabase()
     user_id = str(current_user["id"])

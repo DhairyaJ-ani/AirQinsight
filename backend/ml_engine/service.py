@@ -24,6 +24,7 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
+from .calibration import CALIBRATION_FILE, calibration_for
 from .cities import city_bbox, city_table
 from .config import PRETRAINED_SURFACE_MODEL, DispersionConfig, PipelineConfig
 from .dispersion import AdvectionDiffusionSolver
@@ -69,19 +70,21 @@ def _product(day: pd.Timestamp) -> str:
 
 
 def _run_dir(bbox: tuple[float, float, float, float], day: pd.Timestamp, source: str = "gee",
-             stations_csv: str | None = None, use_ensemble: bool = False) -> Path:
+             stations_csv: str | None = None, use_ensemble: bool = True) -> Path:
     """Where the run for this area, day and inputs lives (cache key)."""
     start = day - timedelta(days=WINDOW_DAYS - 1)
     bbox = tuple(round(float(v), 3) for v in bbox)
     model_tag = PRETRAINED_SURFACE_MODEL.stat().st_mtime_ns if PRETRAINED_SURFACE_MODEL.exists() else 0
+    calibration = calibration_for(bbox)
     key = hashlib.sha1(json.dumps([RUN_FORMAT, bbox, str(start.date()), str(day.date()), _product(day), source,
-                                   model_tag, stations_csv, use_ensemble]).encode()).hexdigest()[:16]
+                                   model_tag, stations_csv, use_ensemble,
+                                   *([calibration["factor"]] if calibration else [])]).encode()).hexdigest()[:16]
     return RUNS_ROOT / key
 
 
 def _run(bbox: tuple[float, float, float, float], day: pd.Timestamp, ee_project: str | None,
          source: str = "gee", stations_csv: str | None = None,
-         use_ensemble: bool = False) -> Path:
+         use_ensemble: bool = True) -> Path:
     """Run (or reuse) the pipeline for the WINDOW_DAYS ending on ``day``; returns the run directory."""
     start = day - timedelta(days=WINDOW_DAYS - 1)
     product = _product(day)
@@ -106,8 +109,8 @@ def _files_run_dir(input_dir: str | Path) -> Path:
     """Cache location of the run on a folder of daily GeoTIFFs (keyed by file names and sizes)."""
     files = sorted(Path(input_dir).glob("*.tif"))
     model_tag = PRETRAINED_SURFACE_MODEL.stat().st_mtime_ns if PRETRAINED_SURFACE_MODEL.exists() else 0
-    key = hashlib.sha1(json.dumps([RUN_FORMAT, "files", [(f.name, f.stat().st_size) for f in files],
-                                   model_tag]).encode()).hexdigest()[:16]
+    key = hashlib.sha1(json.dumps([RUN_FORMAT, "files-ensemble", [(f.name, f.stat().st_size) for f in files],
+                                   model_tag, CALIBRATION_FILE.read_text()]).encode()).hexdigest()[:16]
     return RUNS_ROOT / f"files_{key}"
 
 
@@ -136,13 +139,15 @@ def stored_run(bbox: tuple[float, float, float, float], day: pd.Timestamp, sourc
 def cached_runs(bbox: tuple[float, float, float, float], day: pd.Timestamp,
                 min_overlap: float = 0.5) -> list[tuple[Path, str]]:
     """Stored runs covering at least ``min_overlap`` of ``bbox``, best first, each with the day to use:
-    runs whose window contains ``day`` first, then the runs whose last day is closest to it."""
+    runs whose window contains ``day`` first, then the runs whose last day is closest to it; of two runs of
+    the same day, the one calibrated to CPCB stations, then the ensemble one."""
     w, s, e, n = bbox
     area = (e - w) * (n - s)
     found = []
     for report in RUNS_ROOT.glob("*/report.json") if area > 0 else []:
         try:
-            cfg = json.loads(report.read_text())["config"]
+            run = json.loads(report.read_text())
+            cfg = run["config"]
             rw, rs, re_, rn = cfg["bbox"]
             start, end = pd.Timestamp(cfg["start_date"]), pd.Timestamp(cfg["end_date"])
         except (OSError, KeyError, TypeError, ValueError):
@@ -151,19 +156,22 @@ def cached_runs(bbox: tuple[float, float, float, float], day: pd.Timestamp,
         if overlap < min_overlap:
             continue
         use = min(max(day, start), end)
-        found.append((0 if use == day else 1, abs((use - day).days), -overlap, report.parent, str(use.date())))
-    found.sort(key=lambda f: f[:3])
+        applied, current = run.get("pretrained_surface_model", {}).get("calibration"), calibration_for(cfg["bbox"])
+        calibrated = (applied and applied["factor"]) == (current and current["factor"])
+        found.append((0 if use == day else 1, abs((use - day).days), not calibrated, -overlap,
+                      "ensemble_downscaler" not in run, report.parent, str(use.date())))
+    found.sort(key=lambda f: f[:5])
     return [(run_dir, use) for *_, run_dir, use in found]
 
 
 def generate_map(bbox: tuple[float, float, float, float] | None = None, date: str | date_cls | None = None,
                  city: str | None = None, ee_project: str | None = None, source: str = "gee",
-                 stations_csv: str | None = None, use_ensemble: bool = False) -> dict:
+                 stations_csv: str | None = None, use_ensemble: bool = True) -> dict:
     """250 m ground-level NO2 map for ``date`` (default: yesterday) over ``bbox`` or ``city``.
 
     Returns the day's GeoTIFF / GeoJSON paths, the full-period NetCDF, grid metadata and the accuracy
-    figures of the models used. Pass ``use_ensemble=True`` to activate the three-model ensemble
-    downscaler (XGBoost + Random Forest + LightGBM) instead of the single XGBoost baseline.
+    figures of the models used. The downscaler is the three-model ensemble (XGBoost + Random Forest +
+    LightGBM); ``use_ensemble=False`` gives the single XGBoost baseline.
     """
     if (bbox is None) == (city is None):
         raise ValueError("Pass exactly one of bbox or city")
@@ -176,9 +184,7 @@ def generate_map(bbox: tuple[float, float, float, float] | None = None, date: st
         raise RuntimeError(f"Run {run_dir} has no output for {day.date()}")
     fine = report["grids"]["fine"]
     pretrained = report.get("pretrained_surface_model", {})
-    # Support both single-model ("downscaler" key) and ensemble ("ensemble_downscaler" key) reports
-    ds_report = report.get("ensemble_downscaler") or report.get("downscaler", {})
-    holdout = (ds_report.get("temporal_holdout_ensemble") or ds_report.get("temporal_holdout_coarse") or {})
+    ds_report = report.get("ensemble_downscaler", {})
     ensemble_metrics: dict = {}
     if use_ensemble:
         ensemble_metrics = {
@@ -202,14 +208,21 @@ def generate_map(bbox: tuple[float, float, float, float] | None = None, date: st
         "ensemble": use_ensemble,
         "metrics": {
             "gapfill_holdout_r2": report["gapfill_holdout"]["all"]["r2"],
-            "downscale_holdout_r2": holdout.get("r2"),
+            "downscale_holdout_r2": downscale_holdout(report).get("r2"),
             "surface_model": pretrained.get("model"),
             "surface_model_validation": _pretrained_validation(),
+            "calibration": pretrained.get("calibration"),
             "independent_test": pretrained.get("independent_test", {}).get("overall"),
         },
         "ensemble_metrics": ensemble_metrics,
         "run_dir": str(run_dir),
     }
+
+
+def downscale_holdout(report: dict) -> dict:
+    """Held-out-days accuracy of the run's downscaler (three-model ensemble, or XGBoost alone in older runs)."""
+    ensemble = report.get("ensemble_downscaler")
+    return ensemble["temporal_holdout_ensemble"] if ensemble else report["downscaler"]["temporal_holdout_coarse"]
 
 
 def _pretrained_validation() -> dict | None:

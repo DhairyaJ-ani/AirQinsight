@@ -14,6 +14,7 @@ import pandas as pd
 import xarray as xr
 
 from . import export
+from .calibration import calibration_for
 from .config import PipelineConfig
 from .dispersion import AdvectionDiffusionSolver, transport_summary
 from .downscaling import NO2Downscaler, EnsembleDownscaler
@@ -134,7 +135,7 @@ class NO2Pipeline:
     # ---------------------------------------------------------------- full run
     def run(self, source: str = "synthetic", stations_csv: str | None = None, roads_geojson: str | None = None,
             ee_project: str | None = None, seed: int = 0, export_outputs: bool = True,
-            input_dir: str | None = None, use_ensemble: bool = False) -> PipelineResult:
+            input_dir: str | None = None, use_ensemble: bool = True) -> PipelineResult:
         cfg = self.cfg
         out_dir = Path(cfg.output_dir)
         if export_outputs:
@@ -173,6 +174,8 @@ class NO2Pipeline:
             downscaler = NO2Downscaler.load(cfg.model_dir, static)  # round-trip proves the artefact is loadable
         with self._timer("downscale_inference"):
             column_fine = downscaler.predict(coarse, gf.filled, self.fine_grid.x, self.fine_grid.y)
+        if use_ensemble:
+            report["ensemble_downscaler"] = downscaler.metadata  # now with the models' spread per day
         pbl_conc = downscaler.to_surface(column_fine, coarse)
 
         # Stage 4 - station-trained surface model, scored on unseen stations (leave-stations-out CV)
@@ -242,9 +245,15 @@ class NO2Pipeline:
         with self._timer("surface_model"):
             surface = builder.predict_map(model)
         info = {"source": str(cfg.surface_model_path), "model": model.name}
+        # shortcut: one factor for the whole run, by the city at its centre; per pixel once two cities share a map
+        calibration = calibration_for(cfg.bbox)
+        factor = calibration["factor"] if calibration else 1.0
+        if calibration:
+            info["calibration"] = calibration
+            surface = (surface * np.float32(factor)).assign_attrs(surface.attrs)
         if stations is not None and len(stations):
             table = builder.station_table(stations, self.fine_grid)
-            table["pred"] = model.predict(table)
+            table["pred"] = model.predict(table) * factor
             summary = summarize_predictions(table, pred_col="pred")
             summary["acceptance"] = acceptance(summary["overall"], cfg.validation.min_r2, cfg.validation.max_rmse_ugm3)
             info["independent_test"] = summary

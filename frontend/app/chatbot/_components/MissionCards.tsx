@@ -24,10 +24,11 @@ import {
   Sparkles,
   Activity,
   Play,
-  ArrowDownRight,
   ArrowUpRight,
   BarChart2,
 } from 'lucide-react';
+
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
 /* ── Types ──────────────────────────────────────────────────────────────────── */
 interface MissionCard {
@@ -215,24 +216,26 @@ function ForecastCard({ card }: { card: MissionCard }) {
           {t.label}
         </span>
       </div>
-      <div className="grid grid-cols-2 gap-3 mt-3">
-        <div className="flex items-center gap-2">
-          <Wind className="w-3.5 h-3.5 text-zinc-500" />
-          <div>
-            <div className="text-sm font-medium text-zinc-200">
-              {card.wind_speed != null ? `${card.wind_speed} m/s` : '—'}
+      {card.wind_speed != null && (
+        <div className="grid grid-cols-2 gap-3 mt-3">
+          <div className="flex items-center gap-2">
+            <Wind className="w-3.5 h-3.5 text-zinc-500" />
+            <div>
+              <div className="text-sm font-medium text-zinc-200">
+                {card.wind_speed} m/s
+              </div>
+              <div className="text-[10px] text-zinc-500">Wind speed</div>
             </div>
-            <div className="text-[10px] text-zinc-500">Wind speed</div>
+          </div>
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-3.5 h-3.5 text-zinc-500" />
+            <div>
+              <div className="text-sm font-medium text-zinc-200">{card.alert_count || 0}</div>
+              <div className="text-[10px] text-zinc-500">Active alerts</div>
+            </div>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <AlertTriangle className="w-3.5 h-3.5 text-zinc-500" />
-          <div>
-            <div className="text-sm font-medium text-zinc-200">{card.alert_count || 0}</div>
-            <div className="text-[10px] text-zinc-500">Active alerts</div>
-          </div>
-        </div>
-      </div>
+      )}
       {card.summary && (
         <p className="mt-3 text-xs text-zinc-400 leading-relaxed whitespace-pre-wrap">{card.summary}</p>
       )}
@@ -257,13 +260,13 @@ function ComplianceCard({ card }: { card: MissionCard }) {
       </div>
       <div className="grid grid-cols-2 gap-2 mt-3">
         <div className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-black/20">
-          <span className={`text-[10px] font-bold ${card.cpcb_status === 'EXCEEDED' ? 'text-rose-400' : 'text-emerald-400'}`}>
+          <span className={`text-[10px] font-bold ${card.cpcb_status === 'EXCEEDED' ? 'text-rose-400' : card.cpcb_status === 'NOT ASSESSED' ? 'text-zinc-500' : 'text-emerald-400'}`}>
             CPCB
           </span>
           <span className="text-[10px] text-zinc-400">{card.cpcb_status}</span>
         </div>
         <div className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-black/20">
-          <span className={`text-[10px] font-bold ${card.who_status === 'EXCEEDED' ? 'text-rose-400' : 'text-emerald-400'}`}>
+          <span className={`text-[10px] font-bold ${card.who_status === 'EXCEEDED' ? 'text-rose-400' : card.who_status === 'NOT ASSESSED' ? 'text-zinc-500' : 'text-emerald-400'}`}>
             WHO
           </span>
           <span className="text-[10px] text-zinc-400">{card.who_status}</span>
@@ -284,8 +287,8 @@ function ComplianceCard({ card }: { card: MissionCard }) {
 }
 
 function DroneCard({ card }: { card: MissionCard }) {
-  const StatusDot = ({ ok }: { ok: boolean }) =>
-    ok ? <CheckCircle2 className="w-3 h-3 text-emerald-400" /> : <XCircle className="w-3 h-3 text-rose-400" />;
+  const StatusDot = ({ ok }: { ok: boolean | null }) =>
+    ok === null ? <span className="w-3 text-center text-zinc-500" title="Not checked">–</span> : ok ? <CheckCircle2 className="w-3 h-3 text-emerald-400" /> : <XCircle className="w-3 h-3 text-rose-400" />;
 
   return (
     <div className="rounded-xl border border-teal-500/20 bg-gradient-to-br from-teal-950/30 to-zinc-900/50 p-4">
@@ -345,68 +348,35 @@ function ReportCard({ card }: { card: MissionCard }) {
 
 /* ── Feature 1: Ensemble Confidence Card ───────────────────────────────────── */
 
-function EnsembleCard({ card }: { card: MissionCard }) {
-  const conf = card.confidence_score || 0.94;
-  const pct = Math.round(conf * 100);
-  const disagreement = card.disagreement_ugm3 || 3.8;
-  const weights = card.model_weights || { xgboost: 0.5, random_forest: 0.3, lightgbm: 0.2 };
+const ENSEMBLE_MODELS = { xgboost: 'XGBoost', random_forest: 'Random Forest', lightgbm: 'LightGBM' };
 
+function EnsembleCard({ card }: { card: MissionCard }) {
   return (
     <div className="rounded-xl border border-cyan-500/30 bg-gradient-to-br from-cyan-950/30 via-zinc-900/60 to-zinc-900/80 p-4 shadow-lg shadow-cyan-500/5">
-      <div className="flex items-center justify-between mb-3">
-        <div className="flex items-center gap-2">
-          <div className="p-1.5 rounded-lg bg-cyan-500/15 border border-cyan-500/30 text-cyan-400">
-            <Layers className="w-4 h-4" />
+      <div className="flex items-center gap-2 mb-3">
+        <div className="p-1.5 rounded-lg bg-cyan-500/15 border border-cyan-500/30 text-cyan-400">
+          <Layers className="w-4 h-4" />
+        </div>
+        <div>
+          <span className="text-xs font-bold uppercase tracking-wider text-zinc-300">Model Ensemble</span>
+          <div className="text-[10px] text-zinc-400">Three models that make the satellite map finer</div>
+        </div>
+      </div>
+
+      <dl className="grid grid-cols-3 gap-2 mb-3">
+        {Object.entries(ENSEMBLE_MODELS).map(([key, name]) => (
+          <div key={key} className="p-2 rounded-lg bg-[#141824] border border-zinc-800 text-center">
+            <dt className="text-[10px] text-zinc-400">{name}</dt>
+            <dd className="text-xs font-semibold text-zinc-200 mt-0.5">{Math.round(card.weights[key] * 100)}% weight</dd>
+            <dd className="text-[10px] text-zinc-400 font-mono">R² {card.model_r2[key].toFixed(2)}</dd>
           </div>
-          <div>
-            <span className="text-xs font-bold uppercase tracking-wider text-zinc-300">Ensemble Confidence</span>
-            <div className="text-[10px] text-zinc-500">Multi-Model Downscaling Verification</div>
-          </div>
-        </div>
-        <div className="text-right">
-          <span className="text-xs font-bold font-mono px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">
-            {pct}% Agreement
-          </span>
-        </div>
-      </div>
+        ))}
+      </dl>
 
-      {/* Confidence gauge bar */}
-      <div className="space-y-1 mb-3">
-        <div className="flex justify-between text-[11px] text-zinc-400">
-          <span>Model Consensus</span>
-          <span className="font-mono text-cyan-300">{pct}% (High)</span>
-        </div>
-        <div className="w-full h-2 rounded-full bg-zinc-800 overflow-hidden border border-zinc-700/50">
-          <div
-            className="h-full rounded-full bg-gradient-to-r from-cyan-500 to-blue-500 transition-all duration-500"
-            style={{ width: `${pct}%` }}
-          />
-        </div>
-      </div>
-
-      {/* Model breakdown pills */}
-      <div className="grid grid-cols-3 gap-2 py-2 border-t border-zinc-800/80">
-        <div className="p-2 rounded-lg bg-[#141824] border border-zinc-800 text-center">
-          <div className="text-[10px] text-zinc-500 font-mono">XGBoost</div>
-          <div className="text-xs font-semibold text-zinc-200 mt-0.5">{(weights.xgboost * 100).toFixed(0)}%</div>
-          <div className="text-[9px] text-emerald-400">Lead Model</div>
-        </div>
-        <div className="p-2 rounded-lg bg-[#141824] border border-zinc-800 text-center">
-          <div className="text-[10px] text-zinc-500 font-mono">Random Forest</div>
-          <div className="text-xs font-semibold text-zinc-200 mt-0.5">{(weights.random_forest * 100).toFixed(0)}%</div>
-          <div className="text-[9px] text-blue-400">Variance Reducer</div>
-        </div>
-        <div className="p-2 rounded-lg bg-[#141824] border border-zinc-800 text-center">
-          <div className="text-[10px] text-zinc-500 font-mono">LightGBM</div>
-          <div className="text-xs font-semibold text-zinc-200 mt-0.5">{(weights.lightgbm * 100).toFixed(0)}%</div>
-          <div className="text-[9px] text-purple-400">Histogram Split</div>
-        </div>
-      </div>
-
-      <div className="flex items-center justify-between text-[10px] text-zinc-400 pt-2 border-t border-zinc-800/60">
-        <span>Inter-model Disagreement: <strong className="text-zinc-200 font-mono">±{disagreement} µg/m³</strong></span>
-        <span className="text-emerald-400 font-mono">Verified Zero-Leakage</span>
-      </div>
+      <p className="text-[11px] text-zinc-300 leading-relaxed pt-2 border-t border-zinc-800/60">
+        Together: R² {card.r2.toFixed(2)} on days kept out of training. On this day the models differ by {card.spread_pct}%.
+        This scores the satellite column, not the ground-level values.
+      </p>
     </div>
   );
 }
@@ -495,37 +465,43 @@ function XAICard({ card }: { card: MissionCard }) {
 /* ── Feature 3: What-If Scenario Simulator Card with Live Sliders ──────────── */
 
 function ScenarioSimulatorCard({ card }: { card: MissionCard }) {
-  const [trafficCut, setTrafficCut] = useState(40);
-  const [windMultiplier, setWindMultiplier] = useState(1.0);
-  const [industrialCut, setIndustrialCut] = useState(30);
-  const [rainMm, setRainMm] = useState(0);
+  const request = card.request;
+  const [trafficCut, setTrafficCut] = useState(Math.round((1 - request.traffic_emission_factor) * 100));
+  const [windMultiplier, setWindMultiplier] = useState<number>(request.wind_speed_factor);
+  const [industrialCut, setIndustrialCut] = useState(Math.round((1 - request.industrial_emission_factor) * 100));
+  const [rainMm, setRainMm] = useState<number>(request.rainfall_mm_h);
   const [isSimulating, setIsSimulating] = useState(false);
-  const [simResults, setSimResults] = useState<{
-    peakChange: number;
-    popProtected: number;
-    improved: boolean;
-  } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [impact, setImpact] = useState(card.impact);
 
-  // Compute live responsive impact on client sliders
-  const handleSimulate = () => {
+  // Same endpoint, area and day as the first result; only the sliders change
+  const handleSimulate = async () => {
     setIsSimulating(true);
-    setTimeout(() => {
-      // Physical approximation based on solver weights
-      const totalCut = (trafficCut * 0.45 + industrialCut * 0.35) * (windMultiplier > 1 ? 1.15 : 0.85);
-      const rainScavenge = rainMm * 2.2;
-      const peakDrop = Math.min(65, Math.round(totalCut * 0.75 + rainScavenge));
-      const pop = Math.round(peakDrop * 480);
-      setSimResults({
-        peakChange: -peakDrop,
-        popProtected: pop,
-        improved: peakDrop > 15,
+    setError(null);
+    try {
+      const token = localStorage.getItem('access_token');
+      const res = await fetch(`${API_BASE}/api/v1/simulator/run`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({
+          ...request,
+          traffic_emission_factor: 1 - trafficCut / 100,
+          industrial_emission_factor: 1 - industrialCut / 100,
+          wind_speed_factor: windMultiplier,
+          rainfall_mm_h: rainMm,
+        }),
       });
+      if (!res.ok) throw new Error(`Simulator returned ${res.status}`);
+      const data = await res.json();
+      if (data.status !== 'success') throw new Error(data.message);
+      setImpact(data.impact);
+    } catch (err) {
+      console.error('Chat simulation failed:', err);
+      setError('The simulation failed, so the result below is from the last run. Try again.');
+    } finally {
       setIsSimulating(false);
-    }, 350);
+    }
   };
-
-  const initialPeakChange = card.peak_no2_change_pct != null ? card.peak_no2_change_pct : -32.4;
-  const initialPopChange = card.exposed_pop_change != null ? Math.abs(card.exposed_pop_change) : 18500;
 
   return (
     <div className="rounded-xl border border-indigo-500/30 bg-gradient-to-br from-indigo-950/20 via-zinc-900/60 to-zinc-900/80 p-4 shadow-lg shadow-indigo-500/5">
@@ -536,7 +512,7 @@ function ScenarioSimulatorCard({ card }: { card: MissionCard }) {
           </div>
           <div>
             <span className="text-xs font-bold uppercase tracking-wider text-zinc-300">Scenario Simulator</span>
-            <div className="text-[10px] text-zinc-500">Interactive Advection-Diffusion Policy Sandbox</div>
+            <div className="text-[10px] text-zinc-500">{request.region_name}, {request.observation_date}</div>
           </div>
         </div>
         <span className="text-[10px] px-2 py-0.5 rounded-full font-mono bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
@@ -544,9 +520,10 @@ function ScenarioSimulatorCard({ card }: { card: MissionCard }) {
         </span>
       </div>
 
-      {card.executive_summary && (
-        <p className="text-xs text-zinc-300 mb-3 leading-relaxed">
-          {card.executive_summary}
+      <p className="text-xs text-zinc-300 mb-3 leading-relaxed">{impact.executive_summary}</p>
+      {card.estimated && (
+        <p className="text-[11px] text-amber-200 mb-3">
+          Cloudy day: NO₂ is estimated by the downscaling model, not observed.
         </p>
       )}
 
@@ -635,28 +612,31 @@ function ScenarioSimulatorCard({ card }: { card: MissionCard }) {
         </button>
       </div>
 
-      {/* Simulation delta results */}
-      <div className="grid grid-cols-2 gap-2 pt-2 border-t border-zinc-800">
-        <div className="p-2 rounded-lg bg-[#141824] border border-zinc-800">
-          <div className="text-[10px] text-zinc-500">Peak NO₂ Change</div>
-          <div className="text-sm font-bold font-mono text-emerald-400 flex items-center gap-1 mt-0.5">
-            <ArrowDownRight className="w-4 h-4" />
-            {simResults ? `${simResults.peakChange}%` : `${initialPeakChange}%`}
-          </div>
-        </div>
-        <div className="p-2 rounded-lg bg-[#141824] border border-zinc-800">
-          <div className="text-[10px] text-zinc-500">Pop. Shielded from Exceedance</div>
-          <div className="text-sm font-bold font-mono text-cyan-300 mt-0.5">
-            {simResults ? `${simResults.popProtected.toLocaleString()} people` : `${initialPopChange.toLocaleString()} people`}
-          </div>
-        </div>
-      </div>
+      {error && <p role="alert" className="mb-2 text-xs text-rose-300">{error}</p>}
 
-      {card.policy_recommendation && (
-        <div className="mt-2.5 text-[11px] text-zinc-400 leading-relaxed border-t border-zinc-800/80 pt-2">
-          {card.policy_recommendation}
-        </div>
-      )}
+      {/* Result of the last run */}
+      <dl className="grid grid-cols-2 gap-2 pt-2 border-t border-zinc-800">
+        {[
+          ['Peak NO₂', `${impact.baseline_peak_no2} → ${impact.simulated_peak_no2} µg/m³`],
+          ['Peak change', `${impact.peak_no2_change_pct > 0 ? '+' : ''}${impact.peak_no2_change_pct}%`],
+          ['Area average', `${impact.baseline_mean_no2} → ${impact.simulated_mean_no2} µg/m³`],
+          [
+            'People above WHO limit',
+            impact.simulated_who_exposed_pop == null
+              ? 'No data'
+              : `${impact.baseline_who_exposed_pop.toLocaleString()} → ${impact.simulated_who_exposed_pop.toLocaleString()}`,
+          ],
+        ].map(([label, value]) => (
+          <div key={label} className="p-2 rounded-lg bg-[#141824] border border-zinc-800">
+            <dt className="text-[10px] text-zinc-400">{label}</dt>
+            <dd className="text-xs font-bold font-mono text-zinc-100 mt-0.5">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-2 text-[10px] text-zinc-400 leading-relaxed">
+        Runs on the stored ground-level map. The share of NO₂ from traffic and industry is a fixed assumption, so treat this
+        as illustrative.
+      </p>
     </div>
   );
 }

@@ -86,7 +86,8 @@ class ScenarioSimulator:
         # 1. Background vs Anthropogenic partitioning
         # Regional background floor (10th percentile or min clamped to [15, 35])
         pct10 = float(np.percentile(c0, 10)) if c0.size > 0 else 25.0
-        c_bg = float(np.clip(pct10, 15.0, 35.0))
+        # cells cleaner than the regional level are all background, so an unchanged scenario returns the baseline
+        c_bg = np.minimum(c0, float(np.clip(pct10, 15.0, 35.0)))
         c_anthro = np.maximum(0.0, c0 - c_bg)
 
         # 2. Sectoral emission multiplier

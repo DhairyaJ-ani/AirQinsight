@@ -505,6 +505,22 @@ class TestForecastEngine:
         result = engine.predict(gaussian_field, u, v, y, x)
         assert result.horizons_min == [30, 60, 90, 120]
 
+    def test_convlstm_is_off_by_default_even_with_history(self, small_grid, gaussian_field, constant_wind, tmp_path, monkeypatch):
+        from ml_engine.forecasting import inference
+        from ml_engine.forecasting.engine import ForecastEngine
+
+        monkeypatch.setattr(inference, "ConvLSTMResidualModel", lambda *a, **k: pytest.fail("ConvLSTM was loaded"))
+        checkpoint = tmp_path / "model.pt"
+        checkpoint.touch()
+        H, W, y, x = small_grid
+        u, v = constant_wind
+        result = ForecastEngine(checkpoint_path=checkpoint).predict(
+            gaussian_field, u, v, y, x,
+            dynamic_history=np.zeros((4, 10, H, W), dtype=np.float32),
+            static_feat=np.zeros((7, H, W), dtype=np.float32),
+        )
+        assert not result.no2_residual.any()
+
     def test_predict_and_export(self, small_grid, gaussian_field, constant_wind, tmp_path):
         from ml_engine.forecasting.engine import ForecastEngine
 

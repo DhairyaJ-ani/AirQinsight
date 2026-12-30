@@ -35,16 +35,16 @@ class ImpactComparison:
     mean_no2_change_ugm3: float
     mean_no2_change_pct: float
 
-    # Population exposure (CPCB 80 µg/m³)
-    baseline_exposed_pop: int
-    simulated_exposed_pop: int
-    exposed_pop_change: int
-    exposed_pop_change_pct: float
+    # Population exposure (CPCB 80 µg/m³); None when no population map was given
+    baseline_exposed_pop: int | None
+    simulated_exposed_pop: int | None
+    exposed_pop_change: int | None
+    exposed_pop_change_pct: float | None
 
     # Population exposure (WHO 25 µg/m³)
-    baseline_who_exposed_pop: int = 0
-    simulated_who_exposed_pop: int = 0
-    who_exposed_pop_change: int = 0
+    baseline_who_exposed_pop: int | None = None
+    simulated_who_exposed_pop: int | None = None
+    who_exposed_pop_change: int | None = None
 
     # Plume spatial displacement
     plume_displacement_km: float = 0.0
@@ -72,7 +72,7 @@ class ImpactComparison:
             "baseline_exposed_pop": self.baseline_exposed_pop,
             "simulated_exposed_pop": self.simulated_exposed_pop,
             "exposed_pop_change": self.exposed_pop_change,
-            "exposed_pop_change_pct": round(self.exposed_pop_change_pct, 1),
+            "exposed_pop_change_pct": None if self.exposed_pop_change_pct is None else round(self.exposed_pop_change_pct, 1),
             "baseline_who_exposed_pop": self.baseline_who_exposed_pop,
             "simulated_who_exposed_pop": self.simulated_who_exposed_pop,
             "who_exposed_pop_change": self.who_exposed_pop_change,
@@ -114,27 +114,16 @@ def compute_impact(
     mean_change = s_mean - b_mean
     mean_pct = (mean_change / b_mean * 100.0) if b_mean > 0 else 0.0
 
-    # Population impact
-    if population_grid is not None and population_grid.shape == baseline_field.shape:
-        b_exposed = int(np.sum(population_grid[baseline_field > NAAQS_24H]))
-        s_exposed = int(np.sum(population_grid[simulated_field > NAAQS_24H]))
-        b_who_exposed = int(np.sum(population_grid[baseline_field > WHO_24H]))
-        s_who_exposed = int(np.sum(population_grid[simulated_field > WHO_24H]))
-    else:
-        # Heuristic: 10,000 people per km² in urban cells exceeding limit
-        b_cells = int(np.sum(baseline_field > NAAQS_24H))
-        s_cells = int(np.sum(simulated_field > NAAQS_24H))
-        b_who_cells = int(np.sum(baseline_field > WHO_24H))
-        s_who_cells = int(np.sum(simulated_field > WHO_24H))
-        pop_per_cell = int(10000 * (pixel_size_km ** 2))
-        b_exposed = b_cells * pop_per_cell
-        s_exposed = s_cells * pop_per_cell
-        b_who_exposed = b_who_cells * pop_per_cell
-        s_who_exposed = s_who_cells * pop_per_cell
-
-    pop_change = s_exposed - b_exposed
-    pop_pct = (pop_change / b_exposed * 100.0) if b_exposed > 0 else 0.0
-    who_pop_change = s_who_exposed - b_who_exposed
+    # Population impact: residents of cells above each limit; None without a population map
+    b_exposed = s_exposed = pop_change = b_who_exposed = s_who_exposed = who_pop_change = pop_pct = None
+    if population_grid is not None:
+        b_exposed, s_exposed, b_who_exposed, s_who_exposed = (
+            int(round(float(np.sum(population_grid[field > limit]))))
+            for limit in (NAAQS_24H, WHO_24H) for field in (baseline_field, simulated_field)
+        )
+        pop_change = s_exposed - b_exposed
+        pop_pct = (pop_change / b_exposed * 100.0) if b_exposed > 0 else 0.0
+        who_pop_change = s_who_exposed - b_who_exposed
 
     # Plume displacement (center of mass shift)
     def center_of_mass(arr: np.ndarray) -> tuple[float, float]:
@@ -163,19 +152,20 @@ def compute_impact(
     # Executive narrative
     sign = "+" if peak_change > 0 else ""
     direction_word = "reduction" if peak_change < 0 else "increase"
-    pop_word = "protected" if pop_change < 0 else "additional people exposed"
 
     summary = (
         f"Simulated policy intervention results in a {sign}{peak_pct:.1f}% {direction_word} in peak NO₂ "
         f"({b_peak:.1f} → {s_peak:.1f} µg/m³). "
-        f"Exposed population changes by {abs(pop_change):,d} ({sign}{pop_pct:.1f}%). "
-        f"Plume center of mass shifts by {displacement_km:.2f} km toward heading {heading_deg:.0f}°."
+        + ("" if pop_change is None else
+           f"Residents above the CPCB limit: {b_exposed:,d} → {s_exposed:,d}; "
+           f"above the WHO guideline: {b_who_exposed:,d} → {s_who_exposed:,d}. ")
+        + f"Plume center of mass shifts by {displacement_km:.2f} km toward heading {heading_deg:.0f}°."
     )
 
     if improved:
         recommendation = (
-            f"**Action Recommended:** Enact scenario measures. Peak concentration drops by {abs(peak_change):.1f} µg/m³, "
-            f"averting CPCB non-compliance for {abs(pop_change):,d} residents in downwind receptor corridors."
+            f"**Action Recommended:** Enact scenario measures. Peak concentration drops by {abs(peak_change):.1f} µg/m³"
+            + (f", averting CPCB non-compliance for {-pop_change:,d} residents." if pop_change and pop_change < 0 else ".")
         )
     else:
         recommendation = (

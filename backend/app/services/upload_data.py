@@ -76,8 +76,8 @@ def compass(deg: float) -> str:
 
 
 def point_forecast(lat: float, lon: float, date: str, horizons_h: tuple[int, ...] = (3, 6, 12, 24), pollutant: str = "no2") -> dict:
-    """Pollutant at the point from that day's upload, and the forecasting model's predictions from it (hybrid
-    physics + AI residual) under the Plume Flow wind cycle. ``inside`` is False when the point is outside the
+    """Pollutant at the point from that day's upload, and the forecasting model's predictions from it (physics
+    solver only) under the Plume Flow wind cycle. ``inside`` is False when the point is outside the
     uploaded area (values are then from the nearest cell)."""
     from ml_engine.forecasting.config import ForecastConfig, PhysicsConfig
     from ml_engine.forecasting.engine import ForecastEngine
