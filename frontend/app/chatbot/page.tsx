@@ -33,6 +33,7 @@ export interface ChatMessage {
   activeSpecialists?: string[];
   autonomousTriggers?: string[];
   riskLevel?: string | null;
+  language?: string;
 }
 
 export interface FormData {
@@ -131,6 +132,7 @@ export default function ChatbotPage() {
           activeSpecialists: data.active_specialists,
           autonomousTriggers: data.autonomous_triggers,
           riskLevel: data.risk_level,
+          language: data.language,
         };
 
         setMessages((prev) =>
@@ -230,6 +232,7 @@ export default function ChatbotPage() {
           activeSpecialists: data.active_specialists,
           autonomousTriggers: data.autonomous_triggers,
           riskLevel: data.risk_level,
+          language: data.language,
         };
 
         setMessages((prev) =>

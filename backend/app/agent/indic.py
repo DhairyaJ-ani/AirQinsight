@@ -38,6 +38,44 @@ _SHIVAJI_PARK = re.compile(rf"शिवाजी\s+पार्क{_LETTER}*")
 _KAL = re.compile(rf"(?<!{_LETTER})कल(?!{_LETTER})")
 
 
+# Hindi and Marathi typed in English letters: "mumbai ka no2 kitna tha"
+_ROMAN = {
+    "ka": "का", "ki": "की", "ke": "के", "ko": "को", "kya": "क्या", "kyu": "क्यों", "kyun": "क्यों", "kyon": "क्यों", "hai": "है", "hain": "हैं",
+    "tha": "था", "thi": "थी", "kitna": "कितना", "kitni": "कितनी", "kaisa": "कैसा", "kaisi": "कैसी", "kaise": "कैसे", "kaun": "कौन", "kon": "कौन",
+    "kahan": "कहाँ", "kaha": "कहाँ", "konsa": "कौन सा", "kaunsa": "कौन सा", "kab": "कब", "kal": "कल", "aaj": "आज", "raat": "रात", "abhi": "अभी",
+    "mein": "में", "mai": "में", "aur": "और", "bhi": "भी", "nahi": "नहीं", "se": "से", "hoga": "होगा", "hogi": "होगी", "hoti": "होती", "hota": "होता",
+    "rahega": "रहेगा", "rahegi": "रहेगी", "badhega": "बढ़ेगा", "badhegi": "बढ़ेगी", "ghatega": "घटेगा", "hawa": "हवा", "hava": "हवा",
+    "pradushan": "प्रदूषण", "pradooshan": "प्रदूषण", "zyada": "ज़्यादा", "jyada": "ज़्यादा", "kam": "कम", "sabse": "सबसे", "ganda": "गंदा", "gandi": "गंदी",
+    "kharab": "खराब", "accha": "अच्छा", "acchi": "अच्छी", "achha": "अच्छा", "achhi": "अच्छी", "saaf": "साफ", "ilaka": "इलाका", "ilake": "इलाके",
+    "jagah": "जगह", "batao": "बताओ", "bataiye": "बताइए", "dikhao": "दिखाओ", "banao": "बनाओ", "chahiye": "चाहिए", "sunao": "सुनाओ", "karo": "करो",
+    "mujhe": "मुझे", "tum": "तुम", "aap": "आप", "sakte": "सकते", "sakta": "सकता", "bahar": "बाहर", "jana": "जाना", "jaana": "जाना", "surakshit": "सुरक्षित",
+    "bachche": "बच्चे", "bachcho": "बच्चों", "bacho": "बच्चों", "sehat": "सेहत", "khatarnak": "खतरनाक", "bachne": "बचने", "bache": "बचें", "bachen": "बचें",
+    "ghante": "घंटे", "ghanton": "घंटों", "agle": "अगले", "naksha": "नक्शा", "purvanuman": "पूर्वानुमान", "namaste": "नमस्ते", "namaskar": "नमस्कार", "haal": "हाल",
+    "dilli": "दिल्ली", "bambai": "मुंबई", "mumbaichi": "मुंबईची", "mumbait": "मुंबईत", "dillichi": "दिल्लीची", "dillit": "दिल्लीत",
+    "wajah": "वजह", "vajah": "वजह", "kiski": "किसकी", "kis": "किस", "kiske": "किसके", "tarika": "तरीका", "nuksan": "नुकसान", "khana": "खाना",
+    "banaye": "बनाएं", "tera": "तेरा", "tumhara": "तुम्हारा", "naam": "नाम", "jeeta": "जीता", "pooch": "पूछ", "puch": "पूछ", "hu": "हूं", "hoon": "हूं",
+    "rahe": "रहे", "raha": "रहा", "btao": "बताओ", "batana": "बताना", "bata": "बता", "dikha": "दिखा", "aj": "आज", "itna": "इतना", "itni": "इतनी",
+    "khatra": "खतरा", "asar": "असर", "bimari": "बीमारी", "saans": "साँस", "shaam": "शाम", "subah": "सुबह", "pehle": "पहले", "dost": "दोस्त",
+    "chutkula": "चुटकुला", "gaana": "गाना", "liye": "लिए",
+    "aahe": "आहे", "ahe": "आहे", "kiti": "किती", "kasa": "कसा", "kashi": "कशी", "kase": "कसे", "hoti": "होती", "hote": "होते", "udya": "उद्या",
+    "kuthe": "कुठे", "kay": "काय", "kaay": "काय", "sanga": "सांगा", "dakhva": "दाखवा", "madhe": "मध्ये", "madhye": "मध्ये", "ahwal": "अहवाल",
+    "asel": "असेल", "changli": "चांगली", "sarvat": "सर्वात", "jast": "जास्त",
+}
+_ROMAN_WORD = re.compile(rf"\b(?:{'|'.join(_ROMAN)})\b", re.IGNORECASE)
+_ROMAN_UNSURE = {"me": "में", "main": "में", "par": "पर", "the": "थे", "log": "लोग", "din": "दिन"}  # also English words
+
+
+_ROMAN_FUTURE = re.compile(r"\b\w{2,}[eo]g[aie]\b", re.IGNORECASE)  # "sudhregi", "jayega"
+
+
+def from_roman(text: str) -> str:
+    """"kitna pradushan tha" -> "कितना प्रदूषण था"; a text without such words is returned unchanged."""
+    if not _ROMAN_WORD.search(text):
+        return text
+    words = {**_ROMAN, **(_ROMAN_UNSURE if len(set(_ROMAN_WORD.findall(text.lower()))) > 1 else {})}
+    return re.sub(r"\b[a-z]+\b", lambda m: words.get(m[0].lower(), m[0]), text, flags=re.IGNORECASE)
+
+
 def is_indic(text: str) -> bool:
     return bool(re.search(_LETTER, text))
 
@@ -48,11 +86,13 @@ def language(text: str) -> str:
 
 
 def is_future(text: str) -> bool:
-    return bool(_FUTURE.search(_nfc(text)))
+    hindi = from_roman(text)
+    return bool(_FUTURE.search(_nfc(hindi)) or (hindi != text and _ROMAN_FUTURE.search(text)))
 
 
 def to_english(text: str) -> str:
     """The same text with cities, dates, digits and task words in English, which the keyword rules read."""
+    text = from_roman(text)
     if not is_indic(text):
         return text
     text = _nfc(text).translate({0x0966 + i: str(i) for i in range(10)})

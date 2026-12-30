@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 
 from app.agent.state import AgentState
+from app.agent.translations import translate
 
 # Which fields each intent requires before we can call the tool
 REQUIRED_FIELDS: dict[str, list[str]] = {
@@ -92,6 +93,7 @@ def validate_fields(state: AgentState) -> AgentState:
         if too_recent:
             question = ("Live forecasts are only available for **Mumbai** and **Delhi**. For other places I need a past "
                         "date with a satellite map. Which date (YYYY-MM-DD) should I use?")
+        question = translate(question, state.get("language", "en"))
         updates["follow_up_question"] = question
         updates["response"] = question
     else:

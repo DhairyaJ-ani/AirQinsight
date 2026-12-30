@@ -11,6 +11,7 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
+from app.agent.translations import translate
 from app.models.simulator import SimulatorRunRequest
 from app.services import upload_data
 from ml_engine import service
@@ -149,6 +150,8 @@ def simulate(body: SimulatorRunRequest) -> dict[str, Any]:
         population_grid=people,
     )
 
+    result = impact.to_dict()
+    result["executive_summary"] = translate(result["executive_summary"], body.language)
     return {
         "status": "success",
         "region_name": body.region_name,
@@ -158,6 +161,6 @@ def simulate(body: SimulatorRunRequest) -> dict[str, Any]:
         "bounds": list(bounds),
         "baseline_grid": np.round(c_base.astype(float), 1).tolist(),
         "simulated_grid": np.round(c_sim.astype(float), 1).tolist(),
-        "impact": impact.to_dict(),
+        "impact": result,
         "drivers": _map_drivers(run_dir, map_date, c_sim, body.points),
     }

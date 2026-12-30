@@ -15,6 +15,7 @@ import logging
 from typing import Any
 
 from app.agent.state import AgentState, MissionBrief
+from app.agent.translations import translate, translate_card
 
 log = logging.getLogger("agent.mission_controller")
 
@@ -325,6 +326,10 @@ async def mission_controller(state: AgentState) -> AgentState:
         if card:
             cards.append(card)
 
+    language = state.get("language", "en")
+    response = translate("\n".join(response_parts), language)
+    cards = [translate_card(card, language) for card in cards]
+
     # Active specialists list
     active = []
     if analysis.get("summary"):
@@ -347,10 +352,10 @@ async def mission_controller(state: AgentState) -> AgentState:
     mission_brief = MissionBrief(
         risk_level=risk_level,
         status_label=status_label,
-        headline=headline,
-        situation="\n".join(response_parts),
+        headline=translate(headline, language),
+        situation=response,
         actions_taken=actions_taken,
-        recommended_actions=recommended_actions,
+        recommended_actions=[translate(a, language) for a in recommended_actions],
         evidence_chain=evidence_chain,
         artifacts=state.get("artifacts", []),
     )
@@ -360,6 +365,6 @@ async def mission_controller(state: AgentState) -> AgentState:
         "mission_brief": mission_brief,
         "mission_cards": cards,
         "active_specialists": active,
-        "response": "\n".join(response_parts),
+        "response": response,
         "status": "done",
     }

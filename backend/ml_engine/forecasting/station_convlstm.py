@@ -7,6 +7,8 @@ regression on the same fields gives the start and the ConvLSTM adds what the reg
     python -m ml_engine.forecasting.station_convlstm train --city mumbai   # needs cache/hindcast/<city>
     python -m ml_engine.forecasting.station_convlstm predict --city mumbai # live CPCB readings -> JSON
 
+The live forecast uses station_trees.py, which is more accurate; this model is its backup.
+
 Run it as its own process: PyTorch and the xgboost / scikit-learn wheels each load a libomp, and together they
 crash on macOS. Do not import those libraries here.
 """
@@ -248,7 +250,7 @@ def forecast(model: StationForecaster, info: dict, readings: pd.DataFrame) -> di
     window = readings.reindex(pd.date_range(issued - pd.Timedelta(hours=HISTORY_H - 1), issued, freq="h"))
     values = window[model.stations.index].to_numpy(np.float32)
     pred = model.predict(values, window.index.hour.to_numpy(), np.array([len(values) - 1]))[0]
-    return {"model": "convlstm", "latest_reading": issued.isoformat(), "units": "µg/m³", "accuracy": info, "stations": [
+    return {"model": info.get("model", "ConvLSTM"), "latest_reading": issued.isoformat(), "units": "µg/m³", "accuracy": info, "stations": [
         {"sensor_id": int(sid), "name": s["name"], "lat": s["lat"], "lon": s["lon"], "value": round(float(values[-1, j]), 1),
          "horizons": [{"hours": h, "valid_at": (issued + pd.Timedelta(hours=h)).isoformat(), "value": round(float(pred[k, j]), 1)}
                       for k, h in enumerate(HORIZONS_H)]}

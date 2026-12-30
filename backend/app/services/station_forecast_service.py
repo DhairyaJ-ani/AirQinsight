@@ -1,4 +1,4 @@
-"""Live ConvLSTM forecast at the CPCB station nearest to a point (see ml_engine/forecasting/station_convlstm.py)."""
+"""Live forecast at the CPCB station nearest to a point (see ml_engine/forecasting/station_trees.py and station_convlstm.py)."""
 
 import json
 import logging
@@ -18,6 +18,7 @@ BACKEND_DIR = Path(__file__).resolve().parents[2]
 CACHE_S = 1800  # CPCB readings are hourly
 TIMEOUT_S = 180
 CITY_WIDTH_DEG = 0.2  # a wider area means the whole city, a narrower one a neighbourhood
+MODELS = ("station_trees", "station_convlstm")  # best first (measured on unseen days); the next one is the backup
 _cache: dict[str, tuple[float, dict]] = {}
 _lock = threading.Lock()
 
@@ -27,10 +28,13 @@ def _city_forecast(city: str) -> dict:
     with _lock:
         made, result = _cache.get(city, (0.0, None))
         if result is None or time.monotonic() - made > CACHE_S:
-            run = subprocess.run([sys.executable, "-m", "ml_engine.forecasting.station_convlstm", "predict", "--city", city],
-                                 cwd=BACKEND_DIR, capture_output=True, text=True, timeout=TIMEOUT_S)
-            if run.returncode:
-                log.error("Station forecast for %s failed (%s): %s", city, run.returncode, run.stderr[-2000:])
+            for model in MODELS:
+                run = subprocess.run([sys.executable, "-m", f"ml_engine.forecasting.{model}", "predict", "--city", city],
+                                     cwd=BACKEND_DIR, capture_output=True, text=True, timeout=TIMEOUT_S)
+                if not run.returncode:
+                    break
+                log.error("%s forecast for %s failed (%s): %s", model, city, run.returncode, run.stderr[-2000:])
+            else:
                 raise RuntimeError("The live station forecast is not available right now.")
             result = json.loads(run.stdout.splitlines()[-1])
             _cache[city] = (time.monotonic(), result)
@@ -76,7 +80,7 @@ def forecast_text(bbox: tuple[float, float, float, float], now: datetime) -> tup
     current = mean([s["value"] for s in stations])
     values = [mean([s["horizons"][i]["value"] for s in stations]) for i in ahead]
     times = [near["station"]["horizons"][i] for i in ahead]
-    lines = [f"Live NO₂ forecast (ConvLSTM on CPCB readings), {where}:",
+    lines = [f"Live NO₂ forecast ({near['model']} on CPCB readings), {where}:",
              f"• {clock(near['latest_reading'])}: {current:.0f} µg/m³ (latest reading)",
              *(f"• {clock(h['valid_at'])}: {v:.0f} µg/m³ expected" for h, v in zip(times, values))]
     if len(stations) > 1:

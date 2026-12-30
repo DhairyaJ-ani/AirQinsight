@@ -42,6 +42,8 @@ class SimulatorRunRequest(BaseModel):
     # Places [lat, lon] the user added, explained next to the map's own hotspots
     points: list[tuple[float, float]] = Field(default_factory=list, max_length=10)
 
+    language: Literal["en", "hi", "mr"] = "en"  # of the written summary
+
     # Preset identifier if selected
     preset_id: str | None = None
 

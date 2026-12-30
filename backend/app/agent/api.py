@@ -52,6 +52,7 @@ class ChatResponse(BaseModel):
     active_specialists: list[str] = []
     autonomous_triggers: list[str] = []
     risk_level: str | None = None
+    language: str = "en"
 
 
 # ── Chat endpoint ─────────────────────────────────────────────────────────────
@@ -103,6 +104,7 @@ async def agent_chat(
         active_specialists=result.get("active_specialists", []),
         autonomous_triggers=result.get("autonomous_triggers", []),
         risk_level=(result.get("mission_brief") or {}).get("risk_level"),
+        language=result.get("language") or "en",
     )
 
 
@@ -197,6 +199,7 @@ async def upload_docx_form(
         active_specialists=result.get("active_specialists", []),
         autonomous_triggers=result.get("autonomous_triggers", []),
         risk_level=(result.get("mission_brief") or {}).get("risk_level"),
+        language=result.get("language") or "en",
     )
 
 
@@ -277,4 +280,5 @@ async def load_server_form(
         active_specialists=result.get("active_specialists", []),
         autonomous_triggers=result.get("autonomous_triggers", []),
         risk_level=(result.get("mission_brief") or {}).get("risk_level"),
+        language=result.get("language") or "en",
     )

@@ -65,7 +65,7 @@ Satellite-borne spectrometers like **Sentinel-5P (TROPOMI)** provide daily globa
 
 - **Physics-Ensemble Satellite Downscaling:** Downscales regional satellite rasters from coarse resolution (~2.5 km) to street-level granularity (~250 m) using a blended ensemble of **XGBoost (50%)**, **Random Forest (30%)**, and **LightGBM (20%)** calibrated against CPCB ground monitoring networks. Enforces **iterative backprojection** to strictly preserve atmospheric column mass.
 - **Unified Multi-Pollutant Framework:** Complete support for 6 key pollutants ($\text{NO}_2$, $\text{PM}_{2.5}$, $\text{PM}_{10}$, $\text{SO}_2$, $\text{O}_3$, $\text{CO}$) while maintaining strict scientific separation between satellite column densities and breathing-level mass concentrations.
-- **Physical Plume Advection & Spatiotemporal Forecasting:** Physics engine solving the 2D Advection-Diffusion Equation with real-time ERA5 wind vector fields, predicting short-term plume dispersion over 30- to 120-minute lead horizons. A ConvLSTM forecasts NO₂ 1–6 hours ahead at CPCB stations in Mumbai and Delhi from their live readings.
+- **Physical Plume Advection & Spatiotemporal Forecasting:** Physics engine solving the 2D Advection-Diffusion Equation with real-time ERA5 wind vector fields, predicting short-term plume dispersion over 30- to 120-minute lead horizons. An XGBoost + LightGBM ensemble forecasts NO₂ 1–6 hours ahead at CPCB stations in Mumbai and Delhi from their live readings, with a ConvLSTM as backup.
 - **Explainable AI (XAI) & Dynamic Attribution:** Employs SHAP TreeExplainers to decompose observed concentrations into feature-level drivers (road traffic density, boundary layer height, industrial proximity, wind stagnation) accompanied by entropy-grounded confidence scores.
 - **Interactive Policy "What-If" Counterfactual Simulator:** Digital twin workbench allowing municipal authorities to simulate hypothetical interventions (e.g., 30% odd-even traffic reduction, 50% industrial stack abatement, construction bans) and project local concentration decreases.
 - **Autonomous Multi-Agent Taskforce (LangGraph):** Orchestrates 8 specialist agents (Analysis, XAI, Forecast, Simulator, Compliance, Drone, Report, and Ensemble) that autonomously triage environmental hazards and synthesize PDF compliance briefs.
@@ -125,7 +125,7 @@ flowchart TB
         Downscaler["Downscaling Ensemble\n(XGBoost 0.5 + RF 0.3 + LGBM 0.2)"]
         Backprojector["Iterative Mass Conservation\nBackprojection Filter"]
         PhysicsSolver["2D Advection-Diffusion Solver\n(ERA5 Wind Field Transport)"]
-        ConvLSTM_Model["Physics Forecaster (map)\n+ ConvLSTM (CPCB stations)"]
+        ConvLSTM_Model["Physics Forecaster (map)\n+ XGBoost/LightGBM, ConvLSTM backup (CPCB stations)"]
         SHAP_Engine["SHAP TreeExplainer &\nEntropy-Scaled Confidence"]
         PolicySimulator["Policy Abatement Engine"]
         SurfaceCalibrator["Boundary Layer Scaling &\nStation Calibration"]
@@ -198,7 +198,7 @@ AirQinsight/
 │   ├── ml_engine/                 # AI/ML & Scientific Computing Engine
 │   │   ├── downscaling.py         # Multi-model spatial downscaler & backprojection
 │   │   ├── dispersion.py          # 2D Advection-Diffusion physics solver
-│   │   ├── forecasting/           # Physics forecaster (map) and ConvLSTM (CPCB stations)
+│   │   ├── forecasting/           # Physics forecaster (map), XGBoost + LightGBM and ConvLSTM (CPCB stations)
 │   │   ├── xai/                   # SHAP TreeExplainer, attribution & confidence scaling
 │   │   ├── simulator.py           # Counterfactual policy abatement engine
 │   │   ├── drone/                 # Autonomous UAV flight path planning

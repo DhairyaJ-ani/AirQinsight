@@ -28,6 +28,8 @@ import {
   BarChart2,
 } from 'lucide-react';
 
+import { useCardText } from './cardText';
+
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
 /* ── Types ──────────────────────────────────────────────────────────────────── */
@@ -95,6 +97,7 @@ const ICON_MAP: Record<string, React.ReactNode> = {
 /* ── Individual card renderers ──────────────────────────────────────────────── */
 
 function StatusCard({ card }: { card: MissionCard }) {
+  const t = useCardText();
   const risk = RISK_CONFIG[card.risk_level] || RISK_CONFIG.low;
   return (
     <div className={`rounded-xl border ${risk.border} bg-gradient-to-br ${risk.bg} p-4 shadow-lg ${risk.glow}`}>
@@ -103,9 +106,9 @@ function StatusCard({ card }: { card: MissionCard }) {
           <div className={`p-1.5 rounded-lg bg-well/20 ${risk.text}`}>
             <Shield className="w-5 h-5" />
           </div>
-          <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">Mission Status</span>
+          <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">{t('Mission Status')}</span>
         </div>
-        <span className={`text-sm font-bold ${risk.text}`}>{risk.label}</span>
+        <span className={`text-sm font-bold ${risk.text}`}>{t(risk.label)}</span>
       </div>
       <p className="text-sm font-medium text-zinc-200 leading-relaxed">{card.headline}</p>
       {card.location && (
@@ -119,6 +122,7 @@ function StatusCard({ card }: { card: MissionCard }) {
 }
 
 function AnalysisAgentCard({ card }: { card: MissionCard }) {
+  const t = useCardText();
   const [expanded, setExpanded] = useState(false);
   const sevMap: Record<string, { bg: string; text: string }> = {
     hazardous: { bg: 'bg-rose-500/15', text: 'text-rose-400' },
@@ -135,34 +139,34 @@ function AnalysisAgentCard({ card }: { card: MissionCard }) {
           <div className="p-1.5 rounded-lg bg-amber-500/10 text-amber-400">
             <AlertTriangle className="w-4 h-4" />
           </div>
-          <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">Anomaly Intelligence</span>
+          <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">{t('Anomaly Intelligence')}</span>
         </div>
         <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase ${sevConfig.bg} ${sevConfig.text}`}>
-          {card.severity || 'normal'}
+          {t(card.severity || 'normal')}
         </span>
       </div>
 
       <div className="grid grid-cols-3 gap-3 mt-3">
         <div className="text-center">
           <div className="text-lg font-bold text-zinc-100">{card.anomaly_count || 0}</div>
-          <div className="text-[10px] text-zinc-500 uppercase">Anomalies</div>
+          <div className="text-[10px] text-zinc-500 uppercase">{t('Anomalies')}</div>
         </div>
         <div className="text-center">
           <div className="text-lg font-bold text-zinc-100">{card.hotspot_count || 0}</div>
-          <div className="text-[10px] text-zinc-500 uppercase">Hotspots</div>
+          <div className="text-[10px] text-zinc-500 uppercase">{t('Hotspots')}</div>
         </div>
         <div className="text-center">
           <div className="text-lg font-bold text-zinc-100">
             {card.affected_area_km2 ? `${card.affected_area_km2}` : '—'}
           </div>
-          <div className="text-[10px] text-zinc-500 uppercase">km² affected</div>
+          <div className="text-[10px] text-zinc-500 uppercase">{t('km² affected')}</div>
         </div>
       </div>
 
       {card.population_exposed != null && (
         <div className="flex items-center gap-1.5 mt-3 px-2 py-1.5 rounded-lg bg-rose-500/10 border border-rose-500/15">
           <Users className="w-3 h-3 text-rose-400" />
-          <span className="text-xs text-rose-300">{card.population_exposed.toLocaleString()} people exposed above CPCB limit</span>
+          <span className="text-xs text-rose-300">{card.population_exposed.toLocaleString()} {t('people exposed above CPCB limit')}</span>
         </div>
       )}
 
@@ -170,7 +174,7 @@ function AnalysisAgentCard({ card }: { card: MissionCard }) {
         <div className="flex flex-wrap gap-1.5 mt-2">
           {card.sources.map((s: string) => (
             <span key={s} className="text-[10px] px-2 py-0.5 rounded-full bg-zinc-800 border border-zinc-700 text-zinc-400">
-              {s.replace('_', ' ')}
+              {t(s).replace('_', ' ')}
             </span>
           ))}
         </div>
@@ -182,7 +186,7 @@ function AnalysisAgentCard({ card }: { card: MissionCard }) {
           className="flex items-center gap-1 mt-2 text-[11px] text-zinc-500 hover:text-zinc-300 transition-colors"
         >
           {expanded ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
-          {expanded ? 'Hide details' : 'Show details'}
+          {t(expanded ? 'Hide details' : 'Show details')}
         </button>
       )}
       {expanded && card.summary && (
@@ -195,13 +199,14 @@ function AnalysisAgentCard({ card }: { card: MissionCard }) {
 }
 
 function ForecastCard({ card }: { card: MissionCard }) {
+  const t = useCardText();
   const trendConfig: Record<string, { icon: React.ReactNode; text: string; label: string }> = {
     rising: { icon: <TrendingUp className="w-3 h-3" />, text: 'text-rose-400', label: '↑ RISING' },
     falling: { icon: <TrendingUp className="w-3 h-3 rotate-180" />, text: 'text-emerald-400', label: '↓ FALLING' },
     stable: { icon: <Radio className="w-3 h-3" />, text: 'text-blue-400', label: '→ STABLE' },
     unknown: { icon: <Radio className="w-3 h-3" />, text: 'text-zinc-500', label: '? UNKNOWN' },
   };
-  const t = trendConfig[card.trend] || trendConfig.unknown;
+  const trend = trendConfig[card.trend] || trendConfig.unknown;
 
   return (
     <div className="rounded-xl border border-blue-500/20 bg-gradient-to-br from-blue-950/30 to-zinc-900/50 p-4">
@@ -210,10 +215,10 @@ function ForecastCard({ card }: { card: MissionCard }) {
           <div className="p-1.5 rounded-lg bg-blue-500/10 text-blue-400">
             <TrendingUp className="w-4 h-4" />
           </div>
-          <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">Forecast Intelligence</span>
+          <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">{t('Forecast Intelligence')}</span>
         </div>
-        <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${t.text} bg-well/30`}>
-          {t.label}
+        <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${trend.text} bg-well/30`}>
+          {t(trend.label)}
         </span>
       </div>
       {card.wind_speed != null && (
@@ -224,14 +229,14 @@ function ForecastCard({ card }: { card: MissionCard }) {
               <div className="text-sm font-medium text-zinc-200">
                 {card.wind_speed} m/s
               </div>
-              <div className="text-[10px] text-zinc-500">Wind speed</div>
+              <div className="text-[10px] text-zinc-500">{t('Wind speed')}</div>
             </div>
           </div>
           <div className="flex items-center gap-2">
             <AlertTriangle className="w-3.5 h-3.5 text-zinc-500" />
             <div>
               <div className="text-sm font-medium text-zinc-200">{card.alert_count || 0}</div>
-              <div className="text-[10px] text-zinc-500">Active alerts</div>
+              <div className="text-[10px] text-zinc-500">{t('Active alerts')}</div>
             </div>
           </div>
         </div>
@@ -244,6 +249,7 @@ function ForecastCard({ card }: { card: MissionCard }) {
 }
 
 function ComplianceCard({ card }: { card: MissionCard }) {
+  const t = useCardText();
   const cls = CLASSIFICATION_CONFIG[card.classification] || CLASSIFICATION_CONFIG.advisory;
   return (
     <div className="rounded-xl border border-indigo-500/20 bg-gradient-to-br from-indigo-950/30 to-zinc-900/50 p-4">
@@ -252,10 +258,10 @@ function ComplianceCard({ card }: { card: MissionCard }) {
           <div className="p-1.5 rounded-lg bg-indigo-500/10 text-indigo-400">
             <ShieldCheck className="w-4 h-4" />
           </div>
-          <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">Regulatory Compliance</span>
+          <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">{t('Regulatory Compliance')}</span>
         </div>
         <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase ${cls.bg} ${cls.text}`}>
-          {cls.label}
+          {t(cls.label)}
         </span>
       </div>
       <div className="grid grid-cols-2 gap-2 mt-3">
@@ -263,18 +269,18 @@ function ComplianceCard({ card }: { card: MissionCard }) {
           <span className={`text-[10px] font-bold ${card.cpcb_status === 'EXCEEDED' ? 'text-rose-400' : card.cpcb_status === 'NOT ASSESSED' ? 'text-zinc-500' : 'text-emerald-400'}`}>
             CPCB
           </span>
-          <span className="text-[10px] text-zinc-400">{card.cpcb_status}</span>
+          <span className="text-[10px] text-zinc-400">{t(card.cpcb_status)}</span>
         </div>
         <div className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-well/20">
           <span className={`text-[10px] font-bold ${card.who_status === 'EXCEEDED' ? 'text-rose-400' : card.who_status === 'NOT ASSESSED' ? 'text-zinc-500' : 'text-emerald-400'}`}>
             WHO
           </span>
-          <span className="text-[10px] text-zinc-400">{card.who_status}</span>
+          <span className="text-[10px] text-zinc-400">{t(card.who_status)}</span>
         </div>
       </div>
       {card.recommended_actions && card.recommended_actions.length > 0 && (
         <div className="mt-3 space-y-1">
-          <span className="text-[10px] text-zinc-500 uppercase font-bold">Actions</span>
+          <span className="text-[10px] text-zinc-500 uppercase font-bold">{t('Actions')}</span>
           {card.recommended_actions.slice(0, 3).map((action: string, i: number) => (
             <div key={i} className="text-[11px] text-zinc-400 leading-snug pl-1">
               {action}
@@ -287,8 +293,9 @@ function ComplianceCard({ card }: { card: MissionCard }) {
 }
 
 function DroneCard({ card }: { card: MissionCard }) {
+  const t = useCardText();
   const StatusDot = ({ ok }: { ok: boolean | null }) =>
-    ok === null ? <span className="w-3 text-center text-zinc-500" title="Not checked">–</span> : ok ? <CheckCircle2 className="w-3 h-3 text-emerald-400" /> : <XCircle className="w-3 h-3 text-rose-400" />;
+    ok === null ? <span className="w-3 text-center text-zinc-500" title={t('Not checked')}>–</span> : ok ? <CheckCircle2 className="w-3 h-3 text-emerald-400" /> : <XCircle className="w-3 h-3 text-rose-400" />;
 
   return (
     <div className="rounded-xl border border-teal-500/20 bg-gradient-to-br from-teal-950/30 to-zinc-900/50 p-4">
@@ -297,7 +304,7 @@ function DroneCard({ card }: { card: MissionCard }) {
           <div className="p-1.5 rounded-lg bg-teal-500/10 text-teal-400">
             <Plane className="w-4 h-4" />
           </div>
-          <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">Drone Reconnaissance</span>
+          <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">{t('Drone Reconnaissance')}</span>
         </div>
         <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${card.deploy ? 'text-emerald-400 bg-emerald-500/15' : 'text-rose-400 bg-rose-500/15'}`}>
           {card.deploy ? 'GO' : 'NO-GO'}
@@ -308,18 +315,18 @@ function DroneCard({ card }: { card: MissionCard }) {
           <StatusDot ok={card.vlos_ok} /> <Eye className="w-3 h-3 text-zinc-500" /> VLOS
         </div>
         <div className="flex items-center gap-2 text-xs text-zinc-300">
-          <StatusDot ok={card.airspace_ok} /> <Shield className="w-3 h-3 text-zinc-500" /> Airspace
+          <StatusDot ok={card.airspace_ok} /> <Shield className="w-3 h-3 text-zinc-500" /> {t('Airspace')}
         </div>
         <div className="flex items-center gap-2 text-xs text-zinc-300">
-          <StatusDot ok={card.battery_ok} /> <Battery className="w-3 h-3 text-zinc-500" /> Battery
+          <StatusDot ok={card.battery_ok} /> <Battery className="w-3 h-3 text-zinc-500" /> {t('Battery')}
         </div>
         <div className="flex items-center gap-2 text-xs text-zinc-300">
-          <StatusDot ok={card.weather_ok} /> <Wind className="w-3 h-3 text-zinc-500" /> Weather
+          <StatusDot ok={card.weather_ok} /> <Wind className="w-3 h-3 text-zinc-500" /> {t('Weather')}
         </div>
       </div>
       {card.flight_plan_count > 0 && (
         <div className="mt-2 text-[11px] text-zinc-500">
-          {card.flight_plan_count} flight plan{card.flight_plan_count > 1 ? 's' : ''} generated
+          {card.flight_plan_count} {t('flight plan(s) generated').replace('(s)', card.flight_plan_count > 1 ? 's' : '')}
         </div>
       )}
       {card.summary && (
@@ -330,15 +337,16 @@ function DroneCard({ card }: { card: MissionCard }) {
 }
 
 function ReportCard({ card }: { card: MissionCard }) {
+  const t = useCardText();
   return (
     <div className="rounded-xl border border-violet-500/20 bg-gradient-to-br from-violet-950/30 to-zinc-900/50 p-4">
       <div className="flex items-center gap-2 mb-2">
         <div className="p-1.5 rounded-lg bg-violet-500/10 text-violet-400">
           <FileText className="w-4 h-4" />
         </div>
-        <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">Documentation</span>
+        <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">{t('Documentation')}</span>
         <span className="text-[10px] px-2 py-0.5 rounded-full bg-violet-500/15 text-violet-400 font-bold">
-          {card.report_type === 'auto_generated_hazardous' ? 'AUTO-GENERATED' : 'GENERATED'}
+          {t(card.report_type === 'auto_generated_hazardous' ? 'AUTO-GENERATED' : 'GENERATED')}
         </span>
       </div>
       {card.summary && <p className="text-xs text-zinc-400 leading-relaxed">{card.summary.replace(/\*\*/g, '')}</p>}
@@ -351,6 +359,7 @@ function ReportCard({ card }: { card: MissionCard }) {
 const ENSEMBLE_MODELS = { xgboost: 'XGBoost', random_forest: 'Random Forest', lightgbm: 'LightGBM' };
 
 function EnsembleCard({ card }: { card: MissionCard }) {
+  const t = useCardText();
   return (
     <div className="rounded-xl border border-cyan-500/30 bg-gradient-to-br from-cyan-950/30 via-zinc-900/60 to-zinc-900/80 p-4 shadow-lg shadow-cyan-500/5">
       <div className="flex items-center gap-2 mb-3">
@@ -358,8 +367,8 @@ function EnsembleCard({ card }: { card: MissionCard }) {
           <Layers className="w-4 h-4" />
         </div>
         <div>
-          <span className="text-xs font-bold uppercase tracking-wider text-zinc-300">Model Ensemble</span>
-          <div className="text-[10px] text-zinc-400">Three models that make the satellite map finer</div>
+          <span className="text-xs font-bold uppercase tracking-wider text-zinc-300">{t('Model Ensemble')}</span>
+          <div className="text-[10px] text-zinc-400">{t('Three models that make the satellite map finer')}</div>
         </div>
       </div>
 
@@ -367,15 +376,17 @@ function EnsembleCard({ card }: { card: MissionCard }) {
         {Object.entries(ENSEMBLE_MODELS).map(([key, name]) => (
           <div key={key} className="p-2 rounded-lg bg-surface border border-zinc-800 text-center">
             <dt className="text-[10px] text-zinc-400">{name}</dt>
-            <dd className="text-xs font-semibold text-zinc-200 mt-0.5">{Math.round(card.weights[key] * 100)}% weight</dd>
+            <dd className="text-xs font-semibold text-zinc-200 mt-0.5">{Math.round(card.weights[key] * 100)}% {t('weight')}</dd>
             <dd className="text-[10px] text-zinc-400 font-mono">R² {card.model_r2[key].toFixed(2)}</dd>
           </div>
         ))}
       </dl>
 
       <p className="text-[11px] text-zinc-300 leading-relaxed pt-2 border-t border-zinc-800/60">
-        Together: R² {card.r2.toFixed(2)} on days kept out of training. On this day the models differ by {card.spread_pct}%.
-        This scores the satellite column, not the ground-level values.
+        {t(
+          'Together: R² {r} on days kept out of training. On this day the models differ by {s}%. This scores the satellite column, not the ground-level values.',
+          { r: card.r2.toFixed(2), s: card.spread_pct },
+        )}
       </p>
     </div>
   );
@@ -384,6 +395,7 @@ function EnsembleCard({ card }: { card: MissionCard }) {
 /* ── Feature 2: Why the AI Decided This (SHAP Card) ────────────────────────── */
 
 function XAICard({ card }: { card: MissionCard }) {
+  const t = useCardText();
   const [showPlot, setShowPlot] = useState(false);
   const contributors = card.top_contributors || [];
 
@@ -395,12 +407,12 @@ function XAICard({ card }: { card: MissionCard }) {
             <Sparkles className="w-4 h-4" />
           </div>
           <div>
-            <span className="text-xs font-bold uppercase tracking-wider text-zinc-300">Why the AI Decided This</span>
-            <div className="text-[10px] text-zinc-500">TreeSHAP Mathematical Explainability</div>
+            <span className="text-xs font-bold uppercase tracking-wider text-zinc-300">{t('Why the AI Decided This')}</span>
+            <div className="text-[10px] text-zinc-500">{t('TreeSHAP Mathematical Explainability')}</div>
           </div>
         </div>
         <span className="text-[10px] px-2 py-0.5 rounded-full font-mono bg-amber-500/15 text-amber-300 border border-amber-500/30">
-          SHAP Explained
+          {t('SHAP Explained')}
         </span>
       </div>
 
@@ -444,7 +456,7 @@ function XAICard({ card }: { card: MissionCard }) {
           className="flex items-center gap-1.5 text-xs font-medium text-amber-400 hover:text-amber-300 transition-colors cursor-pointer"
         >
           <BarChart2 className="w-3.5 h-3.5" />
-          <span>{showPlot ? 'Hide SHAP Waterfall Chart' : 'View SHAP Waterfall Plot'}</span>
+          <span>{t(showPlot ? 'Hide SHAP Waterfall Chart' : 'View SHAP Waterfall Plot')}</span>
         </button>
         <span className="text-[10px] text-zinc-500 font-mono">TreeExplainer Game Theory</span>
       </div>
@@ -465,6 +477,7 @@ function XAICard({ card }: { card: MissionCard }) {
 /* ── Feature 3: What-If Scenario Simulator Card with Live Sliders ──────────── */
 
 function ScenarioSimulatorCard({ card }: { card: MissionCard }) {
+  const t = useCardText();
   const request = card.request;
   const [trafficCut, setTrafficCut] = useState(Math.round((1 - request.traffic_emission_factor) * 100));
   const [windMultiplier, setWindMultiplier] = useState<number>(request.wind_speed_factor);
@@ -511,33 +524,33 @@ function ScenarioSimulatorCard({ card }: { card: MissionCard }) {
             <Sliders className="w-4 h-4" />
           </div>
           <div>
-            <span className="text-xs font-bold uppercase tracking-wider text-zinc-300">Scenario Simulator</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-zinc-300">{t('Scenario Simulator')}</span>
             <div className="text-[10px] text-zinc-500">{request.region_name}, {request.observation_date}</div>
           </div>
         </div>
         <span className="text-[10px] px-2 py-0.5 rounded-full font-mono bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
-          What-If Engine
+          {t('What-If Engine')}
         </span>
       </div>
 
       <p className="text-xs text-zinc-300 mb-3 leading-relaxed">{impact.executive_summary}</p>
       {card.estimated && (
         <p className="text-[11px] text-amber-200 mb-3">
-          Cloudy day: NO₂ is estimated by the downscaling model, not observed.
+          {t('Cloudy day: NO₂ is estimated by the downscaling model, not observed.')}
         </p>
       )}
 
       {/* Sliders Panel */}
       <div className="p-3 rounded-lg bg-surface border border-zinc-800 space-y-3 mb-3">
         <div className="flex items-center justify-between text-[11px] font-semibold text-zinc-300 uppercase tracking-wide">
-          <span>Policy Control Sliders</span>
-          <span className="text-[10px] text-indigo-400 font-mono">Live Interventions</span>
+          <span>{t('Policy Control Sliders')}</span>
+          <span className="text-[10px] text-indigo-400 font-mono">{t('Live Interventions')}</span>
         </div>
 
         {/* Traffic slider */}
         <div className="space-y-1">
           <div className="flex justify-between text-xs text-zinc-400">
-            <span>Vehicular Traffic Reduction</span>
+            <span>{t('Vehicular Traffic Reduction')}</span>
             <span className="font-mono text-indigo-400">-{trafficCut}%</span>
           </div>
           <input
@@ -554,7 +567,7 @@ function ScenarioSimulatorCard({ card }: { card: MissionCard }) {
         {/* Industrial cut slider */}
         <div className="space-y-1">
           <div className="flex justify-between text-xs text-zinc-400">
-            <span>Industrial Stack Curtailment</span>
+            <span>{t('Industrial Stack Curtailment')}</span>
             <span className="font-mono text-amber-400">-{industrialCut}%</span>
           </div>
           <input
@@ -571,7 +584,7 @@ function ScenarioSimulatorCard({ card }: { card: MissionCard }) {
         {/* Wind speed multiplier */}
         <div className="space-y-1">
           <div className="flex justify-between text-xs text-zinc-400">
-            <span>Wind Speed Multiplier</span>
+            <span>{t('Wind Speed Multiplier')}</span>
             <span className="font-mono text-cyan-400">{windMultiplier.toFixed(1)}x</span>
           </div>
           <input
@@ -588,7 +601,7 @@ function ScenarioSimulatorCard({ card }: { card: MissionCard }) {
         {/* Rain mm */}
         <div className="space-y-1">
           <div className="flex justify-between text-xs text-zinc-400">
-            <span>Rainfall Washout Rate</span>
+            <span>{t('Rainfall Washout Rate')}</span>
             <span className="font-mono text-blue-400">{rainMm} mm/h</span>
           </div>
           <input
@@ -608,11 +621,11 @@ function ScenarioSimulatorCard({ card }: { card: MissionCard }) {
           className="w-full py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-md transition-all active:scale-[0.99] disabled:opacity-50"
         >
           <Play className="w-3.5 h-3.5 fill-current" />
-          <span>{isSimulating ? 'Simulating Plume Dispersion…' : 'Run What-If Scenario'}</span>
+          <span>{t(isSimulating ? 'Simulating Plume Dispersion…' : 'Run What-If Scenario')}</span>
         </button>
       </div>
 
-      {error && <p role="alert" className="mb-2 text-xs text-rose-300">{error}</p>}
+      {error && <p role="alert" className="mb-2 text-xs text-rose-300">{t(error)}</p>}
 
       {/* Result of the last run */}
       <dl className="grid grid-cols-2 gap-2 pt-2 border-t border-zinc-800">
@@ -623,19 +636,20 @@ function ScenarioSimulatorCard({ card }: { card: MissionCard }) {
           [
             'People above WHO limit',
             impact.simulated_who_exposed_pop == null
-              ? 'No data'
+              ? t('No data')
               : `${impact.baseline_who_exposed_pop.toLocaleString()} → ${impact.simulated_who_exposed_pop.toLocaleString()}`,
           ],
         ].map(([label, value]) => (
           <div key={label} className="p-2 rounded-lg bg-surface border border-zinc-800">
-            <dt className="text-[10px] text-zinc-400">{label}</dt>
+            <dt className="text-[10px] text-zinc-400">{t(label)}</dt>
             <dd className="text-xs font-bold font-mono text-zinc-100 mt-0.5">{value}</dd>
           </div>
         ))}
       </dl>
       <p className="mt-2 text-[10px] text-zinc-400 leading-relaxed">
-        Runs on the stored ground-level map. The share of NO₂ from traffic and industry is a fixed assumption, so treat this
-        as illustrative.
+        {t(
+          'Runs on the stored ground-level map. The share of NO₂ from traffic and industry is a fixed assumption, so treat this as illustrative.',
+        )}
       </p>
     </div>
   );
@@ -644,6 +658,7 @@ function ScenarioSimulatorCard({ card }: { card: MissionCard }) {
 /* ── Pipeline visualiser ───────────────────────────────────────────────────── */
 
 function PipelineBar({ specialists }: { specialists: string[] }) {
+  const t = useCardText();
   const allNodes = ['analysis', 'forecast', 'compliance', 'drone', 'report'];
   return (
     <div className="flex items-center gap-1 mb-3">
@@ -667,7 +682,7 @@ function PipelineBar({ specialists }: { specialists: string[] }) {
         })}
       </div>
       {specialists.length > 0 && (
-        <span className="text-[9px] text-zinc-600 ml-1">{specialists.length} agent{specialists.length > 1 ? 's' : ''} active</span>
+        <span className="text-[9px] text-zinc-600 ml-1">{specialists.length} {t('agent(s) active').replace('(s)', specialists.length > 1 ? 's' : '')}</span>
       )}
     </div>
   );
@@ -676,13 +691,14 @@ function PipelineBar({ specialists }: { specialists: string[] }) {
 /* ── Trigger badges ────────────────────────────────────────────────────────── */
 
 function TriggerBadges({ triggers }: { triggers: string[] }) {
+  const t = useCardText();
   if (!triggers.length) return null;
   return (
     <div className="flex flex-wrap gap-1.5 mb-3">
-      {triggers.map((t) => (
-        <div key={t} className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/20">
+      {triggers.map((trigger) => (
+        <div key={trigger} className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/20">
           <Zap className="w-2.5 h-2.5 text-amber-400" />
-          <span className="text-[9px] font-mono text-amber-400">{t.replace(/_/g, ' ')}</span>
+          <span className="text-[9px] font-mono text-amber-400">{t(trigger).replace(/_/g, ' ')}</span>
         </div>
       ))}
     </div>

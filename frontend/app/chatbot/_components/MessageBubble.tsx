@@ -5,6 +5,7 @@ import { Bot, User, MapPin, BarChart3, FileText, Search, Loader2, CheckCircle2, 
 import type { ChatMessage } from '../page';
 import AnalysisCard from './AnalysisCard';
 import MissionCards from './MissionCards';
+import { CardLanguage, useCardText } from './cardText';
 
 const TOOL_ICONS: Record<string, React.ReactNode> = {
   downscale: <MapPin className="w-3 h-3" />,
@@ -27,6 +28,15 @@ interface MessageBubbleProps {
 }
 
 export default function MessageBubble({ message }: MessageBubbleProps) {
+  return (
+    <CardLanguage value={message.language ?? 'en'}>
+      <Bubble message={message} />
+    </CardLanguage>
+  );
+}
+
+function Bubble({ message }: MessageBubbleProps) {
+  const t = useCardText();
   const isUser = message.role === 'user';
 
   // Loading state
@@ -111,7 +121,7 @@ export default function MessageBubble({ message }: MessageBubbleProps) {
                 className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400"
               >
                 {TOOL_ICONS[tool] || <CheckCircle2 className="w-3 h-3" />}
-                <span className="text-[10px] font-medium">{TOOL_LABELS[tool] || tool}</span>
+                <span className="text-[10px] font-medium">{t(TOOL_LABELS[tool] || tool)}</span>
               </div>
             ))}
           </div>

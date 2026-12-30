@@ -139,7 +139,7 @@ async def get_wind(date: str, current_user: dict = Depends(get_current_user)) ->
 
 @router.get(
     "/station",
-    summary="Live NO2 forecast (ConvLSTM) at the CPCB station nearest to a point",
+    summary="Live NO2 forecast (XGBoost + LightGBM) at the CPCB station nearest to a point",
     tags=["trends"],
 )
 async def get_station_forecast(

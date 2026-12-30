@@ -1,4 +1,4 @@
-"""Live ConvLSTM station forecast in the chat's forecast answers."""
+"""Live station forecast in the chat's forecast answers."""
 
 from datetime import datetime, timedelta
 from unittest.mock import patch
@@ -17,7 +17,7 @@ def _station(name, lat, lon, value, later):
         {"hours": h, "valid_at": (LATEST + timedelta(hours=h)).isoformat(), "value": later} for h in (1, 2, 3, 6)]}
 
 
-CITY = {"latest_reading": LATEST.isoformat(), "accuracy": {"rmse": [8, 10, 11, 12]},
+CITY = {"model": "XGBoost + LightGBM", "latest_reading": LATEST.isoformat(), "accuracy": {"rmse": [8, 10, 11, 12]},
         "stations": [_station("Dadar, Mumbai - BMC", 19.03, 72.84, 30.0, 50.0), _station("Borivali", 19.23, 72.86, 10.0, 20.0)]}
 
 

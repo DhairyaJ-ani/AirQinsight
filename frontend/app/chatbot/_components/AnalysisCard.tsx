@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useContext, useState } from 'react';
 import Link from 'next/link';
 import {
   Download,
@@ -14,6 +14,8 @@ import {
   ShieldCheck,
   Building2,
 } from 'lucide-react';
+
+import { CardLanguage, useCardText } from './cardText';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
@@ -78,6 +80,8 @@ export default function AnalysisCard({
   bbox = '',
   data,
 }: AnalysisCardProps) {
+  const t = useCardText();
+  const language = useContext(CardLanguage);
   const [isDownloading, setIsDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
 
@@ -109,7 +113,7 @@ export default function AnalysisCard({
           bbox: bbox || '72.77,18.88,73.12,19.32',
           start_date: startD,
           end_date: endD,
-          language: 'en',
+          language,
           city: location,
         }),
       });
@@ -154,7 +158,7 @@ export default function AnalysisCard({
                 </span>
               )}
             </h4>
-            <p className="text-[10px] text-zinc-400">Regulatory Analysis & Benchmark</p>
+            <p className="text-[10px] text-zinc-400">{t('Regulatory Analysis & Benchmark')}</p>
           </div>
         </div>
 
@@ -162,7 +166,7 @@ export default function AnalysisCard({
           <span
             className={`text-[10px] font-mono px-2 py-0.5 rounded-full border font-semibold ${statusCfg.bg} ${statusCfg.text} ${statusCfg.border}`}
           >
-            {statusCfg.label}
+            {t(statusCfg.label)}
           </span>
         </div>
       </div>
@@ -172,8 +176,8 @@ export default function AnalysisCard({
         {/* Mean NO2 */}
         <div className="p-2.5 rounded-lg bg-surface border border-line">
           <div className="text-[10px] text-zinc-400 mb-0.5 flex items-center justify-between">
-            <span>Area Mean NO₂</span>
-            <span className="text-[9px] text-zinc-500">24-h avg</span>
+            <span>{t('Area Mean NO₂')}</span>
+            <span className="text-[9px] text-zinc-500">{t('24-h avg')}</span>
           </div>
           <div className="flex items-baseline gap-1.5">
             <span className="text-lg font-bold text-fg font-mono">
@@ -188,10 +192,10 @@ export default function AnalysisCard({
                   pctVsNaaqs > 0 ? 'text-amber-400 font-medium' : 'text-emerald-400 font-medium'
                 }
               >
-                {Math.abs(Math.round(pctVsNaaqs))}% {pctVsNaaqs > 0 ? 'above' : 'below'} CPCB
+                {t(pctVsNaaqs > 0 ? '{p}% above CPCB' : '{p}% below CPCB', { p: Math.abs(Math.round(pctVsNaaqs)) })}
               </span>
             ) : (
-              <span className="text-emerald-400 font-medium">Within CPCB NAAQS limit</span>
+              <span className="text-emerald-400 font-medium">{t('Within CPCB NAAQS limit')}</span>
             )}
           </div>
         </div>
@@ -200,7 +204,7 @@ export default function AnalysisCard({
         <div className="p-2.5 rounded-lg bg-surface border border-line">
           <div className="text-[10px] text-zinc-400 mb-0.5 flex items-center justify-between">
             <span>CPCB NAAQS</span>
-            <span className="text-[9px] text-zinc-500">Limit: 80 µg/m³</span>
+            <span className="text-[9px] text-zinc-500">{t('Limit')}: 80 µg/m³</span>
           </div>
           <div className="flex items-baseline gap-1.5">
             <span
@@ -208,19 +212,19 @@ export default function AnalysisCard({
                 (meanNO2 || 48) > 80 ? 'text-rose-400' : 'text-emerald-400'
               }`}
             >
-              {(meanNO2 || 48) > 80 ? 'EXCEEDED' : 'COMPLIANT'}
+              {t((meanNO2 || 48) > 80 ? 'EXCEEDED' : 'COMPLIANT')}
             </span>
           </div>
           <div className="mt-1 text-[10px] text-zinc-400">
-            WHO Guideline: <span className="text-zinc-300 font-mono">25 µg/m³</span>
+            {t('WHO Guideline')}: <span className="text-zinc-300 font-mono">25 µg/m³</span>
           </div>
         </div>
 
         {/* Peak Exposure */}
         <div className="p-2.5 rounded-lg bg-surface border border-line">
           <div className="text-[10px] text-zinc-400 mb-0.5 flex items-center justify-between">
-            <span>Peak Monitored</span>
-            <span className="text-[9px] text-zinc-500">Highest Point</span>
+            <span>{t('Peak Monitored')}</span>
+            <span className="text-[9px] text-zinc-500">{t('Highest Point')}</span>
           </div>
           <div className="flex items-baseline gap-1.5">
             <span className="text-lg font-bold text-amber-400 font-mono">
@@ -229,7 +233,7 @@ export default function AnalysisCard({
             <span className="text-[10px] text-zinc-400">µg/m³</span>
           </div>
           <div className="mt-1 text-[10px] text-zinc-400 truncate">
-            near {current?.max_near || 'Traffic Corridor'}
+            {t('near {n}', { n: current?.max_near || 'Traffic Corridor' })}
           </div>
         </div>
       </div>
@@ -239,7 +243,7 @@ export default function AnalysisCard({
         <div className="px-4 pb-3">
           <div className="text-[11px] font-semibold text-zinc-300 mb-1.5 flex items-center gap-1">
             <AlertTriangle className="w-3 h-3 text-amber-400" />
-            Top Monitored Hotspots
+            {t('Top Monitored Hotspots')}
           </div>
           <div className="space-y-1">
             {data.hotspots.slice(0, 3).map((h, idx) => (
@@ -287,12 +291,12 @@ export default function AnalysisCard({
           {isDownloading ? (
             <>
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              Generating PDF Report...
+              {t('Generating PDF Report...')}
             </>
           ) : (
             <>
               <Download className="w-3.5 h-3.5" />
-              Download Official PDF Report
+              {t('Download Official PDF Report')}
             </>
           )}
         </button>
@@ -303,14 +307,14 @@ export default function AnalysisCard({
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-400 hover:text-zinc-200 bg-surface border border-line hover:border-line-strong transition-all"
           >
             <MapPin className="w-3 h-3 text-blue-400" />
-            View on Map
+            {t('View on Map')}
           </Link>
           <Link
             href="/visualization"
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-400 hover:text-zinc-200 bg-surface border border-line hover:border-line-strong transition-all"
           >
             <TrendingUp className="w-3 h-3 text-emerald-400" />
-            Plume Forecast
+            {t('Plume Forecast')}
           </Link>
         </div>
       </div>

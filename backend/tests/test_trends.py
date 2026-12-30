@@ -120,7 +120,7 @@ async def test_predict_missing_params(auth_client):
 
 
 # ---------------------------------------------------------------------------
-# GET /api/v1/trends/station - live ConvLSTM forecast at the nearest CPCB station
+# GET /api/v1/trends/station - live forecast at the nearest CPCB station
 # ---------------------------------------------------------------------------
 
 
@@ -144,3 +144,18 @@ async def test_station_forecast_errors_are_clear(auth_client):
         response = await auth_client.get("/api/v1/trends/station", params={"lat": 19.07, "lon": 72.87})
     assert response.status_code == 503
     assert "boom" not in response.text
+
+
+def test_convlstm_takes_over_when_the_best_model_fails(monkeypatch):
+    from app.services import station_forecast_service as service
+
+    used = []
+
+    def run(command, **_):
+        used.append(command[2].rsplit(".", 1)[1])
+        return MagicMock(returncode=int(used[-1] == "station_trees"), stderr="", stdout='{"model": "ConvLSTM"}')
+
+    monkeypatch.setattr(service, "_cache", {})
+    monkeypatch.setattr(service.subprocess, "run", run)
+    assert service._city_forecast("mumbai") == {"model": "ConvLSTM"}
+    assert used == ["station_trees", "station_convlstm"]

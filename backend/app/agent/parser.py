@@ -326,7 +326,7 @@ async def parse_intent(state: AgentState) -> AgentState:
         updates["observation_date"] = parsed.get("observation_date") or parsed.get("end_date", "")
     if "forecast_hours" in parsed:
         updates["forecast_duration"] = parsed["forecast_hours"]
-    if "language" in parsed:
+    if "language" in parsed and not query.startswith("Request Form Submission"):  # the form has its own choice
         updates["language"] = parsed["language"]
     if "region_name" in parsed:
         updates["location"] = parsed["region_name"]

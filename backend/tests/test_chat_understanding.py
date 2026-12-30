@@ -68,6 +68,9 @@ INDIC_QUESTIONS = [  # question, intent, language, place, date
     ("क्या no2 सेहत के लिए खराब है", "knowledge", "hi", None, None),
     ("no2 म्हणजे काय", "knowledge", "mr", None, None),
     ("मुझे एक चुटकुला सुनाओ", "off_topic", "hi", None, None),
+    ("mumbai ka no2 kitna tha 23 nov 2025", "analysis", "en", "Mumbai", "2025-11-23"),  # typed in English letters
+    ("agle 6 ghante me mumbai ka no2 kitna hoga", "forecast", "en", "Mumbai", None),
+    ("mumbai madhe sarvat jast pradushan kuthe aahe", "hotspot", "en", "Mumbai", None),
 ]
 
 
@@ -94,3 +97,10 @@ def test_every_answer_is_translated():
 
     for language in ("hi", "mr"):
         assert {*ANSWERS, "help", "general_question"} <= set(indic.ANSWERS[language])
+
+
+def test_english_is_not_taken_for_hindi_in_english_letters():
+    from app.agent.indic import from_roman
+
+    for text in ("show me the main map for Mumbai", "log the par value", "tell me about the air in Delhi"):
+        assert from_roman(text) == text
