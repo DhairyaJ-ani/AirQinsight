@@ -31,7 +31,7 @@ async def get_downscaled_map(
     user_id: str,
     bbox: str,
     timestamp: str,
-    use_ensemble: bool = False,
+    use_ensemble: bool = True,
 ) -> DownscaleMapResponse:
     """
     Return the ML engine's 250 m ground-level NO2 map for a bounding box and date.
@@ -44,7 +44,7 @@ async def get_downscaled_map(
         user_id: UUID of the requesting user (for activity logging).
         bbox: Bounding box string "min_lon,min_lat,max_lon,max_lat", e.g. "72.8,18.9,73.1,19.2".
         timestamp: ISO 8601 date/datetime; the map for that calendar day is returned.
-        use_ensemble: If True, activates the three-model ensemble downscaler.
+        use_ensemble: Three-model ensemble downscaler (default); False for XGBoost alone.
     """
     parsed_bbox = _parse_bbox(bbox)
 

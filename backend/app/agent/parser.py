@@ -1,19 +1,23 @@
 """Intent parser — the first node of the LangGraph.
 
-Tries *rule-based* extraction first (fast, no LLM call).
-Falls back to Gemini only when the rules can't determine the intent.
+Keywords first (fast), then a small local transformer that compares meanings (``understanding``), and Gemini
+only when neither can tell what is asked.
 """
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import re
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
+from app.agent import indic
 from app.agent.prompts import INTENT_PROMPT
 from app.agent.state import AgentState
+from app.agent.understanding import ANSWERS, understand
+from ml_engine.report.chat import REFUSAL
 
 log = logging.getLogger("agent.parser")
 
@@ -48,17 +52,22 @@ INTENT_KEYWORDS: dict[str, list[str]] = {
     "forecast":   ["forecast", "predict", "prediction", "future", "trend", "upcoming", "next hour", "next day"],
     "report":     ["report", "pdf", "generate report", "analysis report", "document"],
     "hotspot":    ["hotspot", "source", "pinpoint", "attribution", "pollution source", "factory", "industrial"],
-    "analysis":   ["analysis", "analyse", "analyze", "compare", "standard", "naaqs", "who standard"],
+    "analysis":   ["analysis", "analyse", "analyze", "compare", "standard", "naaqs", "who standard",
+                   "what if", "what-if", "simulat", "scenario"],
     "greeting":   ["hello", "hi", "hey", "good morning", "good afternoon", "good evening", "namaste"],
     "help":       ["help", "what can you do", "capabilities", "features", "how to use"],
 }
 
+# Intents answered directly, without a location, date or tool
+CONVERSATIONAL = ("greeting", "help", "general_question", "knowledge", "off_topic")
+MIN_FAQ_SCORE = 0.55  # a general question must be this clear to win over a keyword such as "forecast"
+
 # ── Duration parsing ─────────────────────────────────────────────────────────
 HOUR_PATTERN = re.compile(
-    r"(?:for\s+)?(\d+)\s*(?:hour|hr|h)\b", re.IGNORECASE
+    r"(?:for\s+)?(\d+)\s*(?:hours?|hrs?|h)\b", re.IGNORECASE
 )
 DAY_PATTERN = re.compile(
-    r"(?:for\s+)?(\d+)\s*(?:day|d)\b", re.IGNORECASE
+    r"(?:for\s+)?(\d+)\s*(?:days?|d)\b", re.IGNORECASE
 )
 
 
@@ -77,13 +86,15 @@ def _detect_intent(text: str) -> str:
     scores: dict[str, int] = {}
     for intent, keywords in INTENT_KEYWORDS.items():
         for kw in keywords:
-            if kw in lower:
+            if re.search(rf"\b{re.escape(kw)}" + (r"\b" if intent == "greeting" else ""), lower):  # not "hi" in "delhi"
                 scores[intent] = scores.get(intent, 0) + 1
     if not scores:
         return "general_question"
 
     # Action tasks take priority over conversational intents
     action_tasks = [t for t in ("downscale", "forecast", "report", "hotspot", "analysis") if t in scores]
+    if set(action_tasks) == {"hotspot", "analysis"}:  # "what if we shut industrial plants": the analysis lists hotspots
+        return "analysis"
     if len(action_tasks) > 1:
         return "multi_task"
     if len(action_tasks) == 1:
@@ -92,7 +103,7 @@ def _detect_intent(text: str) -> str:
     # Non-action conversational intents
     if "help" in scores:
         return "help"
-    if "greeting" in scores:
+    if "greeting" in scores and len(text.split()) <= 4:  # not "hey, can you tell me..."
         return "greeting"
 
     return "general_question"
@@ -120,7 +131,33 @@ def _detect_hours(text: str) -> int | None:
     return None
 
 
+_MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
+_MONTH = (r"(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|"
+          r"nov(?:ember)?|dec(?:ember)?)\b\.?")
+_NAMED_DATES = (  # "23 nov 2025", "23rd of November", "Nov 23, 2025"
+    re.compile(rf"\b(?P<d>\d{{1,2}})(?:st|nd|rd|th)?[\s-]*(?:of\s+)?(?P<m>{_MONTH})(?:[\s,'-]*(?P<y>\d{{4}}))?", re.IGNORECASE),
+    re.compile(rf"\b(?P<m>{_MONTH})\s*(?P<d>\d{{1,2}})(?:st|nd|rd|th)?\b(?:[\s,'-]*(?P<y>\d{{4}}))?", re.IGNORECASE),
+)
+
+
+def _named_date(text: str) -> str | None:
+    """A date with the month in words; without a year, the latest one that is not more than a week ahead."""
+    for pattern in _NAMED_DATES:
+        if m := pattern.search(text):
+            today = datetime.now(UTC).date()
+            month, day = _MONTHS.index(m["m"][:3].lower()) + 1, int(m["d"])
+            for year in [int(m["y"])] if m["y"] else [today.year + 1, today.year, today.year - 1]:
+                try:
+                    found = date(year, month, day)
+                except ValueError:  # 31 November, or 29 February in another year
+                    continue
+                if m["y"] or found <= today + timedelta(days=7):
+                    return found.isoformat()
+    return None
+
+
 def _detect_date(text: str) -> str | None:
+    text = indic.to_english(text)
     # ISO date YYYY-MM-DD
     m = re.search(r"\b(\d{4}-\d{2}-\d{2})\b", text)
     if m:
@@ -133,6 +170,8 @@ def _detect_date(text: str) -> str | None:
             return f"{yr:04d}-{p2:02d}-{p1:02d}"
         # Standard Indian date format DD/MM/YYYY
         return f"{yr:04d}-{p2:02d}-{p1:02d}"
+    if named := _named_date(text):
+        return named
     lower = text.lower()
     today = datetime.now(UTC)
     if "today" in lower:
@@ -150,15 +189,14 @@ def _detect_language(text: str) -> str:
         return "hi"
     if any(w in lower for w in ("marathi", "मराठी")):
         return "mr"
-    return "en"
+    return indic.language(text)
 
 
 def rule_based_parse(user_message: str, history: list[dict[str, str]] | None = None) -> dict[str, Any]:
     """Fast, deterministic extraction — no LLM call."""
-    result: dict[str, Any] = {
-        "intent": _detect_intent(user_message),
-        "language": _detect_language(user_message),
-    }
+    language = _detect_language(user_message)
+    user_message = indic.to_english(user_message)
+    result: dict[str, Any] = {"intent": _detect_intent(user_message), "language": language}
 
     city = _detect_city(user_message)
     if city:
@@ -221,22 +259,64 @@ async def gemini_parse(user_message: str, history: list[dict[str, str]] | None =
         return rule_based_parse(user_message, history)
 
 
+def _without_details(text: str) -> str:
+    """The question with cities as "the city" and without dates, so that only what is asked remains."""
+    text = indic.to_english(text)
+    text = re.sub(r"\b(\d{4}-\d{2}-\d{2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{4})\b", " ", text)
+    for pattern in _NAMED_DATES:
+        text = pattern.sub(" ", text)
+    cities = "|".join(sorted(map(re.escape, CITY_BBOXES), key=len, reverse=True))
+    text = re.sub(rf"\b({cities})\b", "the city", text, flags=re.IGNORECASE)
+    return re.sub(r"\s+", " ", re.sub(r"\babt\b", "about", text, flags=re.IGNORECASE)).strip(" ,.")
+
+
+# "what about Delhi?", "use 5 Nov": only a new place or date, for the same task as before
+_SAME_TASK = re.compile(r"^(?:(?:what|how|about|use|try|and|or|for|on|in|at|the|city|date|now|same|please|ok|instead|then|"
+                        r"also|with|do|it|is|today|yesterday|tomorrow|और|का|की|के|में|को|क्या|लिए|आणि|काय|साठी|मध्ये)"
+                        r"(?![\w\u0900-\u097F])[\s,.?!।]*)*$", re.IGNORECASE)
+
+
 async def parse_intent(state: AgentState) -> AgentState:
     """LangGraph node: parse user intent from the query.
 
-    Uses rules first. Falls back to Gemini only when intent is ``general_question``
-    (ambiguous) and a Gemini key is available.
+    Keywords, then the local transformer, then Gemini (when a key is available).
     """
     query = state.get("user_query", "")
     history = state.get("history", [])
 
     parsed = rule_based_parse(query, history)
 
-    if parsed["intent"] == "general_question":
-        parsed = await gemini_parse(query, history)
+    details = any(k in parsed for k in ("location", "observation_date", "forecast_hours"))
+    asked = _without_details(query)
+    prev_intent = state.get("intent", "")
+    answer = None
+    if parsed["intent"] == "general_question" and details and prev_intent not in ("", *CONVERSATIONAL) \
+            and _SAME_TASK.match(asked):
+        parsed["intent"] = prev_intent
+    elif parsed["intent"] == "general_question" or not details:
+        label, score = await asyncio.to_thread(
+            understand, asked, "location" in parsed)
+        if label in ANSWERS and (parsed["intent"] == "general_question" or score >= MIN_FAQ_SCORE):
+            parsed["intent"], answer = "knowledge", indic.ANSWERS.get(parsed["language"], ANSWERS)[label]
+        elif parsed["intent"] == "general_question" and label == "off_topic":
+            parsed["intent"], answer = "off_topic", REFUSAL[parsed["language"]]
+        elif parsed["intent"] == "general_question" and label:
+            day = parsed.get("observation_date")
+            today = datetime.now(UTC).strftime("%Y-%m-%d")
+            past = day and day < today
+            if label == "forecast" and past:
+                label = "analysis"  # "Mumbai air on 1 Nov": how it was
+            elif label in ("analysis", "downscale") and not past and (
+                    "forecast_hours" in parsed or (day and day > today) or indic.is_future(query)):
+                label = "forecast"  # "NO2 over the next 12 hours"
+            parsed["intent"] = label
+        elif parsed["intent"] == "general_question":
+            parsed = {**parsed, **await gemini_parse(query, history)}
 
     # Merge parsed fields into state
     updates: dict[str, Any] = {"intent": parsed.get("intent", "general_question")}
+    if answer:
+        updates["response"] = answer
 
     if "location" in parsed:
         updates["location"] = parsed["location"]
@@ -246,7 +326,7 @@ async def parse_intent(state: AgentState) -> AgentState:
         updates["observation_date"] = parsed.get("observation_date") or parsed.get("end_date", "")
     if "forecast_hours" in parsed:
         updates["forecast_duration"] = parsed["forecast_hours"]
-    if "language" in parsed:
+    if "language" in parsed and not query.startswith("Request Form Submission"):  # the form has its own choice
         updates["language"] = parsed["language"]
     if "region_name" in parsed:
         updates["location"] = parsed["region_name"]
@@ -258,18 +338,9 @@ async def parse_intent(state: AgentState) -> AgentState:
         updates["additional_notes"] = parsed["additional_notes"]
     if parsed.get("tasks"):
         updates["requested_tasks"] = parsed["tasks"]
-    elif parsed.get("intent") not in ("greeting", "help", "general_question"):
+    elif parsed.get("intent") not in CONVERSATIONAL:
         updates["requested_tasks"] = [parsed["intent"]]
 
     updates["status"] = "thinking"
-
-    # If intent is ambiguous but we have a previous intent from session, carry it forward
-    # This handles follow-up messages like "Use date 2025-11-05" after "Forecast Mumbai"
-    if updates.get("intent") == "general_question":
-        prev_intent = state.get("intent", "")
-        if prev_intent and prev_intent not in ("greeting", "help", "general_question"):
-            updates["intent"] = prev_intent
-            if "requested_tasks" not in updates:
-                updates["requested_tasks"] = [prev_intent]
 
     return {**state, **updates}

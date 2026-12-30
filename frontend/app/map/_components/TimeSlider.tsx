@@ -55,9 +55,9 @@ export default function TimeSlider({
     <div
       className="fixed bottom-0 left-0 right-0 z-50"
       style={{
-        background: 'rgba(5, 7, 15, 0.82)',
+        background: 'color-mix(in srgb, var(--color-panel) 88%, transparent)',
         backdropFilter: 'blur(16px)',
-        borderTop: '1px solid rgba(255,255,255,0.07)',
+        borderTop: '1px solid var(--color-line)',
       }}
     >
       {/* Progress bar */}
@@ -76,8 +76,8 @@ export default function TimeSlider({
             background: `linear-gradient(to right,
               #3b82f6 0%,
               #3b82f6 ${(currentIndex / (total - 1)) * 100}%,
-              rgba(255,255,255,0.12) ${(currentIndex / (total - 1)) * 100}%,
-              rgba(255,255,255,0.12) 100%)`,
+              var(--color-line-strong) ${(currentIndex / (total - 1)) * 100}%,
+              var(--color-line-strong) 100%)`,
             outline: 'none',
           }}
         />
@@ -91,7 +91,7 @@ export default function TimeSlider({
           onClick={onPlayPause}
           title={isPlaying ? 'Pause' : 'Play'}
           className="flex items-center justify-center w-9 h-9 rounded-full transition-all duration-150
-            bg-[#3b82f6] hover:bg-[#2563eb] active:scale-95 shadow-lg shadow-blue-900/40 flex-shrink-0"
+            bg-[#3b82f6] hover:bg-blue-600 active:scale-95 shadow-lg shadow-blue-900/40 flex-shrink-0"
         >
           {isPlaying ? (
             // Pause icon
@@ -108,7 +108,7 @@ export default function TimeSlider({
         </button>
 
         {/* Speed selector */}
-        <div className="flex items-center gap-1 bg-white/5 rounded-lg p-0.5 border border-white/8">
+        <div className="flex items-center gap-1 bg-fg/5 rounded-lg p-0.5 border border-fg/8">
           {([1, 2, 4] as const).map((s) => (
             <button
               key={s}
@@ -117,7 +117,7 @@ export default function TimeSlider({
               className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-all duration-150 ${
                 speedMultiplier === s
                   ? 'bg-[#3b82f6] text-white shadow-sm'
-                  : 'text-white/50 hover:text-white/80'
+                  : 'text-fg/50 hover:text-fg/80'
               }`}
             >
               {s}×
@@ -127,21 +127,21 @@ export default function TimeSlider({
 
         {/* Timestamp display */}
         <div className="flex-1 min-w-0">
-          <p className="text-[11px] text-white/40 uppercase tracking-widest font-medium leading-none mb-0.5">
+          <p className="text-[11px] text-fg/40 uppercase tracking-widest font-medium leading-none mb-0.5">
             Time
           </p>
-          <p className="text-white text-sm font-semibold font-mono truncate leading-none">
+          <p className="text-fg text-sm font-semibold font-mono truncate leading-none">
             {formatTimestamp(currentTimestamp)}
           </p>
         </div>
 
         {/* Frame counter */}
         <div className="text-right flex-shrink-0">
-          <p className="text-[11px] text-white/40 uppercase tracking-widest font-medium leading-none mb-0.5">
+          <p className="text-[11px] text-fg/40 uppercase tracking-widest font-medium leading-none mb-0.5">
             Frame
           </p>
-          <p className="text-white/80 text-sm font-semibold font-mono leading-none">
-            {currentIndex + 1}&nbsp;<span className="text-white/30">/</span>&nbsp;{total}
+          <p className="text-fg/80 text-sm font-semibold font-mono leading-none">
+            {currentIndex + 1}&nbsp;<span className="text-fg/30">/</span>&nbsp;{total}
           </p>
         </div>
       </div>

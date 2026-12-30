@@ -82,14 +82,14 @@ export default function RequestForm({ onSubmit, onClose, onUploadDocx }: Request
   return (
     <div className="flex flex-col h-full">
       {/* Header */}
-      <div className="shrink-0 px-4 py-3 border-b border-[#242938] flex items-center justify-between">
+      <div className="shrink-0 px-4 py-3 border-b border-line flex items-center justify-between">
         <div>
-          <h2 className="text-sm font-semibold text-white">Analysis Request Form</h2>
-          <p className="text-[10px] text-[#5e6678] mt-0.5">Fill in details for structured analysis</p>
+          <h2 className="text-sm font-semibold text-fg">Analysis Request Form</h2>
+          <p className="text-[10px] text-fg-subtle mt-0.5">Fill in details for structured analysis</p>
         </div>
         <button
           onClick={onClose}
-          className="w-7 h-7 rounded-lg hover:bg-[#1b202e] flex items-center justify-center text-zinc-500 hover:text-zinc-300 transition-colors"
+          className="w-7 h-7 rounded-lg hover:bg-raised flex items-center justify-center text-zinc-500 hover:text-zinc-300 transition-colors"
         >
           <X className="w-4 h-4" />
         </button>
@@ -101,7 +101,7 @@ export default function RequestForm({ onSubmit, onClose, onUploadDocx }: Request
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
-          className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl border-2 border-dashed border-[#2e3547] hover:border-blue-500/40 bg-[#141721] hover:bg-blue-500/5 text-zinc-400 hover:text-blue-300 text-xs font-medium transition-all"
+          className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl border-2 border-dashed border-line-strong hover:border-blue-500/40 bg-surface hover:bg-blue-500/5 text-zinc-400 hover:text-blue-300 text-xs font-medium transition-all"
         >
           <Upload className="w-4 h-4" />
           Upload .docx Request Form
@@ -114,7 +114,7 @@ export default function RequestForm({ onSubmit, onClose, onUploadDocx }: Request
           onChange={handleFileUpload}
         />
 
-        <div className="h-px bg-[#242938]" />
+        <div className="h-px bg-hover" />
 
         {/* Organization */}
         <div>
@@ -126,7 +126,7 @@ export default function RequestForm({ onSubmit, onClose, onUploadDocx }: Request
             value={form.organization}
             onChange={(e) => updateField('organization', e.target.value)}
             placeholder="e.g., CPCB, State Pollution Board"
-            className="w-full px-3 py-2 rounded-lg bg-[#141721] border border-[#2e3547] focus:border-blue-500/50 text-sm text-white placeholder:text-[#5e6678] outline-none transition-colors"
+            className="w-full px-3 py-2 rounded-lg bg-surface border border-line-strong focus:border-blue-500/50 text-sm text-fg placeholder:text-fg-subtle outline-none transition-colors"
           />
         </div>
 
@@ -140,7 +140,7 @@ export default function RequestForm({ onSubmit, onClose, onUploadDocx }: Request
             value={form.role}
             onChange={(e) => updateField('role', e.target.value)}
             placeholder="e.g., Environmental Scientist, AQI Analyst"
-            className="w-full px-3 py-2 rounded-lg bg-[#141721] border border-[#2e3547] focus:border-blue-500/50 text-sm text-white placeholder:text-[#5e6678] outline-none transition-colors"
+            className="w-full px-3 py-2 rounded-lg bg-surface border border-line-strong focus:border-blue-500/50 text-sm text-fg placeholder:text-fg-subtle outline-none transition-colors"
           />
         </div>
 
@@ -154,7 +154,7 @@ export default function RequestForm({ onSubmit, onClose, onUploadDocx }: Request
             value={form.location}
             onChange={(e) => updateField('location', e.target.value)}
             placeholder="City or region name"
-            className="w-full px-3 py-2 rounded-lg bg-[#141721] border border-[#2e3547] focus:border-blue-500/50 text-sm text-white placeholder:text-[#5e6678] outline-none transition-colors mb-2"
+            className="w-full px-3 py-2 rounded-lg bg-surface border border-line-strong focus:border-blue-500/50 text-sm text-fg placeholder:text-fg-subtle outline-none transition-colors mb-2"
           />
           <div className="flex flex-wrap gap-1.5">
             {PRESET_LOCATIONS.map(({ name, bbox }) => (
@@ -165,7 +165,7 @@ export default function RequestForm({ onSubmit, onClose, onUploadDocx }: Request
                 className={`px-2 py-1 rounded-md text-[10px] font-medium border transition-all ${
                   form.location === name
                     ? 'bg-blue-500/20 border-blue-500/40 text-blue-300'
-                    : 'bg-[#141721] border-[#2e3547] text-zinc-500 hover:text-zinc-300 hover:border-[#3b4257]'
+                    : 'bg-surface border-line-strong text-zinc-500 hover:text-zinc-300 hover:border-line-strong'
                 }`}
               >
                 {name}
@@ -184,7 +184,7 @@ export default function RequestForm({ onSubmit, onClose, onUploadDocx }: Request
             value={form.bbox}
             onChange={(e) => updateField('bbox', e.target.value)}
             placeholder="west,south,east,north (e.g., 72.77,18.88,73.12,19.32)"
-            className="w-full px-3 py-2 rounded-lg bg-[#141721] border border-[#2e3547] focus:border-blue-500/50 text-sm text-white placeholder:text-[#5e6678] outline-none transition-colors font-mono text-xs"
+            className="w-full px-3 py-2 rounded-lg bg-surface border border-line-strong focus:border-blue-500/50 text-sm text-fg placeholder:text-fg-subtle outline-none transition-colors font-mono text-xs"
           />
         </div>
 
@@ -197,7 +197,7 @@ export default function RequestForm({ onSubmit, onClose, onUploadDocx }: Request
             type="date"
             value={form.observation_date}
             onChange={(e) => updateField('observation_date', e.target.value)}
-            className="w-full px-3 py-2 rounded-lg bg-[#141721] border border-[#2e3547] focus:border-blue-500/50 text-sm text-white outline-none transition-colors [color-scheme:dark]"
+            className="w-full px-3 py-2 rounded-lg bg-surface border border-line-strong focus:border-blue-500/50 text-sm text-fg outline-none transition-colors [color-scheme:dark]"
           />
         </div>
 
@@ -215,7 +215,7 @@ export default function RequestForm({ onSubmit, onClose, onUploadDocx }: Request
                 className={`flex-1 py-2 rounded-lg text-xs font-medium border transition-all ${
                   form.forecast_duration === h
                     ? 'bg-blue-500/20 border-blue-500/40 text-blue-300'
-                    : 'bg-[#141721] border-[#2e3547] text-zinc-500 hover:text-zinc-300 hover:border-[#3b4257]'
+                    : 'bg-surface border-line-strong text-zinc-500 hover:text-zinc-300 hover:border-line-strong'
                 }`}
               >
                 {h}h
@@ -238,7 +238,7 @@ export default function RequestForm({ onSubmit, onClose, onUploadDocx }: Request
                 className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium border transition-all text-left ${
                   form.requested_tasks.includes(id)
                     ? 'bg-blue-500/15 border-blue-500/35 text-blue-200'
-                    : 'bg-[#141721] border-[#2e3547] text-zinc-400 hover:text-zinc-200 hover:border-[#3b4257]'
+                    : 'bg-surface border-line-strong text-zinc-400 hover:text-zinc-200 hover:border-line-strong'
                 }`}
               >
                 <span>{icon}</span>
@@ -269,7 +269,7 @@ export default function RequestForm({ onSubmit, onClose, onUploadDocx }: Request
                 className={`flex-1 py-2 rounded-lg text-xs font-medium border transition-all ${
                   form.language === id
                     ? 'bg-blue-500/20 border-blue-500/40 text-blue-300'
-                    : 'bg-[#141721] border-[#2e3547] text-zinc-500 hover:text-zinc-300 hover:border-[#3b4257]'
+                    : 'bg-surface border-line-strong text-zinc-500 hover:text-zinc-300 hover:border-line-strong'
                 }`}
               >
                 {label}
@@ -288,17 +288,17 @@ export default function RequestForm({ onSubmit, onClose, onUploadDocx }: Request
             onChange={(e) => updateField('additional_notes', e.target.value)}
             placeholder="Any specific requirements or context..."
             rows={3}
-            className="w-full px-3 py-2 rounded-lg bg-[#141721] border border-[#2e3547] focus:border-blue-500/50 text-sm text-white placeholder:text-[#5e6678] outline-none transition-colors resize-none"
+            className="w-full px-3 py-2 rounded-lg bg-surface border border-line-strong focus:border-blue-500/50 text-sm text-fg placeholder:text-fg-subtle outline-none transition-colors resize-none"
           />
         </div>
       </form>
 
       {/* Submit button */}
-      <div className="shrink-0 px-4 py-3 border-t border-[#242938]">
+      <div className="shrink-0 px-4 py-3 border-t border-line">
         <button
           onClick={handleSubmit as unknown as React.MouseEventHandler}
           disabled={form.requested_tasks.length === 0 && !form.location}
-          className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-500 hover:to-blue-400 disabled:from-[#1b202e] disabled:to-[#1b202e] disabled:border disabled:border-[#2e3547] text-white disabled:text-[#5e6678] text-sm font-semibold transition-all shadow-sm"
+          className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-500 hover:to-blue-400 disabled:from-raised disabled:to-raised disabled:border disabled:border-line-strong text-white disabled:text-fg-subtle text-sm font-semibold transition-all shadow-sm"
         >
           <Send className="w-4 h-4" />
           Submit Analysis Request

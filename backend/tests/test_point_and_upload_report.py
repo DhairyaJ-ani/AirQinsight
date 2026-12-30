@@ -42,3 +42,12 @@ async def test_report_for_an_uploaded_day(auth_client):
     from pathlib import Path
 
     assert date == "2025-11-05" and Path(input_dir).as_posix().endswith("data/test_data")
+
+
+def test_uploaded_days_only_answer_for_places_they_cover():
+    from app.services.reports_service import _upload_area
+
+    dadar = "72.813,19.002,72.863,19.052"
+    assert _upload_area("upload", dadar, "Shivaji Park") == (72.813, 19.002, 72.863, 19.052)
+    assert _upload_area("upload", "77.26,28.62,77.31,28.67", "Delhi NCR") is None  # Mumbai's numbers are not Delhi's
+    assert _upload_area(None, dadar, None) is None

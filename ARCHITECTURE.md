@@ -60,7 +60,7 @@ flowchart TB
         Downscaler["Downscaling Ensemble\n(XGBoost 0.5 + RF 0.3 + LGBM 0.2)"]
         Backprojector["Iterative Mass Conservation\nBackprojection Filter"]
         PhysicsSolver["2D Advection-Diffusion Solver\n(ERA5 Wind Field Transport)"]
-        ConvLSTM_Model["Spatiotemporal ConvLSTM\n(Dispersion Forecasting)"]
+        ConvLSTM_Model["Physics Forecaster (map)\n+ ConvLSTM (CPCB stations)"]
         SHAP_Engine["SHAP TreeExplainer &\nEntropy-Scaled Confidence"]
         PolicySimulator["Policy Abatement Engine"]
         SurfaceCalibrator["Boundary Layer Scaling &\nStation Calibration"]
@@ -123,7 +123,7 @@ flowchart TB
 - **Governing Equation:** Solves the 2D Advection-Diffusion Equation:
   $$\frac{\partial C}{\partial t} + u \frac{\partial C}{\partial x} + v \frac{\partial C}{\partial y} = D_x \frac{\partial^2 C}{\partial x^2} + D_y \frac{\partial^2 C}{\partial y^2} - k_{\text{decay}} C + S(x, y, t)$$
 - **Meteorological Coupling:** Advection velocities $u(x,y,t)$ and $v(x,y,t)$ are fed directly from ERA5 hourly reanalysis.
-- **Spatiotemporal ConvLSTM:** Neural residual predictor modeling turbulent non-linear plume evolution over 30- to 120-minute forward horizons.
+- **Spatiotemporal ConvLSTM:** Forecasts NO₂ 1–6 hours ahead at CPCB stations in Mumbai and Delhi from their live readings. Map forecasts use physics only, because a ConvLSTM correction of the map scored worse.
 
 ### 2.3 Explainable AI (XAI) Attribution & Confidence Scoring
 - **Game-Theoretic SHAP:** Employs TreeExplainer on tree ensembles to compute exact feature-level Shapley values $\phi_i(x)$:

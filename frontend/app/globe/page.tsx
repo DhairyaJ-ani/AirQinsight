@@ -335,7 +335,7 @@ export default function GlobePage() {
         <Sidebar />
       </div>
 
-      <main ref={mainRef} className="relative flex-1 h-full overflow-hidden bg-[radial-gradient(ellipse_at_center,#10182b_0%,#07090f_70%)]">
+      <main ref={mainRef} className="dark relative flex-1 h-full overflow-hidden bg-[radial-gradient(ellipse_at_center,#10182b_0%,#07090f_70%)]">
         <GlobeCanvas
           data={frames}
           frameIndex={frameIndex}
@@ -398,7 +398,7 @@ export default function GlobePage() {
           <div
             role="radiogroup"
             aria-label="Globe or flat map"
-            className="relative flex p-1 rounded-full bg-[#11141d]/90 border border-[#2e3547] backdrop-blur-md shadow-xl"
+            className="relative flex p-1 rounded-full bg-panel/90 border border-line-strong backdrop-blur-md shadow-xl"
           >
             <span
               aria-hidden
@@ -414,7 +414,7 @@ export default function GlobePage() {
                 disabled={transitioning || phase !== 'ready'}
                 onClick={() => mode !== m && toggleView()}
                 className={`relative z-10 flex items-center justify-center gap-1.5 w-20 h-9 rounded-full text-xs font-semibold transition-colors cursor-pointer disabled:cursor-wait ${
-                  mode === m ? 'text-white' : 'text-zinc-400 hover:text-zinc-200'
+                  mode === m ? 'text-fg' : 'text-zinc-400 hover:text-zinc-200'
                 }`}
               >
                 {m === '3d' ? <Globe2 className="w-4 h-4" /> : <MapIcon className="w-4 h-4" />}
@@ -431,12 +431,12 @@ export default function GlobePage() {
             className={`group flex items-center gap-2.5 h-11 pl-3 pr-3.5 rounded-full text-[13px] font-semibold border shadow-xl backdrop-blur-md cursor-pointer transition-colors ${
               showTransboundary
                 ? 'bg-sky-600 border-sky-400 text-white'
-                : 'bg-[#11141d]/90 border-[#2e3547] text-zinc-100 hover:border-sky-400/70'
+                : 'bg-panel/90 border-line-strong text-zinc-100 hover:border-sky-400/70'
             }`}
           >
             <span
               className={`flex items-center justify-center w-7 h-7 rounded-full ${
-                showTransboundary ? 'bg-white/20' : 'bg-sky-500/15 text-sky-300'
+                showTransboundary ? 'bg-fg/20' : 'bg-sky-500/15 text-sky-300'
               }`}
             >
               <ShieldAlert className="w-4 h-4" />
@@ -451,13 +451,13 @@ export default function GlobePage() {
         </div>
 
         {/* Title and data status */}
-        <div className="absolute top-3 left-3 right-3 sm:right-auto sm:top-4 sm:left-4 z-10 sm:max-w-sm p-3 rounded-lg bg-[#11141d]/90 border border-[#2e3547] backdrop-blur-md shadow-xl text-xs space-y-2">
+        <div className="absolute top-3 left-3 right-3 sm:right-auto sm:top-4 sm:left-4 z-10 sm:max-w-sm p-3 rounded-lg bg-panel/90 border border-line-strong backdrop-blur-md shadow-xl text-xs space-y-2">
           <div className="flex items-center gap-2 font-semibold text-zinc-100 text-sm">
             <Globe2 className="w-4 h-4 text-blue-400" />
             Global NO₂ — Sentinel-5P
             <Link
               href="/"
-              className="md:hidden ml-auto flex items-center gap-1 px-1.5 py-0.5 rounded border border-[#2e3547] text-[10px] text-zinc-300"
+              className="md:hidden ml-auto flex items-center gap-1 px-1.5 py-0.5 rounded border border-line-strong text-[10px] text-zinc-300"
             >
               <MapIcon className="w-3 h-3" /> Map
             </Link>
@@ -495,7 +495,7 @@ export default function GlobePage() {
         {/* Loading / error */}
         {phase !== 'ready' && (
           <div className="absolute inset-0 z-20 flex items-center justify-center pointer-events-none">
-            <div className="pointer-events-auto px-4 py-3 rounded-lg bg-[#11141d]/95 border border-[#2e3547] shadow-2xl text-xs text-zinc-300 flex items-center gap-2.5 max-w-sm">
+            <div className="pointer-events-auto px-4 py-3 rounded-lg bg-panel/95 border border-line-strong shadow-2xl text-xs text-zinc-300 flex items-center gap-2.5 max-w-sm">
               {phase === 'error' ? (
                 <>
                   <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
@@ -523,7 +523,7 @@ export default function GlobePage() {
         {/* Hover readout */}
         {hover && readout && (
           <div
-            className="absolute z-20 pointer-events-none px-2.5 py-1.5 rounded bg-[#0b0d14]/95 border border-[#2e3547] text-[11px] shadow-xl"
+            className="absolute z-20 pointer-events-none px-2.5 py-1.5 rounded bg-core/95 border border-line-strong text-[11px] shadow-xl"
             style={{ left: hover.x + 14, top: hover.y + 14 }}
           >
             <div className="font-mono text-zinc-400">
@@ -542,7 +542,7 @@ export default function GlobePage() {
 
         {/* Tapped region: why NO2 is high or low here */}
         {insight && (
-          <div className="absolute z-20 left-3 right-3 bottom-[9.5rem] sm:bottom-auto sm:left-auto sm:right-4 sm:top-4 lg:top-[8.5rem] sm:w-80 p-3 rounded-lg bg-[#11141d]/95 border border-sky-500/40 backdrop-blur-md shadow-2xl text-xs space-y-2">
+          <div className="absolute z-20 left-3 right-3 bottom-[9.5rem] sm:bottom-auto sm:left-auto sm:right-4 sm:top-4 lg:top-[8.5rem] sm:w-80 p-3 rounded-lg bg-panel/95 border border-sky-500/40 backdrop-blur-md shadow-2xl text-xs space-y-2">
             <div className="flex items-start gap-2">
               <Info className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" />
               <div className="flex-1">
@@ -577,7 +577,7 @@ export default function GlobePage() {
         )}
 
         {/* Legend */}
-        <div style={showTransboundary ? { display: 'none' } : undefined} className="hidden lg:block absolute top-4 right-4 z-10 w-56 p-3 rounded-lg bg-[#11141d]/90 border border-[#2e3547] backdrop-blur-md shadow-xl text-[10px] space-y-1.5">
+        <div style={showTransboundary ? { display: 'none' } : undefined} className="hidden lg:block absolute top-4 right-4 z-10 w-56 p-3 rounded-lg bg-panel/90 border border-line-strong backdrop-blur-md shadow-xl text-[10px] space-y-1.5">
           <div className="text-zinc-300 font-semibold text-[11px]">Tropospheric NO₂ column</div>
           <div
             className="h-2.5 rounded"
@@ -595,7 +595,7 @@ export default function GlobePage() {
         </div>
 
         {/* Controls */}
-        <div style={{ marginLeft: -panelOffset / 2, width: `min(640px, calc(100% - 1.5rem - ${panelOffset}px))` }} className="absolute bottom-3 sm:bottom-4 left-1/2 -translate-x-1/2 z-10 transition-[margin,width] duration-500 p-3 rounded-lg bg-[#11141d]/90 border border-[#2e3547] backdrop-blur-md shadow-xl text-xs space-y-2">
+        <div style={{ marginLeft: -panelOffset / 2, width: `min(640px, calc(100% - 1.5rem - ${panelOffset}px))` }} className="absolute bottom-3 sm:bottom-4 left-1/2 -translate-x-1/2 z-10 transition-[margin,width] duration-500 p-3 rounded-lg bg-panel/90 border border-line-strong backdrop-blur-md shadow-xl text-xs space-y-2">
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -641,7 +641,7 @@ export default function GlobePage() {
                 className={`flex items-center gap-1.5 h-7 px-2.5 rounded border text-[11px] cursor-pointer transition-colors ${
                   on
                     ? 'bg-blue-600/25 border-blue-500/60 text-blue-200'
-                    : 'bg-[#0d1017] border-[#2e3547] text-zinc-400 hover:border-[#3b4257]'
+                    : 'bg-core border-line-strong text-zinc-400 hover:border-line-strong'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -652,7 +652,7 @@ export default function GlobePage() {
               type="button"
               onClick={() => load()}
               disabled={phase === 'loading' || phase === 'computing'}
-              className="ml-auto flex items-center gap-1.5 h-7 px-2.5 rounded border border-[#2e3547] bg-[#0d1017] text-zinc-400 hover:text-zinc-200 text-[11px] cursor-pointer disabled:opacity-50"
+              className="ml-auto flex items-center gap-1.5 h-7 px-2.5 rounded border border-line-strong bg-core text-zinc-400 hover:text-zinc-200 text-[11px] cursor-pointer disabled:opacity-50"
             >
               <RefreshCw className="w-3.5 h-3.5" /> Refresh
             </button>

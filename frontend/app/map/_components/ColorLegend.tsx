@@ -19,16 +19,16 @@ export default function ColorLegend() {
       style={{
         right: '16px',
         bottom: '96px', // above the TimeSlider (~80px tall)
-        background: 'rgba(9, 12, 19, 0.88)',
+        background: 'color-mix(in srgb, var(--color-panel) 90%, transparent)',
         backdropFilter: 'blur(16px)',
-        border: '1px solid rgba(255,255,255,0.08)',
+        border: '1px solid var(--color-line)',
         borderRadius: '12px',
         padding: '12px 12px',
         width: '142px',
       }}
     >
       {/* Title */}
-      <p className="text-[11px] font-semibold text-white/70 uppercase tracking-widest leading-none text-center">
+      <p className="text-[11px] font-semibold text-fg/70 uppercase tracking-widest leading-none text-center">
         NO₂ (µg/m³)
       </p>
 
@@ -59,14 +59,14 @@ export default function ColorLegend() {
       </div>
 
       {/* Category labels */}
-      <div className="flex flex-col gap-1 mt-1 pt-2 border-t border-white/8">
+      <div className="flex flex-col gap-1 mt-1 pt-2 border-t border-fg/8">
         {LEGEND_STOPS.map((stop) => (
           <div key={stop.value} className="flex items-center gap-2">
             <div
               className="w-2.5 h-2.5 rounded-sm flex-shrink-0"
               style={{ background: stop.color }}
             />
-            <span className="text-[10px] text-white/60 leading-none truncate">
+            <span className="text-[10px] text-fg/60 leading-none truncate">
               {stop.category}
             </span>
           </div>

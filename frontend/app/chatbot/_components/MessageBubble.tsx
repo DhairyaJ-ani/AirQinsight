@@ -5,6 +5,7 @@ import { Bot, User, MapPin, BarChart3, FileText, Search, Loader2, CheckCircle2, 
 import type { ChatMessage } from '../page';
 import AnalysisCard from './AnalysisCard';
 import MissionCards from './MissionCards';
+import { CardLanguage, useCardText } from './cardText';
 
 const TOOL_ICONS: Record<string, React.ReactNode> = {
   downscale: <MapPin className="w-3 h-3" />,
@@ -27,6 +28,15 @@ interface MessageBubbleProps {
 }
 
 export default function MessageBubble({ message }: MessageBubbleProps) {
+  return (
+    <CardLanguage value={message.language ?? 'en'}>
+      <Bubble message={message} />
+    </CardLanguage>
+  );
+}
+
+function Bubble({ message }: MessageBubbleProps) {
+  const t = useCardText();
   const isUser = message.role === 'user';
 
   // Loading state
@@ -67,12 +77,12 @@ export default function MessageBubble({ message }: MessageBubbleProps) {
             </p>
           </div>
           <div className="text-right mt-1">
-            <span className="text-[10px] text-[#5e6678]">
+            <span className="text-[10px] text-fg-subtle">
               {message.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
             </span>
           </div>
         </div>
-        <div className="shrink-0 w-8 h-8 rounded-lg bg-[#1b202e] border border-[#2e3547] flex items-center justify-center">
+        <div className="shrink-0 w-8 h-8 rounded-lg bg-raised border border-line-strong flex items-center justify-center">
           <User className="w-4 h-4 text-zinc-400" />
         </div>
       </div>
@@ -89,8 +99,8 @@ export default function MessageBubble({ message }: MessageBubbleProps) {
         {/* Header */}
         <div className="flex items-center gap-2 mb-1.5">
           <span className="text-xs font-medium text-blue-400">AirQ Agent</span>
-          {message.intent && message.intent !== 'greeting' && message.intent !== 'help' && (
-            <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#1b202e] border border-[#2e3547] text-[#9da5b7] font-mono">
+          {message.intent && !['greeting', 'help', 'knowledge', 'off_topic', 'general_question'].includes(message.intent) && (
+            <span className="text-[10px] px-1.5 py-0.5 rounded bg-raised border border-line-strong text-fg-muted font-mono">
               {message.intent}
             </span>
           )}
@@ -111,14 +121,14 @@ export default function MessageBubble({ message }: MessageBubbleProps) {
                 className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400"
               >
                 {TOOL_ICONS[tool] || <CheckCircle2 className="w-3 h-3" />}
-                <span className="text-[10px] font-medium">{TOOL_LABELS[tool] || tool}</span>
+                <span className="text-[10px] font-medium">{t(TOOL_LABELS[tool] || tool)}</span>
               </div>
             ))}
           </div>
         )}
 
         {/* Message content */}
-        <div className="bg-[#141721] border border-[#242938] rounded-2xl rounded-tl-sm px-4 py-3">
+        <div className="bg-surface border border-line rounded-2xl rounded-tl-sm px-4 py-3">
           <div
             className="text-sm text-zinc-200 leading-relaxed prose-invert prose-sm prose-p:my-1.5 prose-headings:text-zinc-100 prose-headings:mt-3 prose-headings:mb-1.5 prose-strong:text-zinc-100 prose-ul:my-1.5 prose-li:my-0.5"
             dangerouslySetInnerHTML={{ __html: renderMarkdown(message.content) }}
@@ -196,7 +206,7 @@ export default function MessageBubble({ message }: MessageBubbleProps) {
 
         {/* Timestamp */}
         <div className="mt-1">
-          <span className="text-[10px] text-[#5e6678]">
+          <span className="text-[10px] text-fg-subtle">
             {message.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
           </span>
         </div>
@@ -216,12 +226,14 @@ function renderMarkdown(md: string): string {
     .replace(/^### (.+)$/gm, '<h3>$1</h3>')
     .replace(/^## (.+)$/gm, '<h2>$1</h2>')
     .replace(/^# (.+)$/gm, '<h1>$1</h1>')
+    // Horizontal rule
+    .replace(/^---$/gm, '<hr class="border-line"/>')
     // Bold
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
     // Italic
     .replace(/\*(.+?)\*/g, '<em>$1</em>')
     // Inline code
-    .replace(/`([^`]+)`/g, '<code class="px-1 py-0.5 rounded bg-[#1b202e] text-blue-300 text-xs">$1</code>')
+    .replace(/`([^`]+)`/g, '<code class="px-1 py-0.5 rounded bg-raised text-blue-300 text-xs">$1</code>')
     // Bullet lists
     .replace(/^[•\-\*] (.+)$/gm, '<li>$1</li>')
     // Links

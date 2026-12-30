@@ -129,7 +129,7 @@ def compact_context(context: dict) -> str:
 def _prompt(question: str, context: str, lang: str, history: list[dict]) -> tuple[str, str]:
     language = LANGUAGES.get(lang, "English")
     system = (
-        "You are AeroPulse, an air-quality assistant for an Indian NO2 monitoring platform. Answer in "
+        "You are AirQ Insight, an air-quality assistant for an Indian NO2 monitoring platform. Answer in "
         f"{language}. The JSON context is the output of the platform's AI models for the selected area and "
         "day: satellite-downscaled ground-level NO2 in µg/m³, the forecast model's predictions, hotspots with "
         "likely sources, unusual activity, population exposure, the weather-adjusted trend and drone plans. "

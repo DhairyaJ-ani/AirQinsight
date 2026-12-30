@@ -1,3 +1,5 @@
+import type { Theme } from './theme';
+
 export const STORAGE_KEY_MAPS_KEY = 'aeroscale_google_maps_key';
 export const STORAGE_KEY_MAPS_POOL = 'aeroscale_google_maps_pool';
 export const STORAGE_KEY_AUTO_CYCLE = 'aeroscale_google_maps_autocycle';
@@ -253,7 +255,7 @@ export function loadGoogleMaps(): Promise<any> {
 
 
 // Ultra-crisp cyber dark theme tailored for AeroScale's high-tech UI
-export const DARK_MAP_STYLES: any[] = [
+const DARK_MAP_STYLES: any[] = [
   { elementType: 'geometry', stylers: [{ color: '#10131c' }] },
   { elementType: 'labels.text.stroke', stylers: [{ color: '#090b10' }, { weight: 3 }] },
   { elementType: 'labels.text.fill', stylers: [{ color: '#94a3b8' }] },
@@ -348,3 +350,17 @@ export const DARK_MAP_STYLES: any[] = [
     stylers: [{ color: '#090b10' }],
   },
 ];
+
+const LIGHT_MAP_STYLES: any[] = [
+  { featureType: 'poi', elementType: 'labels.icon', stylers: [{ visibility: 'off' }] },
+  { featureType: 'poi.business', stylers: [{ visibility: 'off' }] },
+  { featureType: 'landscape', stylers: [{ saturation: -40 }, { lightness: 10 }] },
+  { featureType: 'road', stylers: [{ saturation: -70 }, { lightness: 15 }] },
+];
+
+/** Options of a Google map that follow the page theme; pass them to `new Map` and to `map.setOptions`. */
+export function mapThemeOptions(theme: Theme) {
+  return theme === 'light'
+    ? { styles: LIGHT_MAP_STYLES, backgroundColor: '#e8edf5' }
+    : { styles: DARK_MAP_STYLES, backgroundColor: '#0d0f15' };
+}

@@ -1342,7 +1342,7 @@ export default function Cesium3DViewer({ onCoordsChange }: Cesium3DViewerProps) 
   }, []);
 
   return (
-    <div className="relative w-full h-full bg-[#0a0c14] rounded-xl overflow-hidden border border-[#242938]">
+    <div className="dark relative w-full h-full bg-core rounded-xl overflow-hidden border border-line">
       {/* Pure Cesium Viewport */}
       <div ref={mountRef} className="w-full h-full" />
 
@@ -1352,13 +1352,13 @@ export default function Cesium3DViewer({ onCoordsChange }: Cesium3DViewerProps) 
         <div
           ref={hangarPinRef}
           onClick={() => flyToLocation(MUMBAI_COORD.lon, MUMBAI_COORD.lat, 1100, -28, 5)}
-          className="absolute top-0 left-0 opacity-0 pointer-events-none cursor-pointer flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0a0f1d]/90 border border-cyan-400/50 backdrop-blur-md shadow-xl shadow-cyan-950/40 hover:scale-105 transition-all select-none will-change-transform"
+          className="absolute top-0 left-0 opacity-0 pointer-events-none cursor-pointer flex items-center gap-1.5 px-3 py-1 rounded-full bg-core/90 border border-cyan-400/50 backdrop-blur-md shadow-xl shadow-cyan-950/40 hover:scale-105 transition-all select-none will-change-transform"
         >
           <span className="relative flex h-2 w-2">
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75" />
             <span className="relative inline-flex rounded-full h-2 w-2 bg-cyan-500" />
           </span>
-          <span className="text-xs font-semibold text-white tracking-wide">AirQ Hangar</span>
+          <span className="text-xs font-semibold text-fg tracking-wide">AirQ Hangar</span>
           <span className="text-[10px] font-mono font-bold text-cyan-400 bg-cyan-500/15 px-1.5 py-0.5 rounded">BKC</span>
         </div>
 
@@ -1371,11 +1371,11 @@ export default function Cesium3DViewer({ onCoordsChange }: Cesium3DViewerProps) 
                 dronePinRefs.current[idx] = el;
               }}
               onClick={() => flyToDrone(d.id)}
-              className="absolute top-0 left-0 opacity-0 pointer-events-none cursor-pointer flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#080d19]/90 border backdrop-blur-md shadow-lg hover:scale-105 transition-all select-none will-change-transform"
+              className="absolute top-0 left-0 opacity-0 pointer-events-none cursor-pointer flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-core/90 border backdrop-blur-md shadow-lg hover:scale-105 transition-all select-none will-change-transform"
               style={{ borderColor: `${d.color}66` }}
             >
               <Navigation className="w-3 h-3 animate-pulse" style={{ color: d.color }} />
-              <span className="text-xs font-bold text-white">{d.callsign}</span>
+              <span className="text-xs font-bold text-fg">{d.callsign}</span>
               <span className="text-[10px] font-mono font-bold" style={{ color: d.color }}>
                 {d.currentReading}
               </span>
@@ -1398,12 +1398,12 @@ export default function Cesium3DViewer({ onCoordsChange }: Cesium3DViewerProps) 
                 }}
                 className={`absolute top-0 left-0 opacity-0 pointer-events-none cursor-pointer flex items-center gap-1.5 px-2.5 py-0.5 rounded-full backdrop-blur-md shadow-lg transition-all hover:scale-105 select-none will-change-transform ${
                   isCritical
-                    ? 'bg-[#180a0f]/90 border border-rose-500/50 shadow-rose-950/40'
-                    : 'bg-[#1a1006]/90 border border-amber-500/50 shadow-amber-950/40'
+                    ? 'bg-core/90 border border-rose-500/50 shadow-rose-950/40'
+                    : 'bg-core/90 border border-amber-500/50 shadow-amber-950/40'
                 }`}
               >
                 <Flame className={`w-3 h-3 ${isCritical ? 'text-rose-500 animate-pulse' : 'text-amber-400'}`} />
-                <span className="text-xs font-medium text-white">{spot.shortName}</span>
+                <span className="text-xs font-medium text-fg">{spot.shortName}</span>
                 <span className={`text-[10px] font-mono font-bold ${isCritical ? 'text-rose-400' : 'text-amber-400'}`}>
                   {spot.no2}
                 </span>
@@ -1419,7 +1419,7 @@ export default function Cesium3DViewer({ onCoordsChange }: Cesium3DViewerProps) 
               ref={(el) => {
                 cloudPinRefs.current[idx] = el;
               }}
-              className="absolute top-0 left-0 opacity-0 pointer-events-none cursor-pointer flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#0a121c]/90 border border-sky-400/40 backdrop-blur-md shadow-md text-zinc-300 hover:text-white transition-all select-none will-change-transform"
+              className="absolute top-0 left-0 opacity-0 pointer-events-none cursor-pointer flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-panel/90 border border-sky-400/40 backdrop-blur-md shadow-md text-zinc-300 hover:text-fg transition-all select-none will-change-transform"
             >
               <CloudRain className="w-3 h-3 text-sky-400" />
               <span className="text-[11px] font-medium text-zinc-200">{z.name}</span>
@@ -1430,9 +1430,9 @@ export default function Cesium3DViewer({ onCoordsChange }: Cesium3DViewerProps) 
 
       {/* Loading Overlay */}
       {loading && (
-        <div className="absolute inset-0 bg-[#0a0c14]/90 backdrop-blur-md flex flex-col items-center justify-center z-50">
+        <div className="absolute inset-0 bg-core/90 backdrop-blur-md flex flex-col items-center justify-center z-50">
           <Globe2 className="w-10 h-10 text-cyan-400 animate-spin mb-3" style={{ animationDuration: '6s' }} />
-          <span className="text-sm font-bold text-white tracking-wide">
+          <span className="text-sm font-bold text-fg tracking-wide">
             Deploying Coordinated 3D UAV Swarm & AI Engine...
           </span>
           <span className="text-xs text-zinc-400 mt-1">
@@ -1444,13 +1444,13 @@ export default function Cesium3DViewer({ onCoordsChange }: Cesium3DViewerProps) 
       {/* Top Floating Control Bar (Constrained to never collide with top-right Scene panel) */}
       <div className="absolute top-4 left-4 max-w-[calc(100%-20rem)] flex flex-wrap items-center gap-2 z-20">
         {/* Basemap Imagery Mode Switcher */}
-        <div className="flex items-center rounded-lg bg-[#11141d]/90 backdrop-blur-md border border-[#242938] p-0.5 shadow-xl">
+        <div className="flex items-center rounded-lg bg-panel/90 backdrop-blur-md border border-line p-0.5 shadow-xl">
           <button
             onClick={() => handleSwitchImagery('satellite')}
             className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-all ${
               imageryMode === 'satellite'
                 ? 'bg-blue-600 text-white shadow-sm'
-                : 'text-zinc-400 hover:text-white hover:bg-white/5'
+                : 'text-zinc-400 hover:text-fg hover:bg-fg/5'
             }`}
           >
             Satellite HD
@@ -1461,7 +1461,7 @@ export default function Cesium3DViewer({ onCoordsChange }: Cesium3DViewerProps) 
             className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-all ${
               imageryMode === 'dark'
                 ? 'bg-blue-600 text-white shadow-sm'
-                : 'text-zinc-400 hover:text-white hover:bg-white/5'
+                : 'text-zinc-400 hover:text-fg hover:bg-fg/5'
             }`}
           >
             Dark Cyber
@@ -1472,7 +1472,7 @@ export default function Cesium3DViewer({ onCoordsChange }: Cesium3DViewerProps) 
             className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-all ${
               imageryMode === 'osm'
                 ? 'bg-blue-600 text-white shadow-sm'
-                : 'text-zinc-400 hover:text-white hover:bg-white/5'
+                : 'text-zinc-400 hover:text-fg hover:bg-fg/5'
             }`}
           >
             Street Map
@@ -1480,10 +1480,10 @@ export default function Cesium3DViewer({ onCoordsChange }: Cesium3DViewerProps) 
         </div>
 
         {/* Quick Camera Flight Presets */}
-        <div className="flex items-center rounded-lg bg-[#11141d]/90 backdrop-blur-md border border-[#242938] p-0.5 shadow-xl">
+        <div className="flex items-center rounded-lg bg-panel/90 backdrop-blur-md border border-line p-0.5 shadow-xl">
           <button
             onClick={() => flyToLocation(MUMBAI_COORD.lon, MUMBAI_COORD.lat - 0.02, 3100, -32, 0)}
-            className="px-2 py-1 rounded text-xs font-medium text-zinc-300 hover:text-white hover:bg-white/5 transition-colors"
+            className="px-2 py-1 rounded text-xs font-medium text-zinc-300 hover:text-fg hover:bg-fg/5 transition-colors"
           >
             Overview
           </button>
@@ -1510,7 +1510,7 @@ export default function Cesium3DViewer({ onCoordsChange }: Cesium3DViewerProps) 
         </div>
 
         {/* Quick UAV 3D Focus & Inspection Buttons */}
-        <div className="flex items-center rounded-lg bg-[#11141d]/90 backdrop-blur-md border border-[#242938] p-0.5 shadow-xl">
+        <div className="flex items-center rounded-lg bg-panel/90 backdrop-blur-md border border-line p-0.5 shadow-xl">
           <span className="text-[10px] uppercase font-mono font-bold text-zinc-400 px-2 flex items-center gap-1">
             <Crosshair className="w-3 h-3 text-cyan-400" />
             UAV:
@@ -1523,8 +1523,8 @@ export default function Cesium3DViewer({ onCoordsChange }: Cesium3DViewerProps) 
                 onClick={() => focusDrone(d.id)}
                 className={`px-2 py-1 rounded text-xs font-semibold transition-all flex items-center gap-1.5 ${
                   isCurrent
-                    ? 'bg-cyan-500/25 border border-cyan-400 text-white shadow-md'
-                    : 'hover:bg-white/10 text-zinc-300'
+                    ? 'bg-cyan-500/25 border border-cyan-400 text-fg shadow-md'
+                    : 'hover:bg-fg/10 text-zinc-300'
                 }`}
                 style={{ color: isCurrent ? '#ffffff' : d.color }}
                 title={`Lock Camera on 3D ${d.name} (Dead-Center)`}
@@ -1549,14 +1549,14 @@ export default function Cesium3DViewer({ onCoordsChange }: Cesium3DViewerProps) 
 
       {/* Top Center: Active Drone Lock Banner */}
       {trackedDroneId && (
-        <div className="absolute top-16 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2.5 px-4 py-2 rounded-full bg-[#0a0f1e]/95 border border-cyan-400/60 backdrop-blur-xl shadow-2xl animate-in fade-in slide-in-from-top-2">
+        <div className="absolute top-16 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2.5 px-4 py-2 rounded-full bg-panel/95 border border-cyan-400/60 backdrop-blur-xl shadow-2xl animate-in fade-in slide-in-from-top-2">
           <span className="relative flex h-2 w-2">
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75" />
             <span className="relative inline-flex rounded-full h-2 w-2 bg-cyan-500" />
           </span>
           <div className="flex items-center gap-1.5 text-xs">
             <span className="text-zinc-400 font-mono text-[11px]">3D CAMERA LOCKED:</span>
-            <span className="font-bold text-white">
+            <span className="font-bold text-fg">
               {drones.find((d) => d.id === trackedDroneId)?.name || 'UAV'}
             </span>
             <span className="text-[10px] px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-mono font-bold border border-cyan-500/30">
@@ -1590,20 +1590,20 @@ export default function Cesium3DViewer({ onCoordsChange }: Cesium3DViewerProps) 
       )}
 
       {/* Top Right Floating Controls: Unified Compact Scene & Layers Panel (Zero Tab Overlap) */}
-      <div className="absolute top-4 right-4 z-20 w-72 bg-[#0f131f]/95 backdrop-blur-xl border border-[#242938] rounded-2xl shadow-2xl overflow-hidden transition-all duration-200">
+      <div className="absolute top-4 right-4 z-20 w-72 bg-panel/95 backdrop-blur-xl border border-line rounded-2xl shadow-2xl overflow-hidden transition-all duration-200">
         {/* Panel Header with Collapse Toggle */}
         <div
           onClick={() => setIsLayersCollapsed((c) => !c)}
-          className="p-2.5 bg-gradient-to-r from-blue-950/30 to-purple-950/20 border-b border-white/5 flex items-center justify-between cursor-pointer select-none hover:bg-white/5 transition-colors"
+          className="p-2.5 bg-gradient-to-r from-blue-950/30 to-purple-950/20 border-b border-fg/5 flex items-center justify-between cursor-pointer select-none hover:bg-fg/5 transition-colors"
         >
           <div className="flex items-center gap-2">
             <Layers className="w-4 h-4 text-cyan-400" />
-            <span className="text-xs font-bold text-white tracking-wide">Scene & Atmosphere</span>
+            <span className="text-xs font-bold text-fg tracking-wide">Scene & Atmosphere</span>
             <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-cyan-500/10 text-cyan-300 border border-cyan-500/20">
               {Math.abs(pitchAngle)}° Tilt
             </span>
           </div>
-          <button className="text-zinc-400 hover:text-white p-0.5">
+          <button className="text-zinc-400 hover:text-fg p-0.5">
             {isLayersCollapsed ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
           </button>
         </div>
@@ -1641,7 +1641,7 @@ export default function Cesium3DViewer({ onCoordsChange }: Cesium3DViewerProps) 
               className={`w-full flex items-center justify-center gap-2 py-1.5 px-3 rounded-lg text-xs font-semibold border transition-all ${
                 isRotating
                   ? 'bg-cyan-500/25 border-cyan-400 text-cyan-200 shadow-md shadow-cyan-950/50'
-                  : 'bg-[#141824]/60 border-[#242938] text-zinc-300 hover:text-white hover:bg-white/5'
+                  : 'bg-surface/60 border-line text-zinc-300 hover:text-fg hover:bg-fg/5'
               }`}
               title="Toggle continuous 360° turntable rotation around view center"
             >
@@ -1649,11 +1649,11 @@ export default function Cesium3DViewer({ onCoordsChange }: Cesium3DViewerProps) 
               <span>{isRotating ? '360° Orbit (Active)' : 'Auto-Orbit 360°'}</span>
             </button>
 
-            <div className="h-px bg-white/5" />
+            <div className="h-px bg-fg/5" />
 
             {/* Compact 2-Column Layer Checkboxes */}
             <div className="grid grid-cols-2 gap-1.5 text-[11px]">
-              <label className="flex items-center gap-1.5 p-1.5 rounded-lg bg-[#141824]/60 hover:bg-[#1a2030] cursor-pointer text-zinc-300 hover:text-white transition-colors">
+              <label className="flex items-center gap-1.5 p-1.5 rounded-lg bg-surface/60 hover:bg-raised cursor-pointer text-zinc-300 hover:text-fg transition-colors">
                 <input
                   type="checkbox"
                   checked={showDrones}
@@ -1663,7 +1663,7 @@ export default function Cesium3DViewer({ onCoordsChange }: Cesium3DViewerProps) 
                 <span className="truncate">3D Drones</span>
               </label>
 
-              <label className="flex items-center gap-1.5 p-1.5 rounded-lg bg-[#141824]/60 hover:bg-[#1a2030] cursor-pointer text-zinc-300 hover:text-white transition-colors">
+              <label className="flex items-center gap-1.5 p-1.5 rounded-lg bg-surface/60 hover:bg-raised cursor-pointer text-zinc-300 hover:text-fg transition-colors">
                 <input
                   type="checkbox"
                   checked={showDroneLabels}
@@ -1673,7 +1673,7 @@ export default function Cesium3DViewer({ onCoordsChange }: Cesium3DViewerProps) 
                 <span className="truncate">UAV Badges</span>
               </label>
 
-              <label className="flex items-center gap-1.5 p-1.5 rounded-lg bg-[#141824]/60 hover:bg-[#1a2030] cursor-pointer text-zinc-300 hover:text-white transition-colors">
+              <label className="flex items-center gap-1.5 p-1.5 rounded-lg bg-surface/60 hover:bg-raised cursor-pointer text-zinc-300 hover:text-fg transition-colors">
                 <input
                   type="checkbox"
                   checked={showParticleClouds}
@@ -1683,7 +1683,7 @@ export default function Cesium3DViewer({ onCoordsChange }: Cesium3DViewerProps) 
                 <span className="truncate">Smog Puffs</span>
               </label>
 
-              <label className="flex items-center gap-1.5 p-1.5 rounded-lg bg-[#141824]/60 hover:bg-[#1a2030] cursor-pointer text-zinc-300 hover:text-white transition-colors">
+              <label className="flex items-center gap-1.5 p-1.5 rounded-lg bg-surface/60 hover:bg-raised cursor-pointer text-zinc-300 hover:text-fg transition-colors">
                 <input
                   type="checkbox"
                   checked={showPlumeBadges}
@@ -1693,7 +1693,7 @@ export default function Cesium3DViewer({ onCoordsChange }: Cesium3DViewerProps) 
                 <span className="truncate">NO₂ Badges</span>
               </label>
 
-              <label className="flex items-center gap-1.5 p-1.5 rounded-lg bg-[#141824]/60 hover:bg-[#1a2030] cursor-pointer text-zinc-300 hover:text-white transition-colors">
+              <label className="flex items-center gap-1.5 p-1.5 rounded-lg bg-surface/60 hover:bg-raised cursor-pointer text-zinc-300 hover:text-fg transition-colors">
                 <input
                   type="checkbox"
                   checked={showClouds}
@@ -1703,7 +1703,7 @@ export default function Cesium3DViewer({ onCoordsChange }: Cesium3DViewerProps) 
                 <span className="truncate">Clouds</span>
               </label>
 
-              <label className="flex items-center gap-1.5 p-1.5 rounded-lg bg-[#141824]/60 hover:bg-[#1a2030] cursor-pointer text-zinc-300 hover:text-white transition-colors">
+              <label className="flex items-center gap-1.5 p-1.5 rounded-lg bg-surface/60 hover:bg-raised cursor-pointer text-zinc-300 hover:text-fg transition-colors">
                 <input
                   type="checkbox"
                   checked={showAtmosphere}
@@ -1718,14 +1718,14 @@ export default function Cesium3DViewer({ onCoordsChange }: Cesium3DViewerProps) 
       </div>
 
       {/* Left Bottom Drawer: High NO2 Pollution Hotspots from Main App (Compact & Collapsible) */}
-      <div className="absolute bottom-4 left-4 z-20 w-72 sm:w-80 bg-[#11141d]/95 backdrop-blur-xl border border-[#242938] rounded-xl p-3 shadow-2xl transition-all duration-200">
+      <div className="absolute bottom-4 left-4 z-20 w-72 sm:w-80 bg-panel/95 backdrop-blur-xl border border-line rounded-xl p-3 shadow-2xl transition-all duration-200">
         <div
           onClick={() => setIsBasinsCollapsed((c) => !c)}
-          className="flex items-center justify-between cursor-pointer select-none border-b border-white/10 pb-2 mb-1 hover:bg-white/5 p-1 -m-1 rounded transition-colors"
+          className="flex items-center justify-between cursor-pointer select-none border-b border-fg/10 pb-2 mb-1 hover:bg-fg/5 p-1 -m-1 rounded transition-colors"
         >
           <div className="flex items-center gap-1.5">
             <AlertTriangle className="w-4 h-4 text-rose-500 animate-pulse" />
-            <span className="text-xs font-bold text-white uppercase tracking-wider">
+            <span className="text-xs font-bold text-fg uppercase tracking-wider">
               Pollution Basins
             </span>
           </div>
@@ -1733,7 +1733,7 @@ export default function Cesium3DViewer({ onCoordsChange }: Cesium3DViewerProps) 
             <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30">
               Sentinel-5P
             </span>
-            <button className="text-zinc-400 hover:text-white p-0.5">
+            <button className="text-zinc-400 hover:text-fg p-0.5">
               {isBasinsCollapsed ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
             </button>
           </div>
@@ -1750,8 +1750,8 @@ export default function Cesium3DViewer({ onCoordsChange }: Cesium3DViewerProps) 
                 }}
                 className={`w-full flex items-center justify-between p-2 rounded-lg text-left transition-all border ${
                   selectedHotspot?.id === spot.id
-                    ? 'bg-rose-500/20 border-rose-500/50 text-white'
-                    : 'bg-[#161a26]/70 border-[#242938] text-zinc-300 hover:bg-[#1f2537] hover:border-zinc-600'
+                    ? 'bg-rose-500/20 border-rose-500/50 text-fg'
+                    : 'bg-surface/70 border-line text-zinc-300 hover:bg-raised hover:border-zinc-600'
                 }`}
               >
                 <div className="min-w-0 pr-2">
@@ -1778,7 +1778,7 @@ export default function Cesium3DViewer({ onCoordsChange }: Cesium3DViewerProps) 
       </div>
 
       {/* FLOATING LLM SWARM INTELLIGENCE INSIGHTS TAB (Compact Width to prevent overlap) */}
-      <div className="absolute bottom-4 right-4 z-20 w-80 sm:w-84 bg-[#0f1422]/95 backdrop-blur-xl border border-cyan-500/30 rounded-2xl shadow-2xl overflow-hidden transition-all duration-300">
+      <div className="absolute bottom-4 right-4 z-20 w-80 sm:w-84 bg-panel/95 backdrop-blur-xl border border-cyan-500/30 rounded-2xl shadow-2xl overflow-hidden transition-all duration-300">
         {/* Floating Tab Header */}
         <div className="p-3 bg-gradient-to-r from-cyan-950/40 via-blue-950/30 to-purple-950/40 border-b border-cyan-500/20 flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -1787,7 +1787,7 @@ export default function Cesium3DViewer({ onCoordsChange }: Cesium3DViewerProps) 
             </div>
             <div>
               <div className="flex items-center gap-1.5">
-                <span className="text-xs font-bold text-white tracking-wide">Swarm Intelligence Insights</span>
+                <span className="text-xs font-bold text-fg tracking-wide">Swarm Intelligence Insights</span>
                 <span className="flex h-1.5 w-1.5 relative">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                   <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-500" />
@@ -1802,7 +1802,7 @@ export default function Cesium3DViewer({ onCoordsChange }: Cesium3DViewerProps) 
           <div className="flex items-center gap-1">
             <button
               onClick={() => setIsDecisionStreamPaused((p) => !p)}
-              className="p-1.5 rounded-lg bg-[#161e31] hover:bg-[#1f2b45] text-zinc-300 hover:text-white transition-colors border border-white/10"
+              className="p-1.5 rounded-lg bg-raised hover:bg-hover text-zinc-300 hover:text-fg transition-colors border border-fg/10"
               title={isDecisionStreamPaused ? 'Resume Decision Stream' : 'Pause Decision Stream'}
             >
               {isDecisionStreamPaused ? <Play className="w-3.5 h-3.5 text-emerald-400" /> : <Pause className="w-3.5 h-3.5 text-amber-400" />}
@@ -1810,7 +1810,7 @@ export default function Cesium3DViewer({ onCoordsChange }: Cesium3DViewerProps) 
 
             <button
               onClick={() => setIsDecisionsTabMinimized((m) => !m)}
-              className="p-1.5 rounded-lg bg-[#161e31] hover:bg-[#1f2b45] text-zinc-300 hover:text-white transition-colors border border-white/10"
+              className="p-1.5 rounded-lg bg-raised hover:bg-hover text-zinc-300 hover:text-fg transition-colors border border-fg/10"
               title={isDecisionsTabMinimized ? 'Expand Tab' : 'Minimize Tab'}
             >
               {isDecisionsTabMinimized ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
@@ -1824,7 +1824,7 @@ export default function Cesium3DViewer({ onCoordsChange }: Cesium3DViewerProps) 
             {decisions.map((dec) => (
               <div
                 key={dec.id}
-                className="p-2.5 rounded-xl bg-[#141b2d]/85 border border-[#222e49] hover:border-cyan-500/40 transition-all text-left group"
+                className="p-2.5 rounded-xl bg-surface/85 border border-line hover:border-cyan-500/40 transition-all text-left group"
               >
                 {/* Meta Header */}
                 <div className="flex items-center justify-between text-[11px] mb-1">
@@ -1844,7 +1844,7 @@ export default function Cesium3DViewer({ onCoordsChange }: Cesium3DViewerProps) 
                 </p>
 
                 {/* Actionable Footer: Ground truth badge + Center on Drone action */}
-                <div className="flex items-center justify-between pt-1 border-t border-white/5 text-[10px]">
+                <div className="flex items-center justify-between pt-1 border-t border-fg/5 text-[10px]">
                   <span className="text-zinc-400 flex items-center gap-1">
                     <MapPin className="w-3 h-3 text-cyan-400" />
                     <span>{dec.zone}</span>
@@ -1864,7 +1864,7 @@ export default function Cesium3DViewer({ onCoordsChange }: Cesium3DViewerProps) 
         )}
 
         {/* Tab Summary Footer */}
-        <div className="px-3 py-2 bg-[#0b0f1a] border-t border-white/5 flex items-center justify-between text-[10px] text-zinc-400 font-mono">
+        <div className="px-3 py-2 bg-core border-t border-fg/5 flex items-center justify-between text-[10px] text-zinc-400 font-mono">
           <div className="flex items-center gap-1.5">
             <Radio className="w-3 h-3 text-emerald-400 animate-pulse" />
             <span>4 UAVs Synchronized</span>
@@ -1874,23 +1874,23 @@ export default function Cesium3DViewer({ onCoordsChange }: Cesium3DViewerProps) 
       </div>
 
       {/* Bottom Center HUD: Live Telemetry & Coordinate Readout (Sleek Compact Pill) */}
-      <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-[#0b0e18]/90 backdrop-blur-xl border border-white/10 rounded-full px-3.5 py-1.5 text-[11px] font-mono text-zinc-300 shadow-2xl z-20 hidden lg:flex items-center gap-3 select-none pointer-events-none whitespace-nowrap">
+      <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-core/90 backdrop-blur-xl border border-fg/10 rounded-full px-3.5 py-1.5 text-[11px] font-mono text-zinc-300 shadow-2xl z-20 hidden lg:flex items-center gap-3 select-none pointer-events-none whitespace-nowrap">
         <div className="flex items-center gap-1.5">
           <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />
           <span className="text-zinc-500 text-[10px]">CAM</span>
-          <span className="text-white font-semibold">{hudInfo.lat.toFixed(3)}°N, {hudInfo.lon.toFixed(3)}°E</span>
+          <span className="text-fg font-semibold">{hudInfo.lat.toFixed(3)}°N, {hudInfo.lon.toFixed(3)}°E</span>
         </div>
-        <div className="h-2.5 w-px bg-white/15" />
+        <div className="h-2.5 w-px bg-fg/15" />
         <div>
           <span className="text-zinc-500 text-[10px]">ALT</span>{' '}
           <span className="text-cyan-300 font-semibold">{hudInfo.alt}m</span>
         </div>
-        <div className="h-2.5 w-px bg-white/15" />
+        <div className="h-2.5 w-px bg-fg/15" />
         <div>
           <span className="text-zinc-500 text-[10px]">TILT</span>{' '}
           <span className="text-emerald-300 font-semibold">{Math.abs(hudInfo.pitch)}°</span>
         </div>
-        <div className="h-2.5 w-px bg-white/15" />
+        <div className="h-2.5 w-px bg-fg/15" />
         <div>
           <span className="text-zinc-500 text-[10px]">HDG</span>{' '}
           <span className="text-amber-300 font-semibold">{hudInfo.heading}°</span>

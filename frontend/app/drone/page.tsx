@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import ThemeToggle from '@/app/components/ThemeToggle';
 import { ArrowLeft } from 'lucide-react';
 import MspPanel from './_components/MspPanel';
 import SimulationMap from './_components/SimulationMap';
@@ -39,12 +40,12 @@ export default function DronePortalPage() {
   }, []);
 
   return (
-    <main className="w-full min-h-full bg-[#0d0f15] text-[#f1f3f7] p-4 lg:p-6 pb-28 font-sans">
-      <header className="mb-8 border-b border-white/10 pb-4 flex items-center justify-between">
+    <main className="w-full min-h-full bg-core text-fg p-4 lg:p-6 pb-28 font-sans">
+      <header className="mb-8 border-b border-fg/10 pb-4 flex items-center justify-between">
         <div className="flex items-center gap-4">
           <Link
             href="/"
-            className="p-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-zinc-400 hover:text-white transition-all border border-white/10 flex items-center justify-center group shrink-0"
+            className="p-2.5 rounded-xl bg-fg/5 hover:bg-fg/10 text-zinc-400 hover:text-fg transition-all border border-fg/10 flex items-center justify-center group shrink-0"
             title="Back to Main Dashboard"
           >
             <ArrowLeft className="w-5 h-5 group-hover:-translate-x-0.5 transition-transform" />
@@ -58,13 +59,14 @@ export default function DronePortalPage() {
             </p>
           </div>
         </div>
+        <ThemeToggle />
       </header>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left Column: Status & Camera */}
         <div className="space-y-6">
-          <section className="bg-white/5 border border-white/10 rounded-xl p-5 shadow-lg backdrop-blur-sm">
-            <h2 className="text-sm font-semibold text-white/60 uppercase tracking-widest mb-4">Hardware Link</h2>
+          <section className="bg-fg/5 light:bg-panel border border-fg/10 rounded-xl p-5 shadow-lg backdrop-blur-sm">
+            <h2 className="text-sm font-semibold text-fg/60 uppercase tracking-widest mb-4">Hardware Link</h2>
             <MspPanel
               isSimulating={isSimulating}
               manualOverride={manualOverride}
@@ -74,17 +76,17 @@ export default function DronePortalPage() {
 
           <Instruments />
 
-          <section className="bg-white/5 border border-white/10 rounded-xl p-5 shadow-lg backdrop-blur-sm">
-            <h2 className="text-sm font-semibold text-white/60 uppercase tracking-widest mb-4">Onboard Camera (DCP Haze)</h2>
+          <section className="bg-fg/5 light:bg-panel border border-fg/10 rounded-xl p-5 shadow-lg backdrop-blur-sm">
+            <h2 className="text-sm font-semibold text-fg/60 uppercase tracking-widest mb-4">Onboard Camera (DCP Haze)</h2>
             <WebcamHaze isSimulating={isSimulating} />
           </section>
         </div>
 
         {/* Right Column: Map Simulation */}
         <div className="lg:col-span-2">
-          <section className="bg-white/5 border border-white/10 rounded-xl p-5 shadow-lg backdrop-blur-sm h-full flex flex-col">
-            <h2 className="text-sm font-semibold text-white/60 uppercase tracking-widest mb-4">Cloud-Gap Nav Simulation</h2>
-            <div className="flex-1 min-h-[500px] relative rounded-lg overflow-hidden border border-white/10">
+          <section className="bg-fg/5 light:bg-panel border border-fg/10 rounded-xl p-5 shadow-lg backdrop-blur-sm h-full flex flex-col">
+            <h2 className="text-sm font-semibold text-fg/60 uppercase tracking-widest mb-4">Cloud-Gap Nav Simulation</h2>
+            <div className="flex-1 min-h-[500px] relative rounded-lg overflow-hidden border border-fg/10">
               <SimulationMap isSimulating={isSimulating} />
             </div>
           </section>

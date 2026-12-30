@@ -122,3 +122,43 @@ async def get_point(
         return await asyncio.to_thread(upload_data.point_forecast, lat, lon, date or dates[0], pollutant=pollutant)
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
+
+
+@router.get("/wind", summary="ERA5 wind arrows of an uploaded day", tags=["trends"])
+async def get_wind(date: str, current_user: dict = Depends(get_current_user)) -> list[dict]:
+    """ERA5 10 m wind (`u` east, `v` north, m/s) at the satellite pass; an empty list when it is not stored."""
+    import asyncio
+
+    from app.services import upload_data
+
+    try:
+        return await asyncio.to_thread(upload_data.wind_arrows, date)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+@router.get(
+    "/station",
+    summary="Live NO2 forecast (XGBoost + LightGBM) at the CPCB station nearest to a point",
+    tags=["trends"],
+)
+async def get_station_forecast(
+    lat: float,
+    lon: float,
+    current_user: dict = Depends(get_current_user),
+) -> dict:
+    """
+    NO2 (µg/m³) at the nearest working CPCB station 1, 2, 3 and 6 hours after its latest reading (`valid_at`;
+    readings arrive about 2-3 hours late). `accuracy` holds the errors measured on days the model never saw.
+    The value is for the station, not for the exact point: see `distance_km`.
+    """
+    import asyncio
+
+    from app.services import station_forecast_service
+
+    try:
+        return await asyncio.to_thread(station_forecast_service.nearest_station_forecast, lat, lon)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except Exception as exc:  # CPCB feed outage, timeout
+        raise HTTPException(status_code=503, detail=f"Station forecast failed: {exc}")

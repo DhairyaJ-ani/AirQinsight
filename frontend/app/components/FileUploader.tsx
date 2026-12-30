@@ -66,14 +66,14 @@ export default function FileUploader({ onFilesSelected, disabled = false, folder
             ? 'border-red-500 bg-red-500/10'
             : folderName
             ? 'border-blue-500/60 bg-blue-950/20'
-            : 'border-[#2e3547] hover:border-zinc-500 bg-[#141721]'
+            : 'border-line-strong hover:border-zinc-500 bg-surface'
         }`}
       >
         <input {...getInputProps()} />
 
         <div className="flex flex-col items-center justify-center gap-3">
           <div className={`w-12 h-12 rounded-full border flex items-center justify-center ${
-            folderName ? 'bg-blue-600/20 border-blue-500/40 text-blue-400' : 'bg-[#1b202e] border-[#2e3547] text-blue-400'
+            folderName ? 'bg-blue-600/20 border-blue-500/40 text-blue-400' : 'bg-raised border-line-strong text-blue-400'
           }`}>
             <UploadCloud className="w-6 h-6" />
           </div>
@@ -119,7 +119,7 @@ export default function FileUploader({ onFilesSelected, disabled = false, folder
                 e.stopPropagation();
                 folderInputRef.current?.click();
               }}
-              className="px-3.5 py-1.5 rounded bg-[#1f2433] hover:bg-[#283044] border border-[#2e3547] text-zinc-200 text-xs font-medium flex items-center gap-1.5 transition-colors"
+              className="px-3.5 py-1.5 rounded bg-raised hover:bg-hover border border-line-strong text-zinc-200 text-xs font-medium flex items-center gap-1.5 transition-colors"
             >
               <FolderUp className="w-3.5 h-3.5 text-zinc-400" />
               Upload Folder

@@ -59,7 +59,7 @@ const BANDS = [
 const NAAQS_24H = 80;
 const NAAQS_ANNUAL = 40;
 const WHO_24H = 25;
-const HALF_SIZE_DEG = 0.15; // report area around the selected point when no known city matches
+const HALF_SIZE_DEG = 0.025; // report area around the selected point (about 5 km across) unless it is a whole city
 const WEATHER_LAG_DAYS = 6; // weather data reaches the model ~6 days late (matches the backend)
 const DAY_MS = 86_400_000;
 
@@ -102,11 +102,11 @@ function isoDate(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** "Shivaji Park, Mumbai" -> "Mumbai"; "Mumbai (Shivaji Park / MMR)" -> "Mumbai" */
-function guessCity(locationName: string): string | undefined {
-  const withoutBrackets = locationName.replace(/\(.*?\)/g, '').trim();
-  const last = withoutBrackets.split(',').pop()?.trim();
-  return last && !/^pinpoint/i.test(last) ? last : undefined;
+/** The selected place itself: "Mumbai (Shivaji Park / MMR)" -> "Mumbai", "Shivaji Park, Mumbai" -> "Shivaji Park".
+ *  The backend reports on the whole city when it knows this as a city, else on the area around the point. */
+function placeName(locationName: string): string | undefined {
+  const place = locationName.replace(/\(.*?\)/g, '').split(',')[0].trim();
+  return place && !/^pinpoint/i.test(place) ? place : undefined;
 }
 
 function pct(share: number): string {
@@ -144,7 +144,7 @@ function StandardBar({ label, value }: { label: string; value: number }) {
           </span>
         </span>
       </div>
-      <div className="relative h-2 rounded bg-[#0d1017] border border-[#242938]">
+      <div className="relative h-2 rounded bg-core border border-line">
         <div className="absolute inset-y-0 left-0 rounded" style={{ width: at(value), background: bandColor(value) }} />
         <div className="absolute -inset-y-0.5 w-px bg-sky-300" style={{ left: at(WHO_24H) }} title="WHO 25 µg/m³" />
         <div className="absolute -inset-y-0.5 w-0.5 bg-white" style={{ left: at(NAAQS_24H) }} title="CPCB 80 µg/m³" />
@@ -273,7 +273,7 @@ function AnalysisPanel({ a }: { a: Analysis }) {
 
       <div className="space-y-1">
         <div className="text-[13px] uppercase tracking-wide text-zinc-500">Share of area by band</div>
-        <div className="flex h-2.5 rounded overflow-hidden border border-[#242938]">
+        <div className="flex h-2.5 rounded overflow-hidden border border-line">
           {BANDS.map((b) => (
             <div key={b.key} style={{ width: `${(cur.band_shares[b.key] ?? 0) * 100}%`, background: b.color }} title={b.label} />
           ))}
@@ -391,7 +391,7 @@ function MessageContent({ text }: { text: string }) {
             {parts.map((part, pIdx) => {
               if (part.startsWith('**') && part.endsWith('**')) {
                 return (
-                  <strong key={pIdx} className="font-semibold text-white">
+                  <strong key={pIdx} className="font-semibold text-fg">
                     {part.slice(2, -2)}
                   </strong>
                 );
@@ -685,7 +685,7 @@ export default function ReportGenerator({
     {
       id: 'welcome',
       sender: 'agent',
-      text: `Hello! I am your AeroPulse Air Quality Intelligence Agent for **${locationName}**.
+      text: `Hello! I am your AirQ Insight Air Quality Intelligence Agent for **${locationName}**.
 Pick a question below or type your own: I answer from the AI model's analysis of this area (CPCB 80 µg/m³ and WHO 25 µg/m³ limits, hotspots, unusual activity, forecast, trend, exposure, health effects and drone inspections).
 The analysis runs automatically with your first question.`,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
@@ -715,7 +715,7 @@ The analysis runs automatically with your first question.`,
       {
         id: `welcome-${Date.now()}`,
         sender: 'agent',
-        text: `Hello! I am your AeroPulse Air Quality Intelligence Agent for **${locationName}**.
+        text: `Hello! I am your AirQ Insight Air Quality Intelligence Agent for **${locationName}**.
 Pick a question below or type your own: I answer from the AI model's analysis of this area (CPCB 80 µg/m³ and WHO 25 µg/m³ limits, hotspots, unusual activity, forecast, trend, exposure, health effects and drone inspections).
 The analysis runs automatically with your first question.`,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
@@ -745,7 +745,7 @@ The analysis runs automatically with your first question.`,
       end_date: reportDate,
       language,
       use_ai: true,
-      city: guessCity(locationName),
+      city: placeName(locationName),
       ...(useUploaded ? { data_source: 'upload' } : {}),
     };
 
@@ -999,7 +999,7 @@ You can ask me questions about this analysis or switch to the **Detailed Analysi
       {
         id: `welcome-${Date.now()}`,
         sender: 'agent',
-        text: `Hello! I am your AeroPulse Air Quality Intelligence Agent for **${locationName}**.
+        text: `Hello! I am your AirQ Insight Air Quality Intelligence Agent for **${locationName}**.
 Pick a question below or type your own: I answer from the AI model's analysis of this area (CPCB 80 µg/m³ and WHO 25 µg/m³ limits, hotspots, unusual activity, forecast, trend, exposure, health effects and drone inspections).
 The analysis runs automatically with your first question.`,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
@@ -1012,7 +1012,7 @@ The analysis runs automatically with your first question.`,
   const content = (
     <div className="flex flex-col h-full space-y-3">
       {/* Top Action Bar: Language, Date & Run Buttons (Available in both tabs) */}
-      <div className="p-3 rounded-lg bg-[#141824] border border-[#242938] space-y-2.5 shrink-0">
+      <div className="p-3 rounded-lg bg-surface border border-line space-y-2.5 shrink-0">
         <div className="flex flex-wrap items-center justify-between gap-2">
           {/* Language Tabs */}
           <div className="flex items-center gap-1.5">
@@ -1028,7 +1028,7 @@ The analysis runs automatically with your first question.`,
                   className={`h-6 px-2.5 rounded border text-[11px] font-medium transition-all cursor-pointer ${
                     language === l.id
                       ? 'bg-blue-600/25 border-blue-500/80 text-blue-200 ring-1 ring-blue-500/30'
-                      : 'bg-[#10131c] border-[#2e3547] text-zinc-400 hover:border-[#3b4257] hover:text-zinc-200'
+                      : 'bg-panel border-line-strong text-zinc-400 hover:border-line-strong hover:text-zinc-200'
                   }`}
                 >
                   {l.label}
@@ -1049,7 +1049,7 @@ The analysis runs automatically with your first question.`,
                 max={latestDate}
                 min="2018-07-01"
                 onChange={(e) => setReportDate(e.target.value)}
-                className="h-6 px-2 rounded bg-[#10131c] border border-[#2e3547] text-zinc-200 text-[11px] [color-scheme:dark]"
+                className="h-6 px-2 rounded bg-panel border border-line-strong text-zinc-200 text-[11px] [color-scheme:dark]"
               />
             )}
           </div>
@@ -1069,7 +1069,7 @@ The analysis runs automatically with your first question.`,
               type="button"
               onClick={handleDownload}
               disabled={busy !== null}
-              className="h-7 px-3 rounded-md bg-[#1e2433] hover:bg-[#283044] border border-[#2e3547] hover:border-blue-500/40 disabled:opacity-60 text-zinc-200 hover:text-white font-medium text-[11px] flex items-center gap-1.5 cursor-pointer disabled:cursor-wait transition-all shadow-sm"
+              className="h-7 px-3 rounded-md bg-raised hover:bg-hover border border-line-strong hover:border-blue-500/40 disabled:opacity-60 text-zinc-200 hover:text-fg font-medium text-[11px] flex items-center gap-1.5 cursor-pointer disabled:cursor-wait transition-all shadow-sm"
             >
               {busy === 'pdf' ? <Loader2 className="w-3 h-3 animate-spin" /> : <Download className="w-3 h-3" />}
               {busy === 'pdf' ? 'Generating…' : 'PDF Report'}
@@ -1111,7 +1111,7 @@ The analysis runs automatically with your first question.`,
       </div>
 
       {/* Tab Switcher */}
-      <div className="flex items-center justify-between border-b border-[#242938] pb-1 shrink-0">
+      <div className="flex items-center justify-between border-b border-line pb-1 shrink-0">
         <div className="flex items-center gap-1">
           <button
             type="button"
@@ -1119,7 +1119,7 @@ The analysis runs automatically with your first question.`,
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all cursor-pointer ${
               activeTab === 'chat'
                 ? 'bg-blue-600/25 border border-blue-500/60 text-blue-200 shadow-sm'
-                : 'text-zinc-400 hover:text-zinc-200 hover:bg-[#161a26] border border-transparent'
+                : 'text-zinc-400 hover:text-zinc-200 hover:bg-surface border border-transparent'
             }`}
           >
             <MessageSquare className="w-3.5 h-3.5 text-blue-400" />
@@ -1133,7 +1133,7 @@ The analysis runs automatically with your first question.`,
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all cursor-pointer ${
               activeTab === 'analysis'
                 ? 'bg-blue-600/25 border border-blue-500/60 text-blue-200 shadow-sm'
-                : 'text-zinc-400 hover:text-zinc-200 hover:bg-[#161a26] border border-transparent'
+                : 'text-zinc-400 hover:text-zinc-200 hover:bg-surface border border-transparent'
             }`}
           >
             <BarChart3 className="w-3.5 h-3.5 text-purple-400" />
@@ -1161,22 +1161,22 @@ The analysis runs automatically with your first question.`,
 
       {/* Tab 1: AI Chat Assistant */}
       {activeTab === 'chat' && (
-        <div className="flex-1 flex flex-col min-h-0 bg-[#0d1017] rounded-lg border border-[#242938] overflow-hidden">
+        <div className="flex-1 flex flex-col min-h-0 bg-core rounded-lg border border-line overflow-hidden">
           {/* Header bar with Preset Questions Button & Status */}
-          <div className="px-3 py-2 bg-[#121622] border-b border-[#1e2333] shrink-0 flex items-center justify-between gap-2">
+          <div className="px-3 py-2 bg-surface border-b border-line shrink-0 flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={() => setShowPresetQuestions((prev) => !prev)}
               className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-medium transition-all cursor-pointer shadow-sm select-none ${
                 showPresetQuestions
                   ? 'bg-blue-600 text-white border-blue-500 shadow-blue-500/25 ring-1 ring-blue-400/40'
-                  : 'bg-[#181d2a] hover:bg-[#202738] border-[#2e3547] hover:border-blue-500/50 text-zinc-200 hover:text-white'
+                  : 'bg-raised hover:bg-hover border-line-strong hover:border-blue-500/50 text-zinc-200 hover:text-fg'
               }`}
             >
               <Sparkles className={`w-3.5 h-3.5 ${showPresetQuestions ? 'text-amber-300' : 'text-amber-400'}`} />
               <span>Preset Questions</span>
               <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-semibold ${
-                showPresetQuestions ? 'bg-blue-700/80 text-blue-100' : 'bg-[#222838] text-zinc-400'
+                showPresetQuestions ? 'bg-blue-700/80 text-blue-100' : 'bg-hover text-zinc-400'
               }`}>
                 {PREDEFINED_QUESTIONS.length}
               </span>
@@ -1191,14 +1191,14 @@ The analysis runs automatically with your first question.`,
               <span className="hidden sm:inline text-zinc-400 font-medium">Model Analysis:</span>
               <span className="flex items-center gap-1 font-mono text-[10px] text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                Live Ingest
+                Satellite + CPCB
               </span>
             </div>
           </div>
 
           {/* Collapsible Structured Preset Questions Card */}
           {showPresetQuestions && (
-            <div className="p-3 bg-[#111520] border-b border-[#242938] shrink-0 shadow-lg animate-in fade-in slide-in-from-top-2 duration-150">
+            <div className="p-3 bg-panel border-b border-line shrink-0 shadow-lg animate-in fade-in slide-in-from-top-2 duration-150">
               <div className="flex items-center justify-between mb-2">
                 <div className="flex items-center gap-1.5">
                   <HelpCircle className="w-3.5 h-3.5 text-blue-400" />
@@ -1218,13 +1218,13 @@ The analysis runs automatically with your first question.`,
                       handleAskQuestion(q);
                     }}
                     disabled={isTyping}
-                    className="flex items-start gap-2.5 p-2 rounded-lg bg-[#161b29] hover:bg-[#1e2538] border border-[#272f44] hover:border-blue-500/50 text-left transition-all cursor-pointer shadow-sm group disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="flex items-start gap-2.5 p-2 rounded-lg bg-surface hover:bg-raised border border-line hover:border-blue-500/50 text-left transition-all cursor-pointer shadow-sm group disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     <div className="p-1.5 rounded-md bg-blue-600/15 border border-blue-500/20 text-blue-400 group-hover:bg-blue-600/30 group-hover:text-blue-300 group-hover:scale-105 shrink-0 transition-all">
                       <q.icon className="w-3.5 h-3.5" />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className="font-medium text-xs text-zinc-200 group-hover:text-white transition-colors truncate">
+                      <div className="font-medium text-xs text-zinc-200 group-hover:text-fg transition-colors truncate">
                         {q.label}
                       </div>
                       <div className="text-[10px] text-zinc-400 line-clamp-1 group-hover:text-zinc-300 mt-0.5">
@@ -1251,15 +1251,15 @@ The analysis runs automatically with your first question.`,
                     <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-blue-600/30 via-indigo-600/30 to-purple-600/30 border border-blue-500/40 flex items-center justify-center text-blue-400 shrink-0 mt-0.5 shadow-sm">
                       <Bot className="w-4 h-4 text-blue-400" />
                     </div>
-                    <div className="flex-1 bg-[#141824] border border-[#242938] rounded-2xl rounded-tl-xs p-3.5 text-xs shadow-md">
+                    <div className="flex-1 bg-surface border border-line rounded-2xl rounded-tl-xs p-3.5 text-xs shadow-md">
                       <div className="flex items-center justify-between mb-1.5">
                         <span className="font-semibold text-zinc-100 flex items-center gap-1 text-[11px]">
-                          AeroPulse AI Agent
+                          AirQ Insight Agent
                           <span className="text-[9px] font-mono px-1 py-0.2 bg-blue-500/20 text-blue-300 border border-blue-500/30 rounded">
                             Verified
                           </span>
                         </span>
-                        <span className="text-[9px] text-zinc-500">{m.timestamp}</span>
+                        <span suppressHydrationWarning className="text-[9px] text-zinc-500">{m.timestamp}</span>
                       </div>
                       <MessageContent text={m.text} />
                     </div>
@@ -1273,7 +1273,7 @@ The analysis runs automatically with your first question.`,
                 <div className="w-7 h-7 rounded-lg bg-blue-600/20 border border-blue-500/30 flex items-center justify-center text-blue-400 shrink-0">
                   <Bot className="w-4 h-4 animate-pulse" />
                 </div>
-                <div className="bg-[#141824] border border-[#242938] rounded-2xl rounded-tl-xs px-3.5 py-2.5 text-xs flex items-center gap-2 text-zinc-400">
+                <div className="bg-surface border border-line rounded-2xl rounded-tl-xs px-3.5 py-2.5 text-xs flex items-center gap-2 text-zinc-400">
                   <span className="w-2 h-2 rounded-full bg-blue-400 animate-bounce" />
                   <span className="w-2 h-2 rounded-full bg-indigo-400 animate-bounce [animation-delay:0.2s]" />
                   <span className="w-2 h-2 rounded-full bg-purple-400 animate-bounce [animation-delay:0.4s]" />
@@ -1285,14 +1285,14 @@ The analysis runs automatically with your first question.`,
           </div>
 
           {/* Typed questions: answered by Gemini from the model output */}
-          <form onSubmit={handleCustomSubmit} className="p-2.5 bg-[#121622] border-t border-[#1e2333] flex items-center gap-2">
+          <form onSubmit={handleCustomSubmit} className="p-2.5 bg-surface border-t border-line flex items-center gap-2">
             <input
               type="text"
               value={chatInput}
               maxLength={600}
               onChange={(e) => setChatInput(e.target.value)}
               placeholder={`Ask anything about NO₂ at ${locationName}: health, sources, forecast, standards…`}
-              className="flex-1 h-8.5 px-3 rounded-md bg-[#0d1017] border border-[#2e3547] text-zinc-100 text-xs placeholder:text-zinc-500 focus:outline-none focus:border-blue-500/80 transition-colors"
+              className="flex-1 h-8.5 px-3 rounded-md bg-core border border-line-strong text-zinc-100 text-xs placeholder:text-zinc-500 focus:outline-none focus:border-blue-500/80 transition-colors"
             />
             <button
               type="submit"
@@ -1310,7 +1310,7 @@ The analysis runs automatically with your first question.`,
       {activeTab === 'analysis' && (
         <div className="flex-1 overflow-y-auto space-y-3">
           {!analysis && !busy && (
-            <div className="p-6 rounded-lg bg-[#141824]/60 border border-[#242938] text-center space-y-3">
+            <div className="p-6 rounded-lg bg-surface/60 border border-line text-center space-y-3">
               <div className="w-12 h-12 rounded-full bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400 mx-auto">
                 <Sparkles className="w-6 h-6 text-blue-400" />
               </div>
@@ -1331,7 +1331,7 @@ The analysis runs automatically with your first question.`,
           )}
 
           {analysis && (
-            <div className="p-3.5 rounded-lg bg-[#141824] border border-[#242938]">
+            <div className="p-3.5 rounded-lg bg-surface border border-line">
               <AnalysisPanel a={analysis} />
             </div>
           )}
@@ -1350,11 +1350,11 @@ The analysis runs automatically with your first question.`,
         }}
       >
         <div
-          className="relative w-full max-w-2xl h-[88vh] max-h-[750px] bg-[#11141d] border border-[#2e3547] rounded-xl shadow-2xl flex flex-col overflow-hidden text-xs"
+          className="relative w-full max-w-2xl h-[88vh] max-h-[750px] bg-panel border border-line-strong rounded-xl shadow-2xl flex flex-col overflow-hidden text-xs"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Modal Header */}
-          <div className="p-3.5 sm:p-4 border-b border-[#242938] flex items-center justify-between bg-[#141721] shrink-0">
+          <div className="p-3.5 sm:p-4 border-b border-line flex items-center justify-between bg-surface shrink-0">
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-blue-600/30 via-indigo-600/30 to-purple-600/30 border border-blue-500/40 flex items-center justify-center text-blue-400 shadow-inner">
                 <Bot className="w-5 h-5 text-blue-400" />
@@ -1381,7 +1381,7 @@ The analysis runs automatically with your first question.`,
             {onClose && (
               <button
                 onClick={onClose}
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-zinc-400 hover:text-zinc-100 hover:bg-[#1f2533] border border-transparent hover:border-[#2e3547] transition-all cursor-pointer"
+                className="w-8 h-8 rounded-lg flex items-center justify-center text-zinc-400 hover:text-zinc-100 hover:bg-raised border border-transparent hover:border-line-strong transition-all cursor-pointer"
                 title="Close Report (Esc)"
               >
                 <X className="w-4 h-4" />
@@ -1400,7 +1400,7 @@ The analysis runs automatically with your first question.`,
 
   // Fallback inline rendering
   return (
-    <div className="p-3 rounded bg-[#161a26] border border-[#242938] text-xs space-y-2.5">
+    <div className="p-3 rounded bg-surface border border-line text-xs space-y-2.5">
       <div className="font-semibold text-zinc-300 flex items-center gap-1.5">
         <FileText className="w-4 h-4 text-blue-400" />
         Area Air Quality Report

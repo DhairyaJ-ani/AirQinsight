@@ -213,13 +213,13 @@ This plain-English guide explains AirQ Insight's core capabilities for environme
 
 #### `FR-010`: ConvLSTM Spatiotemporal Neural Forecasting
 - **Requirement:** System must provide a deep recurrent neural network for spatiotemporal plume forecasting.
-- **Status:** **Fulfilled**
-- **One-line explanation:** 2-layer ConvLSTM neural network generates multi-horizon forecast frames from raster sequences.
-- **Detailed explanation:** `backend/ml_engine/forecasting/convlstm.py` defines a convolutional LSTM recurrent architecture taking multi-step input rasters and outputting 30, 60, 90, and 120-minute lead time predictions.
-- **Technical implementation:** `backend/ml_engine/forecasting/convlstm.py`, `backend/ml_engine/forecasting/engine.py`
-- **Evidence:** `backend/ml_engine/forecasting/tests/test_forecasting.py` (all tests passing).
-- **Limitations:** Neural training requires substantial GPU memory; offline weights provided for inference.
-- **Verification method:** Run `uv run pytest ml_engine/forecasting/tests/test_forecasting.py`.
+- **Status:** **Fulfilled for CPCB stations (Mumbai, Delhi)**
+- **One-line explanation:** 2-layer ConvLSTM network forecasts NO₂ 1, 2, 3 and 6 hours ahead at CPCB stations from their live readings.
+- **Detailed explanation:** `backend/ml_engine/forecasting/convlstm.py` defines the convolutional LSTM; `station_convlstm.py` in the same folder feeds it the last hours of CPCB readings on a 1 km grid.
+- **Technical implementation:** `backend/ml_engine/forecasting/station_convlstm.py`, `backend/app/services/station_forecast_service.py`
+- **Evidence:** `backend/ml_engine/forecasting/tests/test_station_convlstm.py` (all tests passing).
+- **Limitations:** Stations only, not the map; readings arrive 2–3 hours late. Results: `backend/ml_engine/forecasting/README.md` section 1.8.
+- **Verification method:** Run `uv run pytest ml_engine/forecasting/tests/test_station_convlstm.py`.
 - **Next action:** None.
 
 #### `FR-011`: Satellite Downscaling Ensemble

@@ -161,7 +161,7 @@ def test_ensemble_downscaler_use_ensemble_flag():
     sig = inspect.signature(NO2Pipeline.run)
     assert "use_ensemble" in sig.parameters, "use_ensemble param missing from NO2Pipeline.run()"
     param = sig.parameters["use_ensemble"]
-    assert param.default is False, "use_ensemble should default to False"
+    assert param.default is True, "the ensemble is the default downscaler"
 
 
 # ---------------------------------------------------------------------------

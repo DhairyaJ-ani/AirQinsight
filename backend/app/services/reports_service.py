@@ -10,6 +10,7 @@ from supabase import Client
 from app.core.config import settings
 from app.services.activity_service import log_activity
 from app.services import upload_data
+from ml_engine.cities import city_bbox
 from ml_engine.report import analyse_area as build_analysis
 from ml_engine.report import analyse_upload, generate_upload_report
 from ml_engine.report.chat import answer_question
@@ -24,6 +25,18 @@ def _parse_bbox(bbox: str) -> List[float]:
     if len(values) != 4 or not (values[0] < values[2] and values[1] < values[3]):
         raise HTTPException(status_code=422, detail="bbox must be min_lon,min_lat,max_lon,max_lat")
     return values
+
+
+def _upload_area(data_source: Optional[str], bbox: str, city: Optional[str]) -> Optional[tuple]:
+    """The area to report on from the uploaded days; None when they do not cover it (use satellite maps then)."""
+    if data_source != "upload":
+        return None
+    area = tuple(_parse_bbox(bbox))
+    try:
+        area = city_bbox(city) if city else area
+    except KeyError:  # not a known city: the bounding box
+        pass
+    return area if upload_data.covers(area) else None
 
 
 def _filename(region_name: str, date: str, language: str) -> str:
@@ -60,10 +73,11 @@ async def analyse_area(
     and WHO standards, hotspots, population exposure, forecast alerts and the weather-adjusted trend.
     Uses the same cached pipeline run as the PDF and never calls Gemini.
     """
-    if data_source == "upload":
+    area = _upload_area(data_source, bbox, city)
+    if area:
         try:
             return await asyncio.to_thread(analyse_upload, upload_data.data_dir(), end_date[:10], region_name, language,
-                                           settings.EE_PROJECT)
+                                           settings.EE_PROJECT, area)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc))
         except Exception as exc:  # no model output for the uploaded data yet
@@ -103,11 +117,12 @@ async def generate_report(
         use_ai: Whether to try the Gemini narrative.
         city: Optional known city name; overrides bbox.
     """
-    if data_source == "upload":
+    area = _upload_area(data_source, bbox, city)
+    if area:
         try:
             pdf_bytes, meta = await asyncio.to_thread(
                 generate_upload_report, upload_data.data_dir(), end_date[:10], region_name, language, use_ai,
-                settings.EE_PROJECT, settings.GEMINI_API_KEY)
+                settings.EE_PROJECT, settings.GEMINI_API_KEY, area)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc))
         except Exception as exc:  # e.g. no uploaded files

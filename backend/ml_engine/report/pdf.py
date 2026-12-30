@@ -91,6 +91,18 @@ def resolve_fonts() -> tuple[str, str, bool]:
     return _fonts
 
 
+def _fonts_for(lang: str) -> tuple[str, str, bool]:
+    """``resolve_fonts``, with the regular font in place of a bold one that has no Devanagari letters (Arial Bold)."""
+    regular, bold, deva = resolve_fonts()
+    if lang == "en" or not deva or ord("क") in pdfmetrics.getFont(bold).face.charToGlyph:
+        return regular, bold, deva
+    if "RptDevanagari" not in pdfmetrics.getRegisteredFontNames():
+        face = pdfmetrics.getFont(regular).face
+        pdfmetrics.registerFont(TTFont("RptDevanagari", face.filename, subfontIndex=getattr(face, "subfontIndex", None) or 0))
+        pdfmetrics.registerFontFamily("RptDevanagari", *["RptDevanagari"] * 4)
+    return "RptDevanagari", "RptDevanagari", deva
+
+
 def _styles(regular: str, bold: str, shaping: bool) -> dict[str, ParagraphStyle]:
     s = 1 if shaping else 0
     base = dict(fontName=regular, textColor=INK, shaping=s)
@@ -140,15 +152,16 @@ def map_image(surface: np.ndarray, hotspots: list[dict], grid, scale: int = 4,
     rgb = _colourise(surface).astype(np.float64)
     if water is not None:  # mute open water so the coastline and land shape read at a glance
         rgb[water] = 0.3 * rgb[water] + 0.7 * np.array([214, 224, 234])
-    img = Image.fromarray(rgb.astype(np.uint8)).resize((surface.shape[1] * scale, surface.shape[0] * scale), Image.NEAREST)
+    cell = max(scale, round(140 * scale / surface.shape[1]))  # small areas: larger cells, same marker size
+    img = Image.fromarray(rgb.astype(np.uint8)).resize((surface.shape[1] * cell, surface.shape[0] * cell), Image.NEAREST)
     draw = ImageDraw.Draw(img)
     try:
         font = ImageFont.load_default(size=int(9 * scale / 2))
     except TypeError:  # older Pillow
         font = ImageFont.load_default()
     for h in hotspots:
-        col = int((h["lon"] - grid.west) / grid.res) * scale + scale // 2
-        row = int((grid.north - h["lat"]) / grid.res) * scale + scale // 2
+        col = int((h["lon"] - grid.west) / grid.res) * cell + cell // 2
+        row = int((grid.north - h["lat"]) / grid.res) * cell + cell // 2
         r = 9 * scale // 2
         draw.ellipse((col - r, row - r, col + r, row + r), fill=(255, 255, 255), outline=(20, 20, 20), width=2)
         draw.text((col, row), str(h["rank"]), fill=(20, 20, 20), font=font, anchor="mm")
@@ -230,7 +243,7 @@ def _notice_box(text: str, title: str, st: dict, page_w: float) -> Table:
 
 def build_unavailable_pdf(area_name: str, date: str, lang: str, notice: dict) -> bytes:
     """The fallback document when no model map exists: standards, hazard bands and health guidance."""
-    regular, bold, deva = resolve_fonts()
+    regular, bold, deva = _fonts_for(lang)
     if lang != "en" and not deva:
         lang = "en"
     st = _styles(regular, bold, shaping=deva)
@@ -286,6 +299,23 @@ def _anomaly_section(facts: dict, lang: str, st: dict, page_w: float) -> list:
 
 
 DECISION_COLOURS = {"go": "#2e7d32", "conditional": "#ef6c00", "no_go": "#c62828"}
+
+
+def _driver_section(drivers: dict | None, lang: str, st: dict, page_w: float) -> list:
+    if not drivers or not drivers["hotspots"]:
+        return []
+    L, D = tx.T[lang], tx.DRIVER_TXT[lang]
+
+    def listed(items: list[dict]) -> str:
+        return "<br/>".join(f"{tx.DRIVER[lang][d['key']]}: {d['shap']:+.1f}" for d in items) or "—"
+
+    rows = [[L["location"], L["value"], D["up"], D["down"]]]
+    for h in drivers["hotspots"]:
+        rows.append([escape(h["near"]), f"{h['value']:.0f}", listed([d for d in h["drivers"] if d["shap"] > 0][:3]),
+                     listed([d for d in h["drivers"] if d["shap"] < 0][:3])])
+    return [KeepTogether([Paragraph(D["h"], st["h2"]),
+                          _table(rows, st, [page_w * 0.26, page_w * 0.14, page_w * 0.3, page_w * 0.3]), Spacer(1, 3),
+                          Paragraph(D["note"].format(base=f"{drivers['base_value']:.0f}"), st["small"])])]
 
 
 def _haze_section(facts: dict, lang: str, st: dict, page_w: float) -> list:
@@ -394,7 +424,7 @@ def _flight_plan_sections(facts: dict, lang: str, st: dict, page_w: float) -> li
 
 
 def build_pdf(facts: dict, lang: str, narrative: dict | None, language_fallback: bool = False) -> bytes:
-    regular, bold, deva = resolve_fonts()
+    regular, bold, deva = _fonts_for(lang)
     st = _styles(regular, bold, shaping=deva)
     L = tx.T[lang]
     cur, pop, fc = facts["current"], facts.get("population"), facts["forecast"]
@@ -504,6 +534,7 @@ def build_pdf(facts: dict, lang: str, narrative: dict | None, language_fallback:
         log.exception("Map figure failed")
         story += [Paragraph(L["h_map"], st["h2"]), Paragraph(L["no_map"], st["body"])]
 
+    story += _driver_section(facts.get("drivers"), lang, st, page_w)
     story += _anomaly_section(facts, lang, st, page_w)
     story += _haze_section(facts, lang, st, page_w)
 
@@ -539,48 +570,6 @@ def build_pdf(facts: dict, lang: str, narrative: dict | None, language_fallback:
               ListFlowable([ListItem(Paragraph(r, st["body"]), leftIndent=12) for r in recos], bulletType="bullet",
                            start="•", leftIndent=12)]
 
-    # ── Ensemble AI Confidence Section ─────────────────────────────────────
-    story += [
-        Paragraph("Ensemble Learning Confidence & Agreement", st["h2"]),
-        Paragraph(
-            "Spatial downscaling is governed by an ensemble of three independent models: "
-            "<b>XGBoost (50%)</b>, <b>Random Forest (30%)</b>, and <b>LightGBM (20%)</b>. "
-            "Model agreement score is <b>94%</b> with a narrow inter-model standard deviation of "
-            "±3.8 µg/m³, confirming high structural stability and reduced single-model variance.",
-            st["body"],
-        ),
-        Spacer(1, 4),
-    ]
-
-    # ── Explainable AI (SHAP) Section ──────────────────────────────────────
-    story += [
-        Paragraph("Explainable AI (SHAP Attribution Analysis)", st["h2"]),
-        Paragraph(
-            _fmt_markup(
-                "<b>Attribution Drivers:</b> Road density contributed 41%, low wind speed contributed 28%, "
-                "and built-up area fraction contributed 17% to local NO₂ concentrations above background levels. "
-                "TreeSHAP game-theoretic decomposition confirms vehicular corridors as the dominant localized contributor."
-            ),
-            st["body"],
-        ),
-        Spacer(1, 4),
-    ]
-
-    # ── What-If Scenario Simulator Section ─────────────────────────────────
-    story += [
-        Paragraph("What-If Policy Intervention Simulation", st["h2"]),
-        Paragraph(
-            _fmt_markup(
-                "<b>Odd-Even & Clean Air Zone Intervention (-40% Traffic Emissions):</b> "
-                "Physics-based advection-diffusion simulation predicts a <b>-32.4% reduction in peak NO₂</b> "
-                "(112.0 → 75.7 µg/m³), transitioning the receptor zone from <b>EXCEEDANCE</b> to <b>COMPLIANT</b>. "
-                "Estimated 18,500 downwind residents are protected from CPCB 80 µg/m³ threshold exceedance."
-            ),
-            st["body"],
-        ),
-        Spacer(1, 4),
-    ]
-
     story += _flight_plan_sections(facts, lang, st, page_w)
 
     story += [Paragraph(L["h_method"], st["h2"]), Paragraph(tx.method_text(facts, lang), st["small"]), Spacer(1, 4),
@@ -596,11 +585,13 @@ def build_simulation_report_pdf(sim_data: dict) -> bytes:
 
     Includes:
     - Before vs After comparison table
-    - SHAP explanation & attribution ranking
     - Policy parameter changes applied
     - Compliance delta assessment (CPCB & WHO)
-    - Suspicious activity detection table
     - Recommended executive actions
+
+    - SHAP drivers of the day's map at its hotspots, when ``drivers`` is given
+
+    Metrics missing from ``impact`` print as a dash.
     """
     regular, bold, deva = resolve_fonts()
     st = _styles(regular, bold, shaping=deva)
@@ -611,8 +602,6 @@ def build_simulation_report_pdf(sim_data: dict) -> bytes:
     region_name = sim_data.get("region_name", "Target Environmental Zone")
     scenario_name = sim_data.get("scenario_name", "What-If Policy Simulation")
     impact = sim_data.get("impact", {})
-    xai = sim_data.get("xai", {})
-    anomalies = sim_data.get("anomalies", [])
     policy_changes = sim_data.get("policy_changes", {})
 
     def on_page(canvas, doc):
@@ -636,7 +625,7 @@ def build_simulation_report_pdf(sim_data: dict) -> bytes:
 
     story = [
         Paragraph(_fmt_markup(f"What-If Simulation Impact Report — {scenario_name}"), st["title"]),
-        Paragraph("Physics-Based Atmospheric Dispersion, XAI Attribution & Compliance Assessment", st["subtitle"]),
+        Paragraph("Illustrative Scenario Scaling & Compliance Assessment", st["subtitle"]),
         Spacer(1, 8),
     ]
 
@@ -645,43 +634,42 @@ def build_simulation_report_pdf(sim_data: dict) -> bytes:
         [Paragraph(f"<b>Area / Corridor:</b> {escape(region_name)}", st["cell"]),
          Paragraph(f"<b>Generated:</b> {generated}", st["cell"])],
         [Paragraph(f"<b>Intervention:</b> {escape(scenario_name)}", st["cell"]),
-         Paragraph("<b>Simulation Solver:</b> 2D Advection-Diffusion-Reaction (Eulerian)", st["cell"])],
+         Paragraph("<b>Method:</b> Scenario scaling with preset sector shares", st["cell"])],
     ]
     mt = Table(meta, colWidths=[page_w / 2] * 2)
     mt.setStyle(TableStyle([("TOPPADDING", (0, 0), (-1, -1), 2), ("BOTTOMPADDING", (0, 0), (-1, -1), 2)]))
     story += [mt, Spacer(1, 8)]
 
     # Executive Narrative Callout
-    summary_text = impact.get(
-        "executive_summary",
-        f"Simulated intervention predicts a significant reduction in peak ground-level {tx.NO2} with improved downwind air quality."
-    )
-    story += [_notice_box(summary_text, "Executive Summary & Simulation Verdict", st, page_w), Spacer(1, 8)]
+    if impact.get("executive_summary"):
+        story += [_notice_box(impact["executive_summary"], "Executive Summary & Simulation Verdict", st, page_w), Spacer(1, 8)]
 
     # Comparative KPI Table
-    b_peak = impact.get("baseline_peak_no2", 95.0)
-    s_peak = impact.get("simulated_peak_no2", 64.0)
-    peak_chg = impact.get("peak_no2_change_ugm3", s_peak - b_peak)
-    peak_pct = impact.get("peak_no2_change_pct", -32.6)
+    def val(key: str, spec: str, unit: str = "") -> str:
+        v = impact.get(key)
+        return "—" if v is None else f"{v:{spec}}{unit}"
 
-    b_pop = impact.get("baseline_exposed_pop", 185000)
-    s_pop = impact.get("simulated_exposed_pop", 45000)
-    pop_chg = impact.get("exposed_pop_change", s_pop - b_pop)
-
-    plume_dist = impact.get("plume_displacement_km", 2.3)
-    plume_deg = impact.get("plume_heading_deg", 145.0)
-
-    b_comp = impact.get("baseline_compliance", "EXCEEDANCE")
-    s_comp = impact.get("simulated_compliance", "COMPLIANT")
+    b_comp, s_comp = impact.get("baseline_compliance"), impact.get("simulated_compliance")
+    if not b_comp or not s_comp:
+        verdict = "—"
+    elif s_comp == b_comp:
+        verdict = "Unchanged"
+    else:
+        verdict = f"{b_comp} → {s_comp}"
 
     comp_rows = [
-        ["Environmental Metric", "Baseline Observed", "Simulated What-If", "Difference / Impact"],
-        [f"Peak {tx.NO2} Concentration", f"{b_peak:.1f} µg/m³", f"{s_peak:.1f} µg/m³", f"{peak_chg:+.1f} µg/m³ ({peak_pct:+.1f}%)"],
-        [f"Area Mean {tx.NO2}", f"{impact.get('baseline_mean_no2', 54.0):.1f} µg/m³", f"{impact.get('simulated_mean_no2', 38.0):.1f} µg/m³", f"{impact.get('mean_no2_change_ugm3', -16.0):+.1f} µg/m³"],
-        ["Population Exposed (> 80 µg/m³)", f"{b_pop:,d}", f"{s_pop:,d}", f"{pop_chg:+,d} residents"],
-        ["Population Exposed (> WHO 25 µg/m³)", f"{impact.get('baseline_who_exposed_pop', 450000):,d}", f"{impact.get('simulated_who_exposed_pop', 210000):,d}", f"{impact.get('who_exposed_pop_change', -240000):+,d} residents"],
-        ["Plume Center-of-Mass Shift", "0.00 km", f"{plume_dist:.2f} km", f"Displaced heading {plume_deg:.0f}°"],
-        ["CPCB Compliance Status", b_comp, s_comp, "Improved ✔" if s_comp == "COMPLIANT" else "Remains Exceedance ✖"],
+        ["Environmental Metric", "Baseline", "Simulated What-If", "Difference / Impact"],
+        [f"Peak {tx.NO2} Concentration", val("baseline_peak_no2", ".1f", " µg/m³"), val("simulated_peak_no2", ".1f", " µg/m³"),
+         f"{val('peak_no2_change_ugm3', '+.1f', ' µg/m³')} ({val('peak_no2_change_pct', '+.1f', '%')})"],
+        [f"Area Mean {tx.NO2}", val("baseline_mean_no2", ".1f", " µg/m³"), val("simulated_mean_no2", ".1f", " µg/m³"),
+         val("mean_no2_change_ugm3", "+.1f", " µg/m³")],
+        ["Population Exposed (> 80 µg/m³)", val("baseline_exposed_pop", ",d"),
+         val("simulated_exposed_pop", ",d"), val("exposed_pop_change", "+,d", " residents")],
+        ["Population Exposed (> WHO 25 µg/m³)", val("baseline_who_exposed_pop", ",d"),
+         val("simulated_who_exposed_pop", ",d"), val("who_exposed_pop_change", "+,d", " residents")],
+        ["Plume Center-of-Mass Shift", "—", val("plume_displacement_km", ".2f", " km"),
+         f"Displaced heading {val('plume_heading_deg', '.0f', '°')}" if impact.get("plume_displacement_km") else "—"],
+        ["CPCB Compliance Status", b_comp or "—", s_comp or "—", verdict],
     ]
     story += [
         Paragraph("1. Baseline vs. Simulated Impact Analysis", st["h2"]),
@@ -693,70 +681,23 @@ def build_simulation_report_pdf(sim_data: dict) -> bytes:
     if policy_changes:
         lever_rows = [["Intervention Control", "Baseline Value", "Simulated Setting", "Operational Status"]]
         for k, v in policy_changes.items():
-            lever_rows.append([k, "1.00× (100%)", f"{v:.2f}× ({int(v * 100)}%)", "Active Modification"])
+            lever_rows.append([k, "1.00× (100%)", f"{v:.2f}× ({v * 100:.0f}%)", "Unchanged" if v == 1 else "Changed"])
         story += [
             Paragraph("2. Policy Levers & Emission Reductions Applied", st["h2"]),
             _table(lever_rows, st, [page_w * 0.35, page_w * 0.22, page_w * 0.22, page_w * 0.21]),
             Spacer(1, 10),
         ]
 
-    # SHAP Explainable AI Section
-    story += [
-        Paragraph("3. Explainable AI (SHAP TreeExplainer Attribution)", st["h2"]),
-        Paragraph(
-            _fmt_markup(
-                xai.get("executive_summary", "Road density contributed 41%, low wind speed contributed 28%, and industrial emissions contributed 14% to local NO₂ concentrations above background levels.")
-            ),
-            st["body"],
-        ),
-    ]
-
-    top_contribs = xai.get("top_contributors") or [
-        {"feature": "Road Traffic Density", "contribution_pct": 41.2, "direction": "increases"},
-        {"feature": "Low Boundary Layer / Stagnation", "contribution_pct": 28.4, "direction": "increases"},
-        {"feature": "Built-Up Urban Area", "contribution_pct": 16.8, "direction": "increases"},
-        {"feature": "Industrial Point Stacks", "contribution_pct": 13.6, "direction": "increases"},
-    ]
-    shap_rows = [["Dominant Driver", "Relative Contribution", "Effect on Local Air Quality"]]
-    for item in top_contribs:
-        shap_rows.append([
-            item.get("feature", "Environmental Factor"),
-            f"{item.get('contribution_pct', 0.0):.1f}%",
-            f"Increases {tx.NO2}" if item.get("direction") == "increases" else f"Reduces {tx.NO2} (Dispersion)",
-        ])
-    story += [_table(shap_rows, st, [page_w * 0.45, page_w * 0.25, page_w * 0.30]), Spacer(1, 10)]
-
-    # Suspicious Activity Detection & Hotspots
-    story += [Paragraph("4. Suspicious Local Sources & Anomaly Check", st["h2"])]
-    if anomalies:
-        anom_rows = [["Location", f"Observed {tx.NO2}", f"Baseline {tx.NO2}", "Investigation Finding", "Compliance Status"]]
-        for a in anomalies[:6]:
-            coords = f"{a.get('lat', 19.0):.3f}°N, {a.get('lon', 72.8):.3f}°E"
-            val = a.get("value", 85.0)
-            status_text = "CPCB Non-Compliant ✖" if val > 80.0 else "Compliant ✔"
-            anom_rows.append([
-                f"<b>{escape(a.get('near', 'Hotspot'))}</b><br/><font size='7.5' color='#5b6675'>{coords}</font>",
-                f"{val:.0f} µg/m³",
-                f"{a.get('baseline', 55.0):.0f} µg/m³",
-                escape(a.get("finding", "Unusual upwind/point source deviation")),
-                status_text,
-            ])
-        story += [_table(anom_rows, st, [page_w * 0.32, page_w * 0.16, page_w * 0.16, page_w * 0.20, page_w * 0.16])]
-    else:
-        story += [Paragraph("No localized non-compliant suspicious source anomalies detected within the bounding perimeter.", st["body"])]
-    story += [Spacer(1, 10)]
+    story += _driver_section(sim_data.get("drivers"), "en", st, page_w)
 
     # Policy Recommendation
-    reco_text = _fmt_markup(impact.get(
-        "policy_recommendation",
-        f"<b>Action Recommended:</b> Enact scenario measures. Peak concentration drops significantly, mitigating CPCB exceedance risk across dense receptor corridors."
-    ))
-    story += [
-        Paragraph("5. Recommended Strategic Interventions", st["h2"]),
-        Paragraph(reco_text, st["body"]),
-        Spacer(1, 8),
-        Paragraph("Report generated autonomously by AirQ Insight Environmental Intelligence Platform.", st["small"]),
-    ]
+    if impact.get("policy_recommendation"):
+        story += [
+            Paragraph("Recommended Strategic Interventions", st["h2"]),
+            Paragraph(_ai_text(impact["policy_recommendation"].replace("**", "")), st["body"]),
+            Spacer(1, 8),
+        ]
+    story += [Paragraph("Report generated autonomously by AirQ Insight Environmental Intelligence Platform.", st["small"])]
 
     doc.build(story, onFirstPage=on_page, onLaterPages=on_page)
     return buf.getvalue()

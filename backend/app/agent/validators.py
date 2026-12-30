@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
+
 from app.agent.state import AgentState
+from app.agent.translations import translate
 
 # Which fields each intent requires before we can call the tool
 REQUIRED_FIELDS: dict[str, list[str]] = {
@@ -22,6 +25,25 @@ FIELD_LABELS: dict[str, str] = {
     "lon": "longitude",
     "forecast_duration": "forecast duration in hours",
 }
+
+
+def _yesterday() -> str:
+    return (datetime.now(UTC) - timedelta(days=1)).strftime("%Y-%m-%d")
+
+
+def live_city(state: AgentState) -> str | None:
+    """The city whose live station forecast answers a forecast question; None for a past day, another pollutant or
+    a place without one."""
+    from app.agent.parser import _detect_date
+    from app.agent.tools import _bbox_parts
+    from app.services.station_forecast_service import covered_city
+
+    asked = _detect_date(state.get("user_query", ""))  # not the session's date, which may be an earlier question's
+    past = asked and asked < _yesterday()
+    if past or not state.get("bbox") or (state.get("pollutant") or "no2").lower() != "no2":
+        return None
+    west, south, east, north = _bbox_parts(state["bbox"])
+    return covered_city((south + north) / 2, (west + east) / 2)
 
 
 def validate_fields(state: AgentState) -> AgentState:
@@ -52,6 +74,12 @@ def validate_fields(state: AgentState) -> AgentState:
 
     required = REQUIRED_FIELDS.get(intent, [])
     missing = [f for f in required if not state.get(f)]  # type: ignore[arg-type]
+    live = intent == "forecast" and live_city(state)
+    if live and missing == ["observation_date"]:
+        missing = []  # the live station forecast starts from the latest readings
+    too_recent = intent == "forecast" and not live and (state.get("observation_date") or "") >= _yesterday()
+    if too_recent:
+        missing = [*missing, "observation_date"]  # the satellite map of today or later does not exist yet
 
     updates: dict = {"missing_fields": missing}
 
@@ -62,6 +90,10 @@ def validate_fields(state: AgentState) -> AgentState:
             f"To proceed with **{intent}**, I still need: {', '.join(labels)}. "
             "Could you provide those details?"
         )
+        if too_recent:
+            question = ("Live forecasts are only available for **Mumbai** and **Delhi**. For other places I need a past "
+                        "date with a satellite map. Which date (YYYY-MM-DD) should I use?")
+        question = translate(question, state.get("language", "en"))
         updates["follow_up_question"] = question
         updates["response"] = question
     else:

@@ -10,7 +10,7 @@ import rasterio
 from app.core.config import get_supabase
 from app.dependencies import get_current_user
 from app.models.downscale import DownscaleMapResponse
-from app.services import downscale_service
+from app.services import downscale_service, upload_data
 
 router = APIRouter()
 
@@ -156,9 +156,9 @@ async def get_map(
     bbox: str,
     timestamp: str,
     ensemble: bool = Query(
-        False,
-        description="Set true to use the three-model ensemble downscaler (XGBoost + RF + LightGBM) "
-                    "instead of the single-model XGBoost baseline.",
+        True,
+        description="Three-model ensemble downscaler (XGBoost + RF + LightGBM); "
+                    "set false for the single-model XGBoost baseline.",
     ),
     current_user: dict = Depends(get_current_user),
 ) -> DownscaleMapResponse:
@@ -167,7 +167,7 @@ async def get_map(
 
     - **bbox**: Comma-separated float coordinates: min_lon,min_lat,max_lon,max_lat
     - **timestamp**: ISO 8601 datetime string for the observation time
-    - **ensemble**: Activate three-model ensemble downscaler (default false)
+    - **ensemble**: Three-model ensemble downscaler (default true)
     """
     supabase = get_supabase()
     user_id = str(current_user["id"])
@@ -222,12 +222,8 @@ async def geotiff(
             with rasterio.open(fpath) as src:
                 arr = src.read(1).astype(np.float32)
                 prof = src.profile.copy()
-                if np.isnan(arr).all():
-                    arr = np.full_like(arr, 45.0)
-                elif np.isnan(arr).any():
-                    valid_mean = float(np.nanmean(arr))
-                    arr = np.nan_to_num(arr, nan=valid_mean)
-                return arr, prof
+                used = re.search(r"(\d{4}-\d{2}-\d{2})", fpath.name)
+                return upload_data.fill_clouds(arr, src.transform, used.group(1) if used else date_str, pol_key), prof
 
         data_day1, profile = _read_date_raster(target_date)
 

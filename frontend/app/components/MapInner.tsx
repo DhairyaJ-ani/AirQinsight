@@ -1,10 +1,11 @@
 'use client';
 
 import React, { useEffect, useRef, useMemo, useState, useCallback } from 'react';
-import { KNOWN_POIS, SAMPLE_WIND_VECTORS, getHazardCategory } from '@/lib/constants';
+import { KNOWN_POIS } from '@/lib/constants';
 import type { POISource } from '@/lib/types';
 
-import { loadGoogleMaps, DARK_MAP_STYLES } from '@/lib/googleMaps';
+import { loadGoogleMaps, mapThemeOptions } from '@/lib/googleMaps';
+import { currentTheme, useTheme } from '@/lib/theme';
 import { useHomeGeoTiffLoader } from './useHomeGeoTiffLoader';
 import { createNO2HeatmapOverlay, INO2HeatmapOverlay } from './NO2HeatmapOverlay';
 
@@ -41,28 +42,28 @@ interface MapInnerProps {
   onSelectSource?: (poi: POISource) => void;
 }
 
-// Synthetic coarse 7km raw satellite footprint
-function generateCoarseGrid(centerLat: number, centerLng: number) {
-  const coarseCells = [];
-  const latStep = 0.05; // ~5.5km
-  const lngStep = 0.06; // ~6km
+/** The cells of the day's coarse satellite grid, with their values. */
+function coarseCells(data: { values: Float32Array; width: number; height: number; bbox: [number, number, number, number] }) {
+  const [west, south, east, north] = data.bbox;
+  const dLng = (east - west) / data.width;
+  const dLat = (north - south) / data.height;
+  return Array.from(data.values.subarray(0, data.width * data.height), (value, k) => {
+    const n = north - Math.floor(k / data.width) * dLat;
+    const w = west + (k % data.width) * dLng;
+    return {
+      bounds: { south: n - dLat, west: w, north: n, east: w + dLng },
+      center: [n - dLat / 2, w + dLng / 2] as [number, number],
+      value,
+    };
+  }).filter((c) => Number.isFinite(c.value));
+}
 
-  for (let r = -2; r <= 1; r++) {
-    for (let c = -2; c <= 1; c++) {
-      const south = centerLat + r * latStep;
-      const north = south + latStep;
-      const west = centerLng + c * lngStep;
-      const east = west + lngStep;
-
-      coarseCells.push({
-        id: `coarse-${r}-${c}`,
-        bounds: { south, west, north, east },
-        center: [(south + north) / 2, (west + east) / 2] as [number, number],
-        coarseNO2: Math.round(75 + (r + c) * 12),
-      });
-    }
-  }
-  return coarseCells;
+/** An ERA5 wind arrow from GET /api/v1/trends/wind (m/s, east and north). */
+interface WindArrow {
+  lat: number;
+  lng: number;
+  u: number;
+  v: number;
 }
 
 export default function MapInner({
@@ -101,10 +102,24 @@ export default function MapInner({
     onMapClickRef.current = onMapClick;
   }, [onMapClick]);
 
-  const coarseGrid = useMemo(
-    () => generateCoarseGrid(center[0], center[1]),
-    [center]
-  );
+  const coarseGrid = useMemo(() => (geoTiffData ? coarseCells(geoTiffData) : []), [geoTiffData]);
+
+  // ERA5 wind of the selected day, loaded when its layer is switched on
+  const [windArrows, setWindArrows] = useState<WindArrow[]>([]);
+  useEffect(() => {
+    if (!activeLayers.windVectors || !selectedDate) return;
+    let cancelled = false;
+    fetch(`${POI_API}/api/v1/trends/wind?date=${selectedDate}`)
+      .then((res) => (res.ok ? res.json() : []))
+      .then((arrows) => !cancelled && setWindArrows(arrows))
+      .catch((err) => {
+        console.warn('Wind unavailable:', err);
+        if (!cancelled) setWindArrows([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeLayers.windVectors, selectedDate]);
 
   // Robust, reliable camera movement controller
   const flyTo = useCallback((targetCenter: [number, number], targetZoom: number) => {
@@ -222,9 +237,8 @@ export default function MapInner({
           const map = new googleMaps.Map(mapContainerRef.current, {
             center: { lat: center[0], lng: center[1] },
             zoom: Math.round(zoom),
-            styles: DARK_MAP_STYLES,
+            ...mapThemeOptions(currentTheme()),
             mapTypeId: mapTypeId,
-            backgroundColor: '#0d0f15',
             disableDefaultUI: false,
             zoomControl: true,
             zoomControlOptions: {
@@ -284,6 +298,11 @@ export default function MapInner({
     flyTo(center, zoom);
   }, [center, zoom, mapInstance, flyTo]);
 
+  const theme = useTheme();
+  useEffect(() => {
+    mapInstance?.setOptions(mapThemeOptions(theme));
+  }, [theme, mapInstance]);
+
   // 3. Update map type when prop changes
   useEffect(() => {
     if (mapInstance && mapTypeId) {
@@ -316,20 +335,20 @@ export default function MapInner({
         rect.addListener('click', (e: any) => {
           if (infoWindowRef.current) {
             const content = `
-              <div style="font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; font-size: 11px; padding: 6px 8px; background: #0c0f17; color: #e2e8f0; border: 1px solid #1e2638; border-radius: 6px; min-width: 210px;">
-                <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #1e2638; padding-bottom: 4px; margin-bottom: 6px;">
-                  <span style="font-size: 9px; font-weight: 700; color: #818cf8; text-transform: uppercase; letter-spacing: 0.08em; font-family: ui-monospace, monospace;">
-                    S5P TROPOMI L2 SWATH
+              <div style="font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; font-size: 11px; padding: 6px 8px; background: var(--color-panel); color: var(--color-fg); border: 1px solid var(--color-line); border-radius: 6px; min-width: 210px;">
+                <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--color-line); padding-bottom: 4px; margin-bottom: 6px;">
+                  <span style="font-size: 9px; font-weight: 700; color: var(--color-indigo-400); text-transform: uppercase; letter-spacing: 0.08em; font-family: ui-monospace, monospace;">
+                    ${selectedPollutant === 'no2' ? 'S5P TROPOMI GRID' : 'CAMS GRID'}
                   </span>
-                  <span style="font-size: 9px; color: #94a3b8; font-family: ui-monospace, monospace;">
-                    RAW 7km
+                  <span style="font-size: 9px; color: var(--color-fg-muted); font-family: ui-monospace, monospace;">
+                    ${selectedDate ?? ''}
                   </span>
                 </div>
-                <div style="font-family: ui-monospace, monospace; font-size: 13px; font-weight: 600; color: #f8fafc; margin-bottom: 3px;">
-                  ${c.coarseNO2} <span style="font-size: 10px; color: #94a3b8; font-weight: normal;">µg/m³</span>
+                <div style="font-family: ui-monospace, monospace; font-size: 13px; font-weight: 600; color: var(--color-fg); margin-bottom: 3px;">
+                  ${c.value.toFixed(1)} <span style="font-size: 10px; color: var(--color-fg-muted); font-weight: normal;">${selectedPollutant === 'no2' ? 'µmol/m²' : 'µg/m³'}</span>
                 </div>
-                <div style="font-size: 10px; color: #94a3b8; font-family: ui-monospace, monospace; line-height: 1.4;">
-                  Detector Footprint: ~7.0 × 3.5 km<br />
+                <div style="font-size: 10px; color: var(--color-fg-muted); font-family: ui-monospace, monospace; line-height: 1.4;">
+                  Cloudy cells are filled with an estimate<br />
                   Center: ${c.center[0].toFixed(3)}°N, ${c.center[1].toFixed(3)}°E
                 </div>
               </div>
@@ -348,7 +367,7 @@ export default function MapInner({
       coarseOverlaysRef.current.forEach((rect) => rect.setMap(null));
       coarseOverlaysRef.current = [];
     };
-  }, [activeLayers.rawCoarse, coarseGrid, mapInstance]);
+  }, [activeLayers.rawCoarse, coarseGrid, mapInstance, selectedDate, selectedPollutant]);
 
   // 5. Render LAYER 2: Fine Resolution AI/ML Cleaned Heatmap Overlay
   useEffect(() => {
@@ -393,7 +412,9 @@ export default function MapInner({
     windMarkersRef.current = [];
 
     if (activeLayers.windVectors) {
-      SAMPLE_WIND_VECTORS.forEach((w) => {
+      windArrows.forEach((w) => {
+        const speed = Math.hypot(w.u, w.v).toFixed(1);
+        const heading = Math.round((Math.atan2(w.u, w.v) * 180) / Math.PI + 360) % 360; // direction it blows towards
         const marker = new google.maps.Marker({
           position: { lat: w.lat, lng: w.lng },
           icon: {
@@ -403,25 +424,25 @@ export default function MapInner({
             strokeColor: '#0284c7',
             strokeWeight: 0.8,
             scale: 1.1,
-            rotation: w.angleDeg,
+            rotation: heading,
             anchor: new google.maps.Point(0, 0),
           },
           map: map,
-          title: `ERA5 Vector: ${w.magnitude} m/s @ ${w.angleDeg}°`,
+          title: `ERA5 wind: ${speed} m/s towards ${heading}°`,
         });
 
         marker.addListener('click', () => {
           if (infoWindowRef.current) {
             const content = `
-              <div style="font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; font-size: 11px; padding: 6px 8px; background: #0c0f17; color: #e2e8f0; border: 1px solid #1e2638; border-radius: 6px;">
-                <div style="font-size: 9px; font-weight: 700; color: #38bdf8; text-transform: uppercase; letter-spacing: 0.08em; font-family: ui-monospace, monospace; margin-bottom: 4px;">
+              <div style="font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; font-size: 11px; padding: 6px 8px; background: var(--color-panel); color: var(--color-fg); border: 1px solid var(--color-line); border-radius: 6px;">
+                <div style="font-size: 9px; font-weight: 700; color: var(--color-sky-400); text-transform: uppercase; letter-spacing: 0.08em; font-family: ui-monospace, monospace; margin-bottom: 4px;">
                   ERA5 10m Wind Flow
                 </div>
-                <div style="color: #f1f5f9; font-family: ui-monospace, monospace; font-size: 12px; margin-bottom: 2px;">
-                  Speed: <strong>${w.magnitude} m/s</strong>
+                <div style="color: var(--color-fg); font-family: ui-monospace, monospace; font-size: 12px; margin-bottom: 2px;">
+                  Speed: <strong>${speed} m/s</strong>
                 </div>
-                <div style="color: #94a3b8; font-family: ui-monospace, monospace; font-size: 10px;">
-                  Heading: ${w.angleDeg}° · u: ${w.uComponent}, v: ${w.vComponent}
+                <div style="color: var(--color-fg-muted); font-family: ui-monospace, monospace; font-size: 10px;">
+                  Blowing towards ${heading}° · ${selectedDate ?? ''}, satellite pass
                 </div>
               </div>
             `;
@@ -438,7 +459,7 @@ export default function MapInner({
       windMarkersRef.current.forEach((marker) => marker.setMap(null));
       windMarkersRef.current = [];
     };
-  }, [activeLayers.windVectors, mapInstance]);
+  }, [activeLayers.windVectors, windArrows, mapInstance, selectedDate]);
 
   // 7. Render LAYER 4: Pollution Source POIs (Factories, Highways, Power Plants)
   useEffect(() => {
@@ -483,19 +504,19 @@ export default function MapInner({
         }
         if (infoWindowRef.current) {
           const content = `
-            <div style="font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; font-size: 11px; max-width: 250px; padding: 6px 8px; background: #0c0f17; color: #e2e8f0; border: 1px solid #1e2638; border-radius: 6px;">
-              <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; border-bottom: 1px solid #1e2638; padding-bottom: 4px;">
-                <span style="font-weight: 600; color: #f8fafc;">${poi.name}</span>
-                <span style="font-size: 9px; font-family: ui-monospace, monospace; text-transform: uppercase; color: #94a3b8; background: #1e2638; padding: 1px 4px; border-radius: 2px;">
+            <div style="font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; font-size: 11px; max-width: 250px; padding: 6px 8px; background: var(--color-panel); color: var(--color-fg); border: 1px solid var(--color-line); border-radius: 6px;">
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; border-bottom: 1px solid var(--color-line); padding-bottom: 4px;">
+                <span style="font-weight: 600; color: var(--color-fg);">${poi.name}</span>
+                <span style="font-size: 9px; font-family: ui-monospace, monospace; text-transform: uppercase; color: var(--color-fg-muted); background: var(--color-line); padding: 1px 4px; border-radius: 2px;">
                   ${poi.category.replace('_', ' ')}
                 </span>
               </div>
-              <p style="font-size: 10px; color: #cbd5e1; line-height: 1.4; margin-bottom: 6px;">
+              <p style="font-size: 10px; color: var(--color-fg); line-height: 1.4; margin-bottom: 6px;">
                 ${poi.details}
               </p>
-              <div style="display: flex; align-items: center; justify-content: space-between; font-size: 9px; font-family: ui-monospace, monospace; color: #94a3b8; padding-top: 4px; border-top: 1px solid #1e2638;">
+              <div style="display: flex; align-items: center; justify-content: space-between; font-size: 9px; font-family: ui-monospace, monospace; color: var(--color-fg-muted); padding-top: 4px; border-top: 1px solid var(--color-line);">
                 <span>Emission Factor: ${(poi.emissionFactor * 100).toFixed(0)}%</span>
-                <span style="color: #60a5fa;">Click for AI Source Assessment</span>
+                <span style="color: var(--color-blue-400);">Click for AI Source Assessment</span>
               </div>
             </div>
           `;
@@ -517,7 +538,7 @@ export default function MapInner({
       line.addListener('click', (e: { latLng: unknown }) => {
         if (!infoWindowRef.current) return;
         infoWindowRef.current.setContent(
-          `<div style="font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11px; padding: 6px 8px; background: #0c0f17; color: #e2e8f0; border: 1px solid #1e2638; border-radius: 6px;"><b>${c.name}</b><br/><span style="color:#94a3b8">${c.kind === 'railway' ? 'Railway corridor' : `Traffic corridor (${c.kind})`} · OpenStreetMap</span></div>`
+          `<div style="font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11px; padding: 6px 8px; background: var(--color-panel); color: var(--color-fg); border: 1px solid var(--color-line); border-radius: 6px;"><b>${c.name}</b><br/><span style="color:var(--color-fg-muted)">${c.kind === 'railway' ? 'Railway corridor' : `Traffic corridor (${c.kind})`} · OpenStreetMap</span></div>`
         );
         infoWindowRef.current.setPosition(e.latLng);
         infoWindowRef.current.open(map);
@@ -618,8 +639,8 @@ export default function MapInner({
         if (infoWindowRef.current) {
           const content = `
             <div style="font-family: inherit; font-size: 12px; font-family: monospace; padding: 4px 6px;">
-              <span style="font-weight: 700; color: #60a5fa;">Pinpointed Target</span>
-              <div style="color: #e2e8f0; margin-top: 2px;">
+              <span style="font-weight: 700; color: var(--color-blue-400);">Pinpointed Target</span>
+              <div style="color: var(--color-fg); margin-top: 2px;">
                 ${selectedCoords[0].toFixed(4)}°N, ${selectedCoords[1].toFixed(4)}°E
               </div>
             </div>
@@ -646,7 +667,7 @@ export default function MapInner({
   }, [selectedCoords, mapInstance]);
 
   return (
-    <div className="relative w-full h-full bg-[#0d0f15]">
+    <div className="relative w-full h-full bg-core">
       <div ref={mapContainerRef} className="w-full h-full" />
     </div>
   );

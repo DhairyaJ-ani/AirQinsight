@@ -10,7 +10,7 @@ import TrendPanel from './components/TrendPanel';
 import ReportGenerator from './components/ReportGenerator';
 import PollutantSelector, { POLLUTANT_DEFS } from './components/PollutantSelector';
 import SourcePopup from './components/SourcePopup';
-import { calculateAttribution, getHazardCategory, PRESET_REGIONS } from '@/lib/constants';
+import { calculateAttribution, complianceOf, getHazardCategory, PRESET_REGIONS } from '@/lib/constants';
 import { PinpointAttributionResult, POISource } from '@/lib/types';
 import { useAuth } from '@/lib/auth-context';
 
@@ -21,9 +21,12 @@ interface PointForecast {
   key: string;
   date: string;
   inside: boolean;
+  /** Fully cloudy day without a model estimate, or the request failed: the fields below are missing. */
+  no_data?: boolean;
+  estimated: boolean;
   value: number;
   horizons: { hours: number; no2?: number; value?: number; confidence: number }[];
-  wind: { speed: number; deg: number; direction: string };
+  wind: { speed: number; deg: number; direction: string; assumed: boolean };
 }
 
 function authHeaders(): Record<string, string> {
@@ -93,7 +96,7 @@ export default function HomePage() {
     };
   }, [selectedPollutant]);
 
-  // Value at the pin for the selected day + the forecasting model's predictions (fast; mock values until then)
+  // Value at the pin for the selected day + the forecasting model's predictions
   const pointKey = selectedCoords && selectedDate ? `${selectedCoords[0]},${selectedCoords[1]},${selectedDate},${selectedPollutant}` : '';
   useEffect(() => {
     if (!pointKey || !selectedCoords) return;
@@ -102,9 +105,12 @@ export default function HomePage() {
     fetch(`${API_BASE}/api/v1/trends/point?lat=${lat}&lon=${lon}&date=${selectedDate}&pollutant=${encodeURIComponent(selectedPollutant)}`, { headers: authHeaders() })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (!cancelled && data) setPointForecast({ ...data, key: pointKey });
+        if (!cancelled) setPointForecast({ ...(data ?? { no_data: true }), key: pointKey });
       })
-      .catch((err) => console.warn('Point forecast unavailable; keeping the estimate:', err));
+      .catch((err) => {
+        console.warn('Point forecast unavailable:', err);
+        if (!cancelled) setPointForecast({ no_data: true, key: pointKey } as PointForecast);
+      });
     return () => {
       cancelled = true;
     };
@@ -123,16 +129,21 @@ export default function HomePage() {
   const pinpointData = useMemo<PinpointAttributionResult | null>(() => {
     if (!trendData) return null;
     const pf = pointForecast;
-    if (!pf || pf.key !== pointKey || !pf.inside) return trendData;
+    if (datesReady && !pointKey) return { ...trendData, dataStatus: 'none' };
+    if (!pf || pf.key !== pointKey) return trendData;
+    if (pf.no_data || !pf.inside) return { ...trendData, dataStatus: 'none' };
     const current = Math.round(pf.value);
     const hazard = getHazardCategory(current, selectedPollutant);
-    const byHours = new Map(pf.horizons.map((h) => [h.hours, h]));
-    const forecast = trendData.forecast.map((f) => {
-      if (f.timeOffsetHours === 0) return { ...f, no2Value: current, value: current, dispersionFactor: 1, projectedAQI: current };
-      const h = byHours.get(f.timeOffsetHours);
-      if (!h) return f;
-      const v = Math.round(h.no2 ?? h.value ?? current);
-      return { ...f, no2Value: v, value: v, dispersionFactor: current ? Math.round((v / current) * 100) / 100 : 1, projectedAQI: v };
+    const forecast = [{ hours: 0, value: current }, ...pf.horizons].map((h) => {
+      const v = Math.round(h.value ?? current);
+      return {
+        timeOffsetHours: h.hours,
+        label: h.hours ? `+${h.hours} Hours` : 'Current',
+        no2Value: v,
+        value: v,
+        dispersionFactor: current ? Math.round((v / current) * 100) / 100 : 1,
+        projectedAQI: v,
+      };
     });
     return {
       ...trendData,
@@ -140,10 +151,12 @@ export default function HomePage() {
       currentValue: current,
       hazardBand: hazard.category,
       forecast,
-      windVector: { speed: pf.wind.speed, direction: `${pf.wind.direction} (${pf.wind.deg}°)`, deg: pf.wind.deg },
-      summary: trendData.summary.replace(/\(\d+\s*[^)]*\)/, `(${current} ${trendData.units || 'µg/m³'})`),
+      windVector: { speed: pf.wind.speed, direction: `${pf.wind.direction} (${pf.wind.deg}°)`, deg: pf.wind.deg, assumed: pf.wind.assumed },
+      regulatoryCompliance: complianceOf(current, selectedPollutant),
+      estimated: pf.estimated,
+      dataStatus: 'ok',
     };
-  }, [trendData, pointForecast, pointKey, selectedPollutant]);
+  }, [trendData, pointForecast, pointKey, datesReady, selectedPollutant]);
 
   // Handle toggling of individual map layers
   const handleToggleLayer = (
@@ -187,7 +200,7 @@ export default function HomePage() {
   };
 
   return (
-    <div className="flex h-full w-full overflow-hidden bg-[#0d0f15]">
+    <div className="flex h-full w-full overflow-hidden bg-core">
       {/* Fixed Left Navigation & Controls */}
       <Sidebar
         activeLayers={activeLayers}
@@ -208,16 +221,16 @@ export default function HomePage() {
             onClick={() => setIsReportOpen(!isReportOpen)}
             className={`relative w-10 h-10 rounded-lg flex items-center justify-center shadow-xl backdrop-blur-md transition-all cursor-pointer select-none shrink-0 group border ${
               isReportOpen
-                ? 'bg-blue-600/35 border-blue-400 text-white shadow-blue-500/30 ring-2 ring-blue-400/50'
-                : 'bg-[#141721]/95 border-[#2e3547] hover:border-blue-400/80 hover:bg-[#1c2233] text-blue-400 hover:text-blue-300'
+                ? 'bg-blue-600/35 border-blue-400 text-fg shadow-blue-500/30 ring-2 ring-blue-400/50'
+                : 'bg-surface/95 border-line-strong hover:border-blue-400/80 hover:bg-raised text-blue-400 hover:text-blue-300'
             }`}
-            title="AeroPulse AI Agent (Chat, Analyse & PDF)"
-            aria-label="AeroPulse AI Agent"
+            title="AirQ Insight AI Agent (Chat, Analyse & PDF)"
+            aria-label="AirQ Insight AI Agent"
           >
             <Bot className="w-5 h-5 transition-transform group-hover:scale-110" />
             <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500 border border-[#141721]"></span>
+              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500 border border-line"></span>
             </span>
           </button>
 
@@ -233,7 +246,7 @@ export default function HomePage() {
           />
 
           {/* Satellite / Ingest Status Box */}
-          <div className="hidden lg:flex items-center gap-2 h-10 px-3 bg-[#141721]/95 border border-[#2e3547] rounded-md text-xs shadow-xl backdrop-blur-md shrink-0 whitespace-nowrap select-none">
+          <div className="hidden 2xl:flex items-center gap-2 h-10 px-3 bg-surface/95 border border-line-strong rounded-md text-xs shadow-xl backdrop-blur-md shrink-0 whitespace-nowrap select-none">
             <span className="w-2 h-2 rounded-full bg-blue-500 animate-pulse shrink-0" />
             <span className="font-mono text-zinc-300 text-xs whitespace-nowrap">
               {POLLUTANT_DEFS.find((d) => d.key === selectedPollutant)?.formula || 'NO₂'} L3 / ERA5 Ingest
@@ -244,22 +257,22 @@ export default function HomePage() {
           <div ref={mapTypeDropdownRef} className="relative shrink-0">
             <button
               onClick={() => setIsMapTypeOpen(!isMapTypeOpen)}
-              className="flex items-center gap-2 h-10 px-3 bg-[#141721]/95 border border-[#2e3547] rounded-md text-xs shadow-xl backdrop-blur-md hover:border-[#3b4257] hover:bg-[#1b202e] text-zinc-200 transition-colors cursor-pointer shrink-0 whitespace-nowrap select-none"
+              className="flex items-center gap-2 h-10 px-3 bg-surface/95 border border-line-strong rounded-md text-xs shadow-xl backdrop-blur-md hover:border-line-strong hover:bg-raised text-zinc-200 transition-colors cursor-pointer shrink-0 whitespace-nowrap select-none"
             >
               <Layers className="w-4 h-4 text-blue-400 shrink-0" />
               <span className="font-medium text-xs whitespace-nowrap">
                 {mapTypeId === 'roadmap'
-                  ? 'Dark Map'
+                  ? 'Street Map'
                   : mapTypeId.charAt(0).toUpperCase() + mapTypeId.slice(1)}
               </span>
               <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
             </button>
 
             {isMapTypeOpen && (
-              <div className="absolute top-full left-0 mt-1.5 w-36 bg-[#141721] border border-[#2e3547] rounded-md shadow-2xl overflow-hidden z-50 py-1">
+              <div className="absolute top-full left-0 mt-1.5 w-36 bg-surface border border-line-strong rounded-md shadow-2xl overflow-hidden z-50 py-1">
                 {(
                   [
-                    { id: 'roadmap', label: 'Dark Map' },
+                    { id: 'roadmap', label: 'Street Map' },
                     { id: 'satellite', label: 'Satellite' },
                     { id: 'hybrid', label: 'Hybrid' },
                     { id: 'terrain', label: 'Terrain' },
@@ -271,9 +284,9 @@ export default function HomePage() {
                       setMapTypeId(item.id);
                       setIsMapTypeOpen(false);
                     }}
-                    className={`w-full text-left px-3 py-2 text-xs flex items-center justify-between hover:bg-[#1c2233] transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`w-full text-left px-3 py-2 text-xs flex items-center justify-between hover:bg-raised transition-colors cursor-pointer whitespace-nowrap ${
                       mapTypeId === item.id
-                        ? 'text-blue-400 font-semibold bg-[#161a26]'
+                        ? 'text-blue-400 font-semibold bg-surface'
                         : 'text-zinc-300'
                     }`}
                   >
@@ -291,7 +304,7 @@ export default function HomePage() {
         {/* Top Right Header Controls: Login / Account Action */}
         <div className="absolute top-4 right-4 z-30 flex items-center gap-2">
           {isAuthenticated ? (
-            <div className="flex items-center gap-2 h-10 px-3 bg-[#141721]/95 border border-[#2e3547] rounded-md text-xs shadow-xl backdrop-blur-md select-none">
+            <div className="flex items-center gap-2 h-10 px-3 bg-surface/95 border border-line-strong rounded-md text-xs shadow-xl backdrop-blur-md select-none">
               <div className="w-6 h-6 rounded-full bg-blue-600/30 border border-blue-500/40 flex items-center justify-center text-blue-400 font-semibold text-[11px]">
                 {displayName.charAt(0).toUpperCase()}
               </div>

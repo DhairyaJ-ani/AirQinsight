@@ -354,7 +354,7 @@ export default function LocationSearch({
 
   return (
     <div ref={containerRef} className="relative w-full max-w-md select-none shrink-0">
-      <div className="flex items-center gap-2 h-10 px-3 bg-[#141721]/95 border border-[#2e3547] rounded-md shadow-xl backdrop-blur-md focus-within:border-blue-500 transition-colors">
+      <div className="flex items-center gap-2 h-10 px-3 bg-surface/95 border border-line-strong rounded-md shadow-xl backdrop-blur-md focus-within:border-blue-500 transition-colors">
         <Search className="w-4 h-4 text-zinc-400 shrink-0" />
         <input
           ref={inputRef}
@@ -394,8 +394,8 @@ export default function LocationSearch({
 
       {/* Autocomplete Dropdown */}
       {isOpen && combinedSuggestions.length > 0 && (
-        <div className="absolute top-full left-0 right-0 mt-1 bg-[#141721] border border-[#2e3547] rounded-md shadow-2xl overflow-hidden z-50">
-          <div className="px-3 py-1.5 bg-[#0f121a] border-b border-[#242938] text-[10px] uppercase font-semibold text-zinc-400 tracking-wider flex items-center justify-between">
+        <div className="absolute top-full left-0 right-0 mt-1 bg-surface border border-line-strong rounded-md shadow-2xl overflow-hidden z-50">
+          <div className="px-3 py-1.5 bg-panel border-b border-line text-[10px] uppercase font-semibold text-zinc-400 tracking-wider flex items-center justify-between">
             <span>Location Suggestions</span>
             <span className="font-mono text-zinc-400">PRESS ENTER OR CLICK TO FLY</span>
           </div>
@@ -407,8 +407,8 @@ export default function LocationSearch({
                   key={`${item.displayName}-${idx}`}
                   onClick={() => handleSelect(item)}
                   onMouseEnter={() => setHighlightedIndex(idx)}
-                  className={`w-full text-left px-3 py-2 border-b border-[#1f2433] last:border-none flex items-start gap-2.5 transition-colors cursor-pointer ${
-                    isHighlighted ? 'bg-[#1e2538] text-white' : 'hover:bg-[#1c2233]'
+                  className={`w-full text-left px-3 py-2 border-b border-line last:border-none flex items-start gap-2.5 transition-colors cursor-pointer ${
+                    isHighlighted ? 'bg-raised text-fg' : 'hover:bg-raised'
                   }`}
                 >
                   <MapPin className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />

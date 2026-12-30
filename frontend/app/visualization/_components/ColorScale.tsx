@@ -8,15 +8,16 @@ interface ColorStop {
   color: string;
 }
 
-const POLLUTANT_COLOR_STOPS: Record<string, { stops: ColorStop[]; gradient: string }> = {
+export const POLLUTANT_COLOR_STOPS: Record<string, { stops: ColorStop[]; gradient: string }> = {
+  // NO2 is a satellite column: how much there is, not a health band
   no2: {
     stops: [
-      { value: 200, label: 'Hazardous', color: '#7e0023' },
+      { value: 200, label: 'Extreme', color: '#7e0023' },
       { value: 160, label: 'Severe', color: '#8f3f97' },
-      { value: 120, label: 'Very Unhealthy', color: '#ff0000' },
-      { value: 80, label: 'Unhealthy', color: '#ff7e00' },
+      { value: 120, label: 'Very High', color: '#ff0000' },
+      { value: 80, label: 'High', color: '#ff7e00' },
       { value: 40, label: 'Moderate', color: '#ffff00' },
-      { value: 0, label: 'Good', color: '#00e400' },
+      { value: 0, label: 'Low', color: '#00e400' },
     ],
     gradient: 'linear-gradient(to bottom, #7e0023 0%, #8f3f97 20%, #ff0000 40%, #ff7e00 60%, #ffff00 80%, #00e400 100%)',
   },
@@ -93,11 +94,11 @@ export default function ColorScale({
     : `${pollutant.toUpperCase()} Surface Concentration`;
 
   return (
-    <div className="absolute bottom-20 right-4 z-20 bg-[#11141d]/95 backdrop-blur-md border border-[#242938] rounded-xl p-3 shadow-2xl text-[#f1f3f7] select-none w-56">
+    <div className="absolute bottom-20 right-4 z-20 bg-panel/95 backdrop-blur-md border border-line rounded-xl p-3 shadow-2xl text-fg select-none w-56">
       {/* Title */}
-      <div className="text-[11px] font-semibold text-white tracking-wide uppercase font-mono mb-2 flex items-center justify-between border-b border-[#242938] pb-1.5">
-        <span className="truncate">{labelTitle}</span>
-        <span className="text-[10px] text-zinc-400 font-normal shrink-0 ml-1">{units}</span>
+      <div className="text-[11px] font-semibold text-fg tracking-wide uppercase font-mono mb-2 flex items-center justify-between border-b border-line pb-1.5">
+        <span>{labelTitle}</span>
+        <span className="text-[10px] text-zinc-400 font-normal shrink-0 ml-1 normal-case">{units}</span>
       </div>
 
       <div className="flex items-center gap-3">
@@ -119,7 +120,7 @@ export default function ColorScale({
       </div>
 
       {/* Advisory footnote */}
-      <div className="mt-2 pt-1.5 border-t border-[#242938] text-[9px] text-zinc-400 text-center font-mono">
+      <div className="mt-2 pt-1.5 border-t border-line text-[9px] text-zinc-400 text-center font-mono">
         {isColumn ? 'Satellite TROPOMI Column Density' : 'WHO / CPCB Regulatory Scale'}
       </div>
     </div>

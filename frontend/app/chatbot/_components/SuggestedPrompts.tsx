@@ -115,14 +115,14 @@ export default function SuggestedPrompts({
           className={`group flex items-center gap-2 px-4 py-2 rounded-xl border text-xs font-medium transition-all cursor-pointer shadow-sm select-none ${
             isOpen
               ? 'bg-blue-600/25 border-blue-500/80 text-blue-200 ring-1 ring-blue-500/30 shadow-blue-500/20'
-              : 'bg-[#141824] hover:bg-[#1c2233] border-[#2e3547] hover:border-blue-500/50 text-zinc-300 hover:text-white'
+              : 'bg-surface hover:bg-raised border-line-strong hover:border-blue-500/50 text-zinc-300 hover:text-fg'
           }`}
         >
           <Sparkles className={`w-3.5 h-3.5 ${isOpen ? 'text-amber-300' : 'text-amber-400'}`} />
           <span className="font-semibold tracking-wide">Preset Questions & Intelligence Inquiries</span>
           <span
             className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono font-semibold ${
-              isOpen ? 'bg-blue-500/30 text-blue-200' : 'bg-[#1e2433] text-zinc-400'
+              isOpen ? 'bg-blue-500/30 text-blue-200' : 'bg-raised text-zinc-400'
             }`}
           >
             {PRESET_QUERIES.length}
@@ -137,8 +137,8 @@ export default function SuggestedPrompts({
 
       {/* Structured preset questions card modal/dropdown */}
       {isOpen && (
-        <div className="mt-3 p-3.5 rounded-xl bg-[#11141d]/95 backdrop-blur-md border border-[#2e3547] shadow-2xl animate-in fade-in slide-in-from-top-2 duration-150 text-left">
-          <div className="flex items-center justify-between pb-2.5 mb-2.5 border-b border-[#222838]">
+        <div className="mt-3 p-3.5 rounded-xl bg-panel/95 backdrop-blur-md border border-line-strong shadow-2xl animate-in fade-in slide-in-from-top-2 duration-150 text-left">
+          <div className="flex items-center justify-between pb-2.5 mb-2.5 border-b border-line">
             <div className="flex items-center gap-1.5">
               <HelpCircle className="w-3.5 h-3.5 text-blue-400" />
               <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-300">
@@ -157,17 +157,17 @@ export default function SuggestedPrompts({
                   setIsOpen(false);
                   onSelect(item.query);
                 }}
-                className="flex items-start gap-2.5 p-2.5 rounded-lg bg-[#151926] hover:bg-[#1d2336] border border-[#252c3e] hover:border-blue-500/60 text-left transition-all cursor-pointer group shadow-sm"
+                className="flex items-start gap-2.5 p-2.5 rounded-lg bg-surface hover:bg-raised border border-line hover:border-blue-500/60 text-left transition-all cursor-pointer group shadow-sm"
               >
                 <div className="p-1.5 rounded-md bg-blue-600/15 border border-blue-500/25 text-blue-400 group-hover:bg-blue-600/30 group-hover:text-blue-300 group-hover:scale-105 shrink-0 transition-all">
                   {item.icon}
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-1 mb-0.5">
-                    <span className="font-medium text-xs text-zinc-200 group-hover:text-white transition-colors truncate">
+                    <span className="font-medium text-xs text-zinc-200 group-hover:text-fg transition-colors truncate">
                       {item.label}
                     </span>
-                    <span className="text-[9px] font-mono px-1 py-0.2 rounded bg-[#10131d] text-zinc-400 border border-[#242938] shrink-0">
+                    <span className="text-[9px] font-mono px-1 py-0.2 rounded bg-panel text-zinc-400 border border-line shrink-0">
                       {item.tag}
                     </span>
                   </div>

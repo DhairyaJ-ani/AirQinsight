@@ -1,0 +1,27 @@
+{
+  "mumbai": {
+    "bbox": [
+      72.77,
+      18.88,
+      73.12,
+      19.32
+    ],
+    "factor": 0.735,
+    "stations": 26,
+    "days": 288,
+    "first_day": "2025-03-17",
+    "last_day": "2026-11-21",
+    "validation": {
+      "design": "left-out stations in left-out periods (6 periods)",
+      "n": 5401,
+      "before": {
+        "rmse": 18.9,
+        "bias": 7.9
+      },
+      "after": {
+        "rmse": 16.8,
+        "bias": -0.5
+      }
+    }
+  }
+}

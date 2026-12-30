@@ -24,6 +24,7 @@ from ..config import PRETRAINED_SURFACE_MODEL, DispersionConfig
 from ..dispersion import AdvectionDiffusionSolver
 from ..export import HAZARD_BANDS
 from ..grid import GridSpec, upsample_bilinear
+from ..service import downscale_holdout
 
 log = logging.getLogger(__name__)
 
@@ -38,7 +39,7 @@ HOTSPOT_SMOOTH_PX = 2.0
 HOTSPOT_SEPARATION_PX = 10  # ~2.6 km between reported hotspots
 NEAR_STATION_KM = 6.0
 MIN_TREND_DAYS = 10
-FACTS_VERSION = 6  # bump when the facts change, to recompute cached analyses (2: satellite column, 3-4: anomalies)
+FACTS_VERSION = 9  # bump when the facts change, to recompute cached analyses (2: satellite column, 3-4: anomalies, 7: drivers, 8: ensemble, 9: calibration)
 
 
 def classify_status(area_mean: float, share_above_standard: float) -> str:
@@ -71,9 +72,10 @@ def _band_codes(values: np.ndarray) -> np.ndarray:
     return codes
 
 
-def _column(run_dir: Path, raw: np.ndarray | None, t: int) -> dict | None:
+def _column(run_dir: Path, raw: np.ndarray | None, t: int, cells: tuple[slice, slice]) -> dict | None:
     """The Sentinel-5P tropospheric NO2 column on the report day, in µmol/m² (the run's unit; ×1e-6 = mol/m²):
-    mean and highest of the clear (observed) pixels, and the area mean after cloud gap-filling."""
+    mean and highest of the clear (observed) pixels, and the area mean after cloud gap-filling. ``raw`` holds the
+    coarse pixels ``cells`` that touch the area."""
     if raw is None:
         return None
     raw = raw.astype(np.float64)
@@ -83,7 +85,7 @@ def _column(run_dir: Path, raw: np.ndarray | None, t: int) -> dict | None:
            "cloud_share": float(1 - observed.mean()), "filled_mean": None, "units": "umol m-2"}
     path = run_dir / "coarse_gapfilled.nc"
     if path.exists():
-        filled = xr.load_dataset(path, engine="h5netcdf")["no2"].isel(time=t).values.astype(np.float64)
+        filled = xr.load_dataset(path, engine="h5netcdf")["no2"].isel(time=t).values.astype(np.float64)[cells]
         out["filled_mean"] = round(float(np.nanmean(filled)), 2)
     return out
 
@@ -115,11 +117,32 @@ def _place_name(lat: float, lon: float, stations: pd.DataFrame | None) -> str:
     return f"{lat:.3f}°N, {lon:.3f}°E"
 
 
+def area_cells(grid: GridSpec, area: tuple[float, float, float, float] | None) -> tuple[slice, slice]:
+    """(rows, columns) of the cells whose centre lies in ``area`` (west, south, east, north); all without one."""
+    if area is None:
+        return slice(0, grid.height), slice(0, grid.width)
+    west, south, east, north = area
+    rows = np.flatnonzero((grid.y >= south) & (grid.y <= north))
+    cols = np.flatnonzero((grid.x >= west) & (grid.x <= east))
+    if not len(rows) or not len(cols):
+        raise ValueError("The requested area is not in this run")
+    return slice(int(rows[0]), int(rows[-1]) + 1), slice(int(cols[0]), int(cols[-1]) + 1)
+
+
+def _within(values: np.ndarray, cells: tuple[slice, slice]) -> np.ndarray:
+    """``values`` (..., rows, columns) with everything outside ``cells`` set to NaN."""
+    out = np.full(values.shape, np.nan)
+    out[(..., *cells)] = values[(..., *cells)]
+    return out
+
+
 def _share(mask: np.ndarray, valid: np.ndarray) -> float:
     return float(mask[valid].mean()) if valid.any() else 0.0
 
 
-def _hotspots(surface: np.ndarray, grid: GridSpec, static: xr.Dataset | None, stations, n: int = 3) -> list[dict]:
+def _hotspots(surface: np.ndarray, grid: GridSpec, static: xr.Dataset | None, stations, n: int = 3,
+              cells: tuple[slice, slice] = (slice(None), slice(None))) -> list[dict]:
+    """The highest places within ``cells``; their likely sources are judged against the whole map."""
     filled = np.where(np.isfinite(surface), surface, np.nanmean(surface))
     smooth = ndimage.gaussian_filter(filled, HOTSPOT_SMOOTH_PX)
     layers, pct = {}, {}
@@ -129,13 +152,14 @@ def _hotspots(surface: np.ndarray, grid: GridSpec, static: xr.Dataset | None, st
                 arr = np.nan_to_num(static[name].values.astype(np.float64), nan=0.0)
                 layers[name] = ndimage.gaussian_filter(arr, HOTSPOT_SMOOTH_PX)
                 pct[name] = (np.percentile(layers[name], 80), np.percentile(layers[name], 90))
-    out, work = [], smooth.copy()
+    out, work, inside = [], np.full(smooth.shape, -np.inf), _within(filled, cells)
+    work[cells] = smooth[cells]
     rows, cols = np.mgrid[0:grid.height, 0:grid.width]
     for rank in range(1, n + 1):
         r, c = np.unravel_index(int(np.argmax(work)), work.shape)
         if not np.isfinite(work[r, c]) or work[r, c] == -np.inf:
             break
-        window = filled[max(r - 2, 0):r + 3, max(c - 2, 0):c + 3]
+        window = inside[max(r - 2, 0):r + 3, max(c - 2, 0):c + 3]
         lat, lon = float(grid.y[r]), float(grid.x[c])
         sources = []
         if "road_density" in layers and layers["road_density"][r, c] >= pct["road_density"][0]:
@@ -147,18 +171,23 @@ def _hotspots(surface: np.ndarray, grid: GridSpec, static: xr.Dataset | None, st
                 and layers["ghsl_built"][r, c] >= pct["ghsl_built"][0]):
             sources.append("dense_urban")
         out.append({"rank": rank, "lat": round(lat, 4), "lon": round(lon, 4),
-                    "value": round(float(np.max(window)), 1), "band": band_key(float(np.max(window))),
+                    "value": round(float(np.nanmax(window)), 1), "band": band_key(float(np.nanmax(window))),
                     "near": _place_name(lat, lon, stations), "sources": sources or ["background"]})
         work[(rows - r) ** 2 + (cols - c) ** 2 <= HOTSPOT_SEPARATION_PX ** 2] = -np.inf
     return out
 
 
+def people_per_cell(static: xr.Dataset, grid: GridSpec) -> np.ndarray:
+    """Residents in each fine-grid cell, from the stored GHSL counts per 100 m cell."""
+    dx, dy = grid.pixel_size_m()
+    # GHSL marks no-data (open sea) as -200: count no one there.
+    return np.clip(np.nan_to_num(static["population"].values.astype(np.float64), nan=0.0), 0, None) * dx * dy / GHSL_CELL_M2
+
+
 def _population(surface: np.ndarray, grid: GridSpec, static: xr.Dataset | None) -> dict | None:
     if static is None or "population" not in static:
         return None
-    dx, dy = grid.pixel_size_m()
-    # GHSL marks no-data (open sea) as -200: count no one there.
-    people = np.clip(np.nan_to_num(static["population"].values.astype(np.float64), nan=0.0), 0, None) * dx * dy / GHSL_CELL_M2
+    people = people_per_cell(static, grid)
     valid = np.isfinite(surface)
     total = float(people[valid].sum())
     if total <= 0:
@@ -180,18 +209,19 @@ def _compass_index(deg: float) -> int:
 
 
 def _forecast(surface: np.ndarray, grid: GridSpec, coarse_day: xr.Dataset, factor: int,
-              current_share: float, current_max: float, hotspot_name: str | None) -> dict:
+              current_share: float, hotspot_name: str | None, cells: tuple[slice, slice]) -> dict:
+    """The air is moved over the whole map; the numbers are for ``cells``."""
     u = upsample_bilinear(coarse_day["u10"].values.astype(np.float64), factor)
     v = upsample_bilinear(coarse_day["v10"].values.astype(np.float64), factor)
     solver = AdvectionDiffusionSolver(grid, DispersionConfig(horizons_h=tuple(float(h) for h in FORECAST_HOURS)))
     fc = solver.forecast(surface, u, v)
-    valid = np.isfinite(surface)
+    valid = np.isfinite(surface[cells])
     horizons = []
     for h in FORECAST_HOURS:
-        f = fc.sel(horizon_h=float(h)).values
+        f = fc.sel(horizon_h=float(h)).values[cells]
         horizons.append({"hours": h, "mean": round(float(np.nanmean(f[valid])), 1), "max": round(float(np.nanmax(f[valid])), 1),
                          "share_above_naaqs": _share(f > NAAQS_24H, valid)})
-    um, vm = float(np.mean(u)), float(np.mean(v))
+    um, vm = float(np.mean(u[cells])), float(np.mean(v[cells]))
     wind_from = (math.degrees(math.atan2(-um, -vm)) + 360) % 360
     alerts = []
     exceed = [hz for hz in horizons if hz["share_above_naaqs"] >= 0.05]
@@ -281,8 +311,8 @@ MAX_ANOMALIES = 5
 
 
 def _anomalies(surface_all: xr.DataArray, t: int, grid: GridSpec, static: xr.Dataset | None, coarse: xr.Dataset,
-               stations) -> list[dict]:
-    """Places that break the guidelines or behave unusually on the report day, with likely reasons.
+               stations, cells: tuple[slice, slice] = (slice(None), slice(None))) -> list[dict]:
+    """Places within ``cells`` that break the guidelines or behave unusually on the report day, with likely reasons.
 
     * ``exceedance``: above the CPCB 24-h limit (80 µg/m³).
     * ``spike``: far above the place's own median of the previous ``BASELINE_DAYS`` days.
@@ -331,7 +361,8 @@ def _anomalies(surface_all: xr.DataArray, t: int, grid: GridSpec, static: xr.Dat
 
     # a built-up place is always above the greener land upwind of it (that is how the map is shaped), so
     # "against the flow" only qualifies places that also break the limit or are unusual for themselves
-    flagged = exceed | spike
+    flagged = np.zeros(valid.shape, bool)
+    flagged[cells] = (exceed | spike)[cells]
     if not flagged.any():
         return []
 
@@ -394,6 +425,16 @@ def _anomalies(surface_all: xr.DataArray, t: int, grid: GridSpec, static: xr.Dat
     return found[:MAX_ANOMALIES]
 
 
+def _ensemble(report: dict, date: str) -> dict | None:
+    """The run's downscaling ensemble: weights, accuracy on held-out days, and how far its models differ on ``date``."""
+    e = report.get("ensemble_downscaler")
+    if not e:
+        return None
+    return {"weights": e["weights"], "r2": round(float(e["temporal_holdout_ensemble"]["r2"]), 3),
+            "model_r2": {k: round(float(m["r2"]), 3) for k, m in e["model_holdouts"].items()},
+            "spread_pct": e["spread_pct_by_day"][date]}
+
+
 def _pretrained_accuracy() -> dict:
     path = PRETRAINED_SURFACE_MODEL.with_name(PRETRAINED_SURFACE_MODEL.stem + "_report.json")
     try:
@@ -416,11 +457,21 @@ def _section(name: str, fn, default):
         return default
 
 
-def analyse_run(run_dir: str | Path, date: str, area_name: str) -> dict:
+def analyse_run(run_dir: str | Path, date: str, area_name: str,
+                area: tuple[float, float, float, float] | None = None) -> dict:
     """All report facts for ``date`` from one pipeline run directory, cached in the run directory (the
-    24-hour dispersion forecast takes a few seconds; reports must come back within ~15 s)."""
+    24-hour dispersion forecast takes a few seconds; reports must come back within ~15 s). With ``area`` (west,
+    south, east, north) every number is for the part of the run inside it."""
     run_dir = Path(run_dir)
-    cache = run_dir / f"report_facts_v{FACTS_VERSION}_{pd.Timestamp(date).date()}.pkl"
+    part = ""
+    if area is not None:
+        area = tuple(round(float(v), 3) for v in area)
+        west, south, east, north = GridSpec(**json.loads((run_dir / "report.json").read_text())["grids"]["fine"]).bbox
+        if area[0] <= west + 1e-6 and area[1] <= south + 1e-6 and area[2] >= east - 1e-6 and area[3] >= north - 1e-6:
+            area = None  # the whole run
+        else:
+            part = "_" + "_".join(f"{v:.3f}" for v in area)
+    cache = run_dir / f"report_facts_v{FACTS_VERSION}_{pd.Timestamp(date).date()}{part}.pkl"
     facts = None
     if cache.exists():
         try:
@@ -428,7 +479,7 @@ def analyse_run(run_dir: str | Path, date: str, area_name: str) -> dict:
         except Exception:  # noqa: BLE001 - unreadable cache: recompute
             log.warning("Ignoring unreadable facts cache %s", cache)
     if facts is None:
-        facts = _compute_facts(run_dir, date)
+        facts = _compute_facts(run_dir, date, area=area)
         try:
             cache.write_bytes(pickle.dumps(facts))
         except OSError:
@@ -451,11 +502,25 @@ def _flight_plans(run_dir: Path, facts: dict) -> list[dict]:
 
     static_path = run_dir / "static_fine.nc"
     static = xr.load_dataset(static_path, engine="h5netcdf") if static_path.exists() else None
+    grid = GridSpec(**json.loads((run_dir / "report.json").read_text())["grids"]["fine"])
     latest = (facts.get("haze") or {}).get("latest")
-    return plans_for(facts, static, facts.get("grid"), latest)
+    return plans_for(facts, static, grid, latest)
 
 
-def _compute_facts(run_dir: Path, date: str, area_name: str = "") -> dict:
+def _drivers(run_dir: Path, date: str, area: tuple[float, float, float, float] | None) -> dict | None:
+    """SHAP drivers of the model's estimate at each hotspot; None when this map cannot be explained."""
+    from ..xai.surface_shap import explain_hotspots  # imports this module
+
+    try:
+        explained = explain_hotspots(run_dir, date, area)
+    except LookupError as exc:
+        log.info("No drivers for %s: %s", run_dir.name, exc)
+        return None
+    return {k: explained[k] for k in ("base_value", "hotspots")}
+
+
+def _compute_facts(run_dir: Path, date: str, area_name: str = "",
+                   area: tuple[float, float, float, float] | None = None) -> dict:
     report, surface_all, coarse, static = _load_run(run_dir)
     grid = GridSpec(**report["grids"]["fine"])
     factor = int(report["config"]["refine_factor"])
@@ -464,7 +529,12 @@ def _compute_facts(run_dir: Path, date: str, area_name: str = "") -> dict:
     if day not in dates:
         raise ValueError(f"{day.date()} is not in this run ({dates[0].date()}..{dates[-1].date()})")
     t = int(dates.get_loc(day))
-    surface = surface_all.isel(time=t).values.astype(np.float64)
+    # maps keep the run's full size, so that what blows in and what is usual around the area still count
+    cells = area_cells(grid, area)
+    coarse_cells = tuple(slice(c.start // factor, -(-c.stop // factor)) for c in cells)
+    whole = surface_all.isel(time=t).values.astype(np.float64)
+    surface = _within(whole, cells)
+    daily = surface_all.values[(..., *cells)]
     valid = np.isfinite(surface)
     stations = _stations()
 
@@ -473,16 +543,16 @@ def _compute_facts(run_dir: Path, date: str, area_name: str = "") -> dict:
     share_who = _share(surface > WHO_24H, valid)
     codes = _band_codes(np.where(valid, surface, -1.0))
     r, c = np.unravel_index(int(np.nanargmax(surface)), surface.shape)
-    window_mean = float(np.nanmean(surface_all.values))
+    window_mean = float(np.nanmean(daily))
     status = classify_status(area_mean, share_naaqs)
-    hotspots = _section("hotspots", lambda: _hotspots(surface, grid, static, stations), [])
+    hotspots = _section("hotspots", lambda: _hotspots(whole, grid, static, stations, cells=cells), [])
 
     coarse_day = coarse.isel(time=t)
-    forecast = _section("forecast", lambda: _forecast(surface, grid, coarse_day, factor, share_naaqs,
-                                                      float(np.nanmax(surface)), hotspots[0]["near"] if hotspots else None),
+    forecast = _section("forecast", lambda: _forecast(whole, grid, coarse_day, factor, share_naaqs,
+                                                      hotspots[0]["near"] if hotspots else None, cells),
                         dict(NO_FORECAST))
 
-    daily_mean = np.array([float(np.nanmean(surface_all.isel(time=i).values)) for i in range(len(dates))])
+    daily_mean = np.array([float(np.nanmean(daily[i])) for i in range(len(dates))])
     weather = {}
     if "blh" in coarse:
         weather["blh"] = coarse["blh"].mean(dim=("y", "x")).values.astype(np.float64)
@@ -493,12 +563,15 @@ def _compute_facts(run_dir: Path, date: str, area_name: str = "") -> dict:
             weather[name] = coarse[name].mean(dim=("y", "x")).values.astype(np.float64)
     trend = _section("trend", lambda: weather_adjusted_trend(dates, daily_mean, weather, t), None)
 
-    raw_no2 = coarse["no2"].isel(time=t).values if "no2" in coarse else None
-    column = _section("column", lambda: _column(run_dir, raw_no2, t), None)
-    anomalies = _section("anomalies", lambda: _anomalies(surface_all, t, grid, static, coarse, stations), [])
+    raw_no2 = coarse["no2"].isel(time=t).values[coarse_cells] if "no2" in coarse else None
+    column = _section("column", lambda: _column(run_dir, raw_no2, t, coarse_cells), None)
+    anomalies = _section("anomalies", lambda: _anomalies(surface_all, t, grid, static, coarse, stations, cells), [])
+    rows, cols = cells
+    part = GridSpec(grid.west + cols.start * grid.res, grid.north - rows.start * grid.res, grid.res,
+                    cols.stop - cols.start, rows.stop - rows.start, grid.crs)
     return {
-        "area": {"name": area_name, "bbox": [round(v, 3) for v in grid.bbox],
-                 "centre": [round((grid.south + grid.north) / 2, 3), round((grid.west + grid.east) / 2, 3)]},
+        "area": {"name": area_name, "bbox": [round(v, 3) for v in part.bbox],
+                 "centre": [round((part.south + part.north) / 2, 3), round((part.west + part.east) / 2, 3)]},
         "date": str(day.date()),
         "window": {"start": str(dates[0].date()), "end": str(dates[-1].date()), "days": len(dates)},
         "standards": {"naaqs_24h": NAAQS_24H, "naaqs_annual": NAAQS_ANNUAL, "who_24h": WHO_24H, "hazardous": HAZARDOUS},
@@ -519,12 +592,15 @@ def _compute_facts(run_dir: Path, date: str, area_name: str = "") -> dict:
         "window_stats": {"mean": round(window_mean, 1),
                          "pct_vs_annual": round((window_mean - NAAQS_ANNUAL) / NAAQS_ANNUAL * 100, 1)},
         "hotspots": hotspots,
+        "drivers": _section("drivers", lambda: _drivers(run_dir, str(day.date()), area), None),
         "population": _section("population", lambda: _population(surface, grid, static), None),
         "forecast": forecast,
         "trend": trend,
         "model": {
             "gapfill_r2": round(float(report["gapfill_holdout"]["all"]["r2"]), 2),
-            "downscale_r2": round(float(report["downscaler"]["temporal_holdout_coarse"]["r2"]), 2),
+            "downscale_r2": round(float(downscale_holdout(report)["r2"]), 2),
+            "ensemble": _ensemble(report, str(day.date())),
+            "calibration": report.get("pretrained_surface_model", {}).get("calibration"),
             **_pretrained_accuracy(),
         },
         "column": column,
@@ -534,10 +610,10 @@ def _compute_facts(run_dir: Path, date: str, area_name: str = "") -> dict:
             "cloudy_share_day": float(np.isnan(raw_no2).mean()) if raw_no2 is not None else None,
             "resolution_m": round(grid.res * 111_320 * math.cos(math.radians((grid.south + grid.north) / 2))),
         },
-        "surface_map": surface,  # for the PDF figure; removed before JSON / LLM use
+        "surface_map": surface[cells],  # for the PDF figure; removed before JSON / LLM use
         # open water (negative NDVI) is shown muted on the map
-        "water_mask": (np.nan_to_num(static["ndvi"].values, nan=1.0) < 0.0) if static is not None and "ndvi" in static else None,
-        "grid": grid,
+        "water_mask": (np.nan_to_num(static["ndvi"].values[cells], nan=1.0) < 0.0) if static is not None and "ndvi" in static else None,
+        "grid": part,
     }
 
 

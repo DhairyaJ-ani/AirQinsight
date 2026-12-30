@@ -1,6 +1,7 @@
 'use client';
 
 import { Map, setWorkerUrl, type CustomRenderMethodInput } from 'maplibre-gl'
+import { currentTheme } from '@/lib/theme';
 import 'maplibre-gl/dist/maplibre-gl.css'
 
 setWorkerUrl('/maplibre/maplibre-gl-worker.mjs')
@@ -154,7 +155,7 @@ export default function MapContainer() {
 
     const map = new Map({
       container: containerRef.current,
-      style: 'https://tiles.openfreemap.org/styles/liberty',
+      style: `https://tiles.openfreemap.org/styles/${currentTheme() === 'light' ? 'liberty' : 'dark'}`,
       center: MAP_CENTER,
       zoom: MAP_ZOOM,
       attributionControl: { compact: true },
@@ -244,7 +245,7 @@ export default function MapContainer() {
 
   // ── Render ────────────────────────────────────────────────────────────────
   return (
-    <div className="relative w-screen h-screen overflow-hidden bg-[#0d0f15]">
+    <div className="relative w-screen h-screen overflow-hidden bg-core">
       {/* Auth error banner */}
       {authError && (
         <div className="absolute top-4 left-1/2 -translate-x-1/2 z-50 bg-amber-900/80 backdrop-blur
@@ -254,7 +255,7 @@ export default function MapContainer() {
       )}
 
       {/* Map container */}
-      <div ref={containerRef} className="absolute inset-0" />
+      <div ref={containerRef} className="absolute inset-0 w-full h-full" />
 
       {/* Wind canvas + NO₂ bitmap (mounted only after map is ready) */}
       {mapReady && (

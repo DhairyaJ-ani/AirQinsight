@@ -70,12 +70,12 @@ export default function TransboundaryPanel({
   return (
     <div
       // side sheet: full height on the right, 440 px wide (the page keeps the globe and controls beside it)
-      className="absolute inset-x-2 top-2 bottom-2 sm:inset-x-auto sm:right-4 sm:top-4 sm:bottom-4 sm:w-[440px] z-40 flex flex-col rounded-2xl bg-[#0c101a]/95 border border-[#2b354f] backdrop-blur-2xl shadow-2xl text-xs text-zinc-200 overflow-hidden animate-in fade-in slide-in-from-right-4 duration-300"
+      className="absolute inset-x-2 top-2 bottom-2 sm:inset-x-auto sm:right-4 sm:top-4 sm:bottom-4 sm:w-[440px] z-40 flex flex-col rounded-2xl bg-core/95 border border-line-strong backdrop-blur-2xl shadow-2xl text-xs text-zinc-200 overflow-hidden animate-in fade-in slide-in-from-right-4 duration-300"
       role="region"
       aria-label="CAQM Transboundary Atmospheric NO2 Flux Analysis"
     >
       {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3 border-b border-[#1f2940] bg-[#111726]/90">
+      <div className="flex items-center justify-between px-4 py-3 border-b border-line bg-surface/90">
         <div className="flex items-center gap-2.5">
           <div className="p-2 rounded-xl bg-sky-500/15 border border-sky-500/30 text-sky-400">
             <Gavel className="w-4 h-4" />
@@ -105,7 +105,7 @@ export default function TransboundaryPanel({
       </div>
 
       {/* 4 Airshed Region Switcher + Legal Tab */}
-      <div className="flex items-center border-b border-[#1f2940] bg-[#0e1320]/80 px-2 py-1.5 gap-1 text-[11px] overflow-x-auto scrollbar-none">
+      <div className="flex items-center border-b border-line bg-panel/80 px-2 py-1.5 gap-1 text-[11px] overflow-x-auto scrollbar-none">
         {REGION_TABS.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeRegion === tab.id;
@@ -139,14 +139,14 @@ export default function TransboundaryPanel({
         {activeRegion !== 'legal' && summary && (
           <>
             {/* Primary Airshed Headline & Attribution Card */}
-            <div className="p-3.5 rounded-xl bg-gradient-to-br from-sky-950/40 via-[#10192e] to-[#0c1322] border border-sky-500/30 shadow-inner space-y-2.5">
+            <div className="p-3.5 rounded-xl bg-gradient-to-br from-sky-950/40 via-surface to-panel border border-sky-500/30 shadow-inner space-y-2.5">
               <div className="flex items-start justify-between gap-3">
                 <div className="space-y-1">
                   <div className="flex items-center gap-1.5 text-sky-400 text-[10px] font-semibold uppercase tracking-wider">
                     <ShieldAlert className="w-3.5 h-3.5" />
                     Whose Pollution Is It?
                   </div>
-                  <h3 className="text-base sm:text-lg font-bold text-white tracking-tight leading-snug">
+                  <h3 className="text-base sm:text-lg font-bold text-fg tracking-tight leading-snug">
                     {summary.headline}
                   </h3>
                 </div>
@@ -161,7 +161,7 @@ export default function TransboundaryPanel({
               </div>
 
               {/* Focus Airshed Button */}
-              <div className="pt-1 flex items-center justify-between border-t border-[#1e2a44]">
+              <div className="pt-1 flex items-center justify-between border-t border-line">
                 <p className="text-[11px] text-zinc-400 leading-relaxed pr-2">
                   Atmospheric flux line integral across border transects.
                 </p>
@@ -180,7 +180,7 @@ export default function TransboundaryPanel({
 
             {/* Mass Balance Summary Cards */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              <div className="p-2.5 rounded-lg bg-[#111728] border border-[#232f48] text-center">
+              <div className="p-2.5 rounded-lg bg-surface border border-line text-center">
                 <div className="flex items-center justify-center gap-1 text-emerald-400 text-[10px] font-medium mb-1">
                   <ArrowDownRight className="w-3 h-3" /> Inflow
                 </div>
@@ -190,7 +190,7 @@ export default function TransboundaryPanel({
                 <div className="text-[9px] text-zinc-400">tonnes / day</div>
               </div>
 
-              <div className="p-2.5 rounded-lg bg-[#111728] border border-[#232f48] text-center">
+              <div className="p-2.5 rounded-lg bg-surface border border-line text-center">
                 <div className="flex items-center justify-center gap-1 text-rose-400 text-[10px] font-medium mb-1">
                   <ArrowUpRight className="w-3 h-3" /> Outflow
                 </div>
@@ -200,7 +200,7 @@ export default function TransboundaryPanel({
                 <div className="text-[9px] text-zinc-400">tonnes / day</div>
               </div>
 
-              <div className="p-2.5 rounded-lg bg-[#111728] border border-[#232f48] text-center">
+              <div className="p-2.5 rounded-lg bg-surface border border-line text-center">
                 <div className="flex items-center justify-center gap-1 text-sky-400 text-[10px] font-medium mb-1">
                   <Wind className="w-3 h-3" /> Net Flux
                 </div>
@@ -212,7 +212,7 @@ export default function TransboundaryPanel({
                 </div>
               </div>
 
-              <div className="p-2.5 rounded-lg bg-[#111728] border border-[#232f48] text-center">
+              <div className="p-2.5 rounded-lg bg-surface border border-line text-center">
                 <div className="flex items-center justify-center gap-1 text-purple-400 text-[10px] font-medium mb-1">
                   <Globe className="w-3 h-3" /> Airshed Mass
                 </div>
@@ -246,7 +246,7 @@ export default function TransboundaryPanel({
                     return (
                       <div
                         key={gw.id}
-                        className="p-2.5 rounded-xl bg-[#101627] border border-[#23314f] hover:border-sky-500/50 transition-all flex flex-col justify-between space-y-1.5"
+                        className="p-2.5 rounded-xl bg-surface border border-line-strong hover:border-sky-500/50 transition-all flex flex-col justify-between space-y-1.5"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div>
@@ -268,7 +268,7 @@ export default function TransboundaryPanel({
                           {gw.description}
                         </p>
 
-                        <div className="pt-1 flex items-center justify-between border-t border-[#18233a] text-[10px]">
+                        <div className="pt-1 flex items-center justify-between border-t border-line text-[10px]">
                           <span className="text-zinc-500 font-mono">
                             {gw.mean_no2_umol_m2 ? `${gw.mean_no2_umol_m2} µmol/m²` : ''}
                             {gw.wind_speed_ms ? ` · ${gw.wind_speed_ms} m/s` : ''}
@@ -300,19 +300,19 @@ export default function TransboundaryPanel({
                 </span>
               </div>
 
-              <div className="rounded-xl border border-[#232f48] overflow-hidden bg-[#0d121f]">
+              <div className="rounded-xl border border-line overflow-hidden bg-panel">
                 <table className="w-full text-left border-collapse text-[11px]">
                   <thead>
-                    <tr className="border-b border-[#232f48] bg-[#141b2d] text-zinc-400 font-mono text-[10px]">
+                    <tr className="border-b border-line bg-surface text-zinc-400 font-mono text-[10px]">
                       <th className="py-2 px-3 font-medium">Upwind Jurisdiction</th>
                       <th className="py-2 px-2 font-medium">Corridor / Landmarks</th>
                       <th className="py-2 px-2 text-right font-medium">Inflow (t/d)</th>
                       <th className="py-2 px-3 text-right font-medium">Share</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#1e273c]">
+                  <tbody className="divide-y divide-line">
                     {corridors.map((c) => (
-                      <tr key={c.id} className="hover:bg-[#151e33] transition-colors">
+                      <tr key={c.id} className="hover:bg-raised transition-colors">
                         <td className="py-2.5 px-3 font-semibold text-zinc-100">
                           <div>{c.from_jurisdiction}</div>
                           <div className="text-[9px] text-zinc-400 font-normal font-mono">
@@ -346,7 +346,7 @@ export default function TransboundaryPanel({
         {/* Legal Evidence Brief Tab */}
         {activeRegion === 'legal' && (
           <div className="space-y-3">
-            <div className="p-3.5 rounded-xl bg-[#111728] border border-[#232f48] space-y-2.5">
+            <div className="p-3.5 rounded-xl bg-surface border border-line space-y-2.5">
               <div className="flex items-center justify-between">
                 <div>
                   <span className="font-semibold text-zinc-100 text-xs">
@@ -365,7 +365,7 @@ export default function TransboundaryPanel({
                   {copied ? 'Copied' : 'Copy Brief'}
                 </button>
               </div>
-              <pre className="p-3.5 rounded-lg bg-[#090d16] border border-[#1a2336] font-mono text-[10px] text-zinc-200 whitespace-pre-wrap leading-relaxed overflow-x-auto max-h-96">
+              <pre className="p-3.5 rounded-lg bg-core border border-line font-mono text-[10px] text-zinc-200 whitespace-pre-wrap leading-relaxed overflow-x-auto max-h-96">
                 {brief}
               </pre>
             </div>
@@ -378,7 +378,7 @@ export default function TransboundaryPanel({
       </div>
 
       {/* Footer */}
-      <div className="px-4 py-2.5 bg-[#0f1422] border-t border-[#1f2940] flex items-center justify-between text-[10px] text-zinc-500">
+      <div className="px-4 py-2.5 bg-panel border-t border-line flex items-center justify-between text-[10px] text-zinc-500">
         <div className="flex items-center gap-1.5">
           <Info className="w-3.5 h-3.5 text-sky-400" />
           <span>Calculated on active 24-hour observation cycle</span>

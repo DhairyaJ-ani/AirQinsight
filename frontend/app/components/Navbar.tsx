@@ -19,6 +19,7 @@ import {
   Radio,
   Globe2,
 } from 'lucide-react';
+import ThemeToggle from './ThemeToggle';
 import { useAuth } from '@/lib/auth-context';
 
 export default function Navbar() {
@@ -59,7 +60,7 @@ export default function Navbar() {
   }, [displayName]);
 
   return (
-    <header className="h-14 w-full bg-[#11141d] border-b border-[#242938] shrink-0 z-40 select-none px-3 sm:px-5 flex items-center justify-between">
+    <header className="h-14 w-full bg-panel border-b border-line shrink-0 z-40 select-none px-3 sm:px-5 flex items-center justify-between">
       {/* Left: Branding & Main Navigation */}
       <div className="flex items-center gap-6">
         {/* Brand Link */}
@@ -72,14 +73,14 @@ export default function Navbar() {
           </div>
           <div className="flex flex-col">
             <div className="flex items-center gap-1.5 leading-tight">
-              <span className="font-bold text-sm tracking-wide text-white group-hover:text-blue-200 transition-colors">
+              <span className="font-bold text-sm tracking-wide text-fg group-hover:text-blue-200 transition-colors">
                 AirQ Insight
               </span>
-              <span className="text-[10px] uppercase font-mono px-1 py-0.2 bg-blue-500/20 text-blue-400 border border-blue-500/30 rounded font-semibold">
+              <span className="hidden sm:inline text-[10px] uppercase font-mono px-1 py-0.2 bg-blue-500/20 text-blue-400 border border-blue-500/30 rounded font-semibold">
                 GEO-INTEL
               </span>
             </div>
-            <span className="text-[10px] text-[#9da5b7] hidden sm:inline leading-tight">
+            <span className="text-[10px] text-fg-muted hidden sm:inline leading-tight">
               Satellite Air Quality Intelligence
             </span>
           </div>
@@ -92,7 +93,7 @@ export default function Navbar() {
             className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
               pathname === '/'
                 ? 'bg-blue-600/20 text-blue-300 border border-blue-500/40'
-                : 'text-zinc-400 hover:text-zinc-200 hover:bg-[#1b202e]'
+                : 'text-zinc-400 hover:text-zinc-200 hover:bg-raised'
             }`}
           >
             <MapIcon className="w-3.5 h-3.5" />
@@ -104,7 +105,7 @@ export default function Navbar() {
             className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
               pathname === '/upload'
                 ? 'bg-blue-600/20 text-blue-300 border border-blue-500/40'
-                : 'text-zinc-400 hover:text-zinc-200 hover:bg-[#1b202e]'
+                : 'text-zinc-400 hover:text-zinc-200 hover:bg-raised'
             }`}
           >
             <UploadCloud className="w-3.5 h-3.5" />
@@ -116,7 +117,7 @@ export default function Navbar() {
             className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
               pathname === '/visualization'
                 ? 'bg-blue-600/20 text-blue-300 border border-blue-500/40'
-                : 'text-zinc-400 hover:text-zinc-200 hover:bg-[#1b202e]'
+                : 'text-zinc-400 hover:text-zinc-200 hover:bg-raised'
             }`}
           >
             <Activity className="w-3.5 h-3.5" />
@@ -128,7 +129,7 @@ export default function Navbar() {
             className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
               pathname === '/simulator'
                 ? 'bg-blue-600/20 text-blue-300 border border-blue-500/40'
-                : 'text-zinc-400 hover:text-zinc-200 hover:bg-[#1b202e]'
+                : 'text-zinc-400 hover:text-zinc-200 hover:bg-raised'
             }`}
           >
             <Sliders className="w-3.5 h-3.5" />
@@ -140,7 +141,7 @@ export default function Navbar() {
             className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
               pathname === '/reports'
                 ? 'bg-blue-600/20 text-blue-300 border border-blue-500/40'
-                : 'text-zinc-400 hover:text-zinc-200 hover:bg-[#1b202e]'
+                : 'text-zinc-400 hover:text-zinc-200 hover:bg-raised'
             }`}
           >
             <FileText className="w-3.5 h-3.5" />
@@ -152,7 +153,7 @@ export default function Navbar() {
             className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
               pathname === '/chatbot'
                 ? 'bg-blue-600/20 text-blue-300 border border-blue-500/40'
-                : 'text-zinc-400 hover:text-zinc-200 hover:bg-[#1b202e]'
+                : 'text-zinc-400 hover:text-zinc-200 hover:bg-raised'
             }`}
           >
             <Bot className="w-3.5 h-3.5" />
@@ -164,7 +165,7 @@ export default function Navbar() {
             className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
               pathname === '/swarm'
                 ? 'bg-blue-600/20 text-blue-300 border border-blue-500/40'
-                : 'text-zinc-400 hover:text-zinc-200 hover:bg-[#1b202e]'
+                : 'text-zinc-400 hover:text-zinc-200 hover:bg-raised'
             }`}
           >
             <Globe2 className="w-3.5 h-3.5 text-cyan-400" />
@@ -175,9 +176,10 @@ export default function Navbar() {
 
       {/* Right: Auth Controls (Login/Signup OR User Account Menu) */}
       <div className="flex items-center gap-3">
+        <ThemeToggle />
         {isLoading ? (
           /* Neutral Skeleton Loader while checking initial session */
-          <div className="flex items-center gap-2 h-8 px-3 rounded-lg bg-[#141721] border border-[#242938] animate-pulse">
+          <div className="flex items-center gap-2 h-8 px-3 rounded-lg bg-surface border border-line animate-pulse">
             <div className="w-5 h-5 rounded-full bg-zinc-800" />
             <div className="w-16 h-3 rounded bg-zinc-800 hidden sm:block" />
           </div>
@@ -186,7 +188,7 @@ export default function Navbar() {
           <div className="flex items-center gap-2">
             <Link
               href="/login"
-              className="px-3 py-1.5 rounded-lg border border-[#242938] hover:border-zinc-500 bg-[#161a26] hover:bg-[#1c2233] text-xs font-medium text-zinc-200 transition-colors focus:outline-none focus:ring-1 focus:ring-blue-500"
+              className="px-3 py-1.5 rounded-lg border border-line hover:border-zinc-500 bg-surface hover:bg-raised text-xs font-medium text-zinc-200 transition-colors focus:outline-none focus:ring-1 focus:ring-blue-500"
             >
               Login
             </Link>
@@ -204,7 +206,7 @@ export default function Navbar() {
               onClick={() => setIsDropdownOpen((prev) => !prev)}
               aria-expanded={isDropdownOpen}
               aria-haspopup="true"
-              className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[#141721] border border-[#242938] hover:border-[#3b4257] hover:bg-[#1b202e] text-left transition-colors cursor-pointer focus:outline-none focus:ring-1 focus:ring-blue-500"
+              className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-surface border border-line hover:border-line-strong hover:bg-raised text-left transition-colors cursor-pointer focus:outline-none focus:ring-1 focus:ring-blue-500"
             >
               {/* Avatar Pill */}
               <div className="w-6 h-6 rounded-full bg-blue-600/30 border border-blue-500/40 text-blue-300 font-semibold text-[11px] flex items-center justify-center shrink-0">
@@ -237,25 +239,25 @@ export default function Navbar() {
 
             {/* Account Dropdown Menu */}
             {isDropdownOpen && (
-              <div className="absolute right-0 mt-2 w-64 bg-[#141721] border border-[#2e3547] rounded-xl shadow-2xl overflow-hidden z-50 py-1 backdrop-blur-md">
+              <div className="absolute right-0 mt-2 w-64 bg-surface border border-line-strong rounded-xl shadow-2xl overflow-hidden z-50 py-1 backdrop-blur-md">
                 {/* User Details Header */}
-                <div className="px-4 py-3 border-b border-[#242938] bg-[#0f121a]">
+                <div className="px-4 py-3 border-b border-line bg-panel">
                   <div className="flex items-center gap-2.5 mb-1.5">
                     <div className="w-8 h-8 rounded-full bg-blue-600/20 border border-blue-500/40 text-blue-300 font-bold text-xs flex items-center justify-center shrink-0">
                       {initials}
                     </div>
                     <div className="overflow-hidden">
-                      <div className="text-xs font-semibold text-white truncate">
+                      <div className="text-xs font-semibold text-fg truncate">
                         {displayName}
                       </div>
-                      <div className="text-[11px] text-[#9da5b7] font-mono truncate">
+                      <div className="text-[11px] text-fg-muted font-mono truncate">
                         {email}
                       </div>
                     </div>
                   </div>
 
                   {/* Role indicator */}
-                  <div className="mt-2 pt-2 border-t border-[#1e2333] flex items-center justify-between text-[11px]">
+                  <div className="mt-2 pt-2 border-t border-line flex items-center justify-between text-[11px]">
                     <span className="text-zinc-400">Assigned Role:</span>
                     <span
                       className={`font-semibold px-2 py-0.5 rounded text-[10px] uppercase font-mono ${
@@ -270,11 +272,11 @@ export default function Navbar() {
                 </div>
 
                 {/* Quick Navigation Links */}
-                <div className="py-1 border-b border-[#242938]">
+                <div className="py-1 border-b border-line">
                   <Link
                     href="/"
                     onClick={() => setIsDropdownOpen(false)}
-                    className="w-full px-4 py-2 text-xs text-zinc-300 hover:text-white hover:bg-[#1c2233] flex items-center gap-2.5 transition-colors"
+                    className="w-full px-4 py-2 text-xs text-zinc-300 hover:text-fg hover:bg-raised flex items-center gap-2.5 transition-colors"
                   >
                     <MapIcon className="w-3.5 h-3.5 text-blue-400" />
                     <span>Geospatial Map</span>
@@ -282,7 +284,7 @@ export default function Navbar() {
                   <Link
                     href="/upload"
                     onClick={() => setIsDropdownOpen(false)}
-                    className="w-full px-4 py-2 text-xs text-zinc-300 hover:text-white hover:bg-[#1c2233] flex items-center gap-2.5 transition-colors"
+                    className="w-full px-4 py-2 text-xs text-zinc-300 hover:text-fg hover:bg-raised flex items-center gap-2.5 transition-colors"
                   >
                     <UploadCloud className="w-3.5 h-3.5 text-blue-400" />
                     <span>Model Upload & Clean</span>
@@ -307,7 +309,7 @@ export default function Navbar() {
         {/* Mobile Hamburger Button */}
         <button
           onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-          className="md:hidden p-1.5 rounded-lg border border-[#242938] bg-[#141721] text-zinc-400 hover:text-zinc-200"
+          className="md:hidden p-1.5 rounded-lg border border-line bg-surface text-zinc-400 hover:text-zinc-200"
           aria-label="Toggle navigation menu"
         >
           {isMobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -316,7 +318,7 @@ export default function Navbar() {
 
       {/* Mobile Drawer Menu */}
       {isMobileMenuOpen && (
-        <div className="md:hidden absolute top-14 left-0 w-full bg-[#11141d] border-b border-[#242938] shadow-2xl p-4 space-y-3 z-50">
+        <div className="md:hidden absolute top-14 left-0 w-full bg-panel border-b border-line shadow-2xl p-4 space-y-3 z-50">
           <nav className="flex flex-col space-y-1">
             <Link
               href="/"
@@ -324,7 +326,7 @@ export default function Navbar() {
               className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium ${
                 pathname === '/'
                   ? 'bg-blue-600/20 text-blue-300 border border-blue-500/40'
-                  : 'text-zinc-300 hover:bg-[#1b202e]'
+                  : 'text-zinc-300 hover:bg-raised'
               }`}
             >
               <MapIcon className="w-4 h-4 text-blue-400" />
@@ -337,7 +339,7 @@ export default function Navbar() {
               className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium ${
                 pathname === '/upload'
                   ? 'bg-blue-600/20 text-blue-300 border border-blue-500/40'
-                  : 'text-zinc-300 hover:bg-[#1b202e]'
+                  : 'text-zinc-300 hover:bg-raised'
               }`}
             >
               <UploadCloud className="w-4 h-4 text-blue-400" />
@@ -350,7 +352,7 @@ export default function Navbar() {
               className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium ${
                 pathname === '/visualization'
                   ? 'bg-blue-600/20 text-blue-300 border border-blue-500/40'
-                  : 'text-zinc-300 hover:bg-[#1b202e]'
+                  : 'text-zinc-300 hover:bg-raised'
               }`}
             >
               <Activity className="w-4 h-4 text-blue-400" />
@@ -363,7 +365,7 @@ export default function Navbar() {
               className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium ${
                 pathname === '/simulator'
                   ? 'bg-blue-600/20 text-blue-300 border border-blue-500/40'
-                  : 'text-zinc-300 hover:bg-[#1b202e]'
+                  : 'text-zinc-300 hover:bg-raised'
               }`}
             >
               <Sliders className="w-4 h-4 text-blue-400" />
@@ -376,7 +378,7 @@ export default function Navbar() {
               className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium ${
                 pathname === '/reports'
                   ? 'bg-blue-600/20 text-blue-300 border border-blue-500/40'
-                  : 'text-zinc-300 hover:bg-[#1b202e]'
+                  : 'text-zinc-300 hover:bg-raised'
               }`}
             >
               <FileText className="w-4 h-4 text-blue-400" />
@@ -389,7 +391,7 @@ export default function Navbar() {
               className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium ${
                 pathname === '/chatbot'
                   ? 'bg-blue-600/20 text-blue-300 border border-blue-500/40'
-                  : 'text-zinc-300 hover:bg-[#1b202e]'
+                  : 'text-zinc-300 hover:bg-raised'
               }`}
             >
               <Bot className="w-4 h-4 text-blue-400" />
@@ -402,7 +404,7 @@ export default function Navbar() {
               className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium ${
                 pathname === '/swarm'
                   ? 'bg-blue-600/20 text-blue-300 border border-blue-500/40'
-                  : 'text-zinc-300 hover:bg-[#1b202e]'
+                  : 'text-zinc-300 hover:bg-raised'
               }`}
             >
               <Globe2 className="w-4 h-4 text-cyan-400" />
@@ -411,11 +413,11 @@ export default function Navbar() {
           </nav>
 
           {!isLoading && !isAuthenticated && (
-            <div className="pt-2 border-t border-[#242938] flex flex-col gap-2">
+            <div className="pt-2 border-t border-line flex flex-col gap-2">
               <Link
                 href="/login"
                 onClick={() => setIsMobileMenuOpen(false)}
-                className="w-full py-2 text-center rounded-lg border border-[#242938] bg-[#161a26] text-xs font-medium text-zinc-200"
+                className="w-full py-2 text-center rounded-lg border border-line bg-surface text-xs font-medium text-zinc-200"
               >
                 Login
               </Link>

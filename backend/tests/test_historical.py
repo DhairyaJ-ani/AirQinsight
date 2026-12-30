@@ -185,5 +185,22 @@ async def test_specialist_agent_xai_pollutant_propagation():
     assert xai["pollutant"] == "pm25"
     assert "model_used" in xai
     assert any("pm25" in ev.lower() for ev in xai["evidence"])
+    assert "top_contributors" not in xai  # nothing explains this pollutant's map: no made-up drivers
+
+
+@pytest.mark.asyncio
+async def test_specialist_agent_xai_uses_the_analysis_drivers():
+    from app.agent.mission_controller import _xai_card
+    from app.agent.specialists import xai_agent
+
+    drivers = {"base_value": 30.0, "hotspots": [{"near": "Chembur", "value": 45.0, "drivers": [
+        {"key": "roads", "label": "Road density", "shap": 18.0, "percentage": 85.7},
+        {"key": "wind", "label": "Wind", "shap": -3.0, "percentage": 14.3}]}]}
+    state: AgentState = {"pollutant": "no2", "tool_results": {"analysis": {"status": "success", "data": {"drivers": drivers}}}}
+    card = _xai_card((await xai_agent(state))["xai_result"])
+    assert [(c["feature_label"], c["shap_value"], c["direction"]) for c in card["top_contributors"]] == [
+        ("Road density", 18.0, "increases_no2"), ("Wind", -3.0, "reduces_no2")]
+    assert "Chembur" in card["executive_summary"] and "+18.0" in card["executive_summary"]
+    assert _xai_card((await xai_agent({"pollutant": "no2"}))["xai_result"]) is None
 
 

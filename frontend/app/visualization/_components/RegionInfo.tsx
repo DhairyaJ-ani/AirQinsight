@@ -3,6 +3,7 @@
 import React, { useMemo } from 'react';
 import { Compass, BarChart2 } from 'lucide-react';
 import DatePicker from './DatePicker';
+import { POLLUTANT_COLOR_STOPS } from './ColorScale';
 import { getHazardCategory } from '@/lib/constants';
 
 export interface RegionInfoProps {
@@ -89,9 +90,11 @@ export default function RegionInfo({
       };
     }
     const cat = getHazardCategory(mean, pollutant);
+    const column = pollutant === 'no2' && POLLUTANT_COLOR_STOPS.no2.stops.find((s) => mean >= s.value);
+    const badge = (label: string) => (column ? `${column.label} NO₂ column` : label);
     if (cat.category === 'NORMAL') {
       return {
-        label: 'Good Air Quality',
+        label: badge('Good Air Quality'),
         textColor: 'text-emerald-300',
         bgColor: 'bg-emerald-950/60',
         borderColor: 'border-emerald-500/40',
@@ -100,7 +103,7 @@ export default function RegionInfo({
     }
     if (cat.category === 'MODERATE') {
       return {
-        label: 'Moderate Hazard',
+        label: badge('Moderate Hazard'),
         textColor: 'text-amber-300',
         bgColor: 'bg-amber-950/60',
         borderColor: 'border-amber-500/40',
@@ -109,7 +112,7 @@ export default function RegionInfo({
     }
     if (cat.category === 'UNHEALTHY') {
       return {
-        label: 'Unhealthy for Sensitive',
+        label: badge('Unhealthy for Sensitive'),
         textColor: 'text-orange-300',
         bgColor: 'bg-orange-950/60',
         borderColor: 'border-orange-500/40',
@@ -117,7 +120,7 @@ export default function RegionInfo({
       };
     }
     return {
-      label: 'Critical / Hazardous',
+      label: badge('Critical / Hazardous'),
       textColor: 'text-rose-300',
       bgColor: 'bg-rose-950/60',
       borderColor: 'border-rose-500/40',
@@ -126,10 +129,10 @@ export default function RegionInfo({
   }, [stats, pollutant]);
 
   return (
-    <div className="w-80 sm:w-96 bg-[#11141d]/95 backdrop-blur-md border border-[#242938] rounded-xl p-3.5 shadow-2xl text-[#f1f3f7] select-none">
+    <div className="w-80 sm:w-96 bg-panel/95 backdrop-blur-md border border-line rounded-xl p-3.5 shadow-2xl text-fg select-none">
       {/* Header with Source Pill */}
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-2 pb-2 border-b border-[#242938] min-w-0">
-        <div className="flex items-center gap-1.5 font-semibold text-xs tracking-wide text-white min-w-0 flex-1">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-2 pb-2 border-b border-line min-w-0">
+        <div className="flex items-center gap-1.5 font-semibold text-xs tracking-wide text-fg min-w-0 flex-1">
           <Compass className="w-3.5 h-3.5 text-blue-400 shrink-0" />
           <span className="truncate">{regionName}</span>
         </div>
@@ -141,7 +144,7 @@ export default function RegionInfo({
 
       {/* Date Filling Form & Small Calendar Selector */}
       {availableDates.length > 0 && onDateChange && (
-        <div className="mb-2.5 flex items-center justify-between gap-2 bg-[#161a26]/70 border border-[#242938] rounded-lg px-2.5 py-1.5">
+        <div className="mb-2.5 flex items-center justify-between gap-2 bg-surface/70 border border-line rounded-lg px-2.5 py-1.5">
           <div className="flex flex-col">
             <span className="text-[10px] uppercase font-mono text-zinc-400 tracking-wider">
               Observation Date
@@ -174,7 +177,7 @@ export default function RegionInfo({
 
       {/* Telemetry Stats Grid */}
       <div className="grid grid-cols-3 gap-2 text-center">
-        <div className="bg-[#161a26] border border-[#242938] rounded-lg p-1.5">
+        <div className="bg-surface border border-line rounded-lg p-1.5">
           <div className="text-[10px] text-zinc-400 uppercase font-mono">Min {pollutantName}</div>
           <div className="text-xs font-mono font-bold text-emerald-400 mt-0.5">
             {stats.min !== null ? stats.min : '–'}
@@ -182,18 +185,18 @@ export default function RegionInfo({
           <div className="text-[9px] text-zinc-400">{units}</div>
         </div>
 
-        <div className="bg-[#161a26] border border-[#242938] rounded-lg p-1.5">
+        <div className="bg-surface border border-line rounded-lg p-1.5">
           <div className="text-[10px] text-zinc-400 uppercase font-mono flex items-center justify-center gap-0.5">
             <BarChart2 className="w-2.5 h-2.5 text-blue-400" />
             <span>Mean</span>
           </div>
-          <div className="text-xs font-mono font-bold text-white mt-0.5">
+          <div className="text-xs font-mono font-bold text-fg mt-0.5">
             {stats.mean !== null ? stats.mean : '–'}
           </div>
           <div className="text-[9px] text-zinc-400">{units}</div>
         </div>
 
-        <div className="bg-[#161a26] border border-[#242938] rounded-lg p-1.5">
+        <div className="bg-surface border border-line rounded-lg p-1.5">
           <div className="text-[10px] text-zinc-400 uppercase font-mono">Peak {pollutantName}</div>
           <div className="text-xs font-mono font-bold text-rose-400 mt-0.5">
             {stats.max !== null ? stats.max : '–'}

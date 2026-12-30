@@ -108,7 +108,7 @@ export default function Instruments() {
   const pitchPx = Math.max(-55, Math.min(55, pitch * 1.8));
 
   return (
-    <div className="bg-[#12151d] border border-white/10 rounded-xl overflow-hidden shadow-2xl select-none">
+    <div className="dark bg-[#12151d] border border-white/10 rounded-xl overflow-hidden shadow-2xl select-none">
       {/* HEADER: Exactly like iNav Instruments */}
       <div className="bg-[#1a1f2c] px-4 py-2.5 border-b border-white/10 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">

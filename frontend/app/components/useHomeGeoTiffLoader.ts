@@ -2,7 +2,6 @@
 
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { fromArrayBuffer } from 'geotiff';
-import { DEFAULT_BBOX, generateSyntheticFrame } from '../visualization/_components/stubs';
 
 export interface HomeGeoTiffData {
   /** Raw raster values (pollutant concentration or column density). */
@@ -21,7 +20,7 @@ export interface UseHomeGeoTiffLoaderReturn {
   data: LegacyHomeGeoTiffData | null;
   isLoading: boolean;
   error: string | null;
-  load: () => Promise<LegacyHomeGeoTiffData>;
+  load: () => Promise<LegacyHomeGeoTiffData | null>;
 }
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
@@ -36,7 +35,7 @@ function authHeaders(): Record<string, string> {
  *
  * - For ``no2``: loads from ``/api/v1/downscale/geotiff?timestamp=<date>T00:00:00Z``
  * - For other pollutants: loads from ``/api/v1/downscale/geotiff?timestamp=<date>T00:00:00Z&pollutant=<key>``
- * - Falls back to a synthetic frame on HTTP error.
+ * - ``data`` is null on an HTTP error.
  *
  * The returned object includes both ``values`` (canonical) and ``no2`` (backward-compat alias
  * so existing ``NO2HeatmapOverlay`` calls that pass ``no2:`` continue to work).
@@ -48,7 +47,7 @@ export function useHomeGeoTiffLoader(date?: string, pollutant = 'no2'): UseHomeG
   const cacheRef = useRef<Map<string, LegacyHomeGeoTiffData>>(new Map());
   const cacheKey = `${pollutant}__${date ?? 'latest'}`;
 
-  const load = useCallback(async (): Promise<LegacyHomeGeoTiffData> => {
+  const load = useCallback(async (): Promise<LegacyHomeGeoTiffData | null> => {
     const cached = cacheRef.current.get(cacheKey);
     if (cached) {
       setData(cached);
@@ -107,24 +106,10 @@ export function useHomeGeoTiffLoader(date?: string, pollutant = 'no2'): UseHomeG
       return loadedData;
     } catch (err: unknown) {
       const errorMsg = err instanceof Error ? err.message : 'Failed to fetch GeoTIFF';
-      console.warn(`Home GeoTIFF loader falling back to synthetic frame: ${errorMsg}`);
-      setError(`Backend error (${errorMsg}). Using synthetic baseline.`);
-
-      // Fallback: smooth synthetic frame (100x100 grid) matching Visualization page
-      const synth = generateSyntheticFrame(100, 100, DEFAULT_BBOX, 0);
-      const values = synth.no2;
-      const fallbackData: LegacyHomeGeoTiffData = {
-        values,
-        get no2() { return values; },
-        width: synth.width,
-        height: synth.height,
-        bbox: synth.bbox,
-        pollutant: (pollutant || 'no2').toLowerCase(),
-      };
-
-      cacheRef.current.set(cacheKey, fallbackData);
-      setData(fallbackData);
-      return fallbackData;
+      console.warn(`Home GeoTIFF loader: ${errorMsg}`);
+      setError(errorMsg);
+      setData(null); // no layer rather than an invented one
+      return null;
     } finally {
       setIsLoading(false);
     }

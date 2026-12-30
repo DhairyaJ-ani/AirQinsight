@@ -78,9 +78,15 @@ export interface PinpointAttributionResult {
     speed: number;
     direction: string;
     deg: number;
+    /** Not ERA5: the typical daily wind cycle, used when the day's wind is not stored. */
+    assumed?: boolean;
   };
   summary: string;
   regulatoryCompliance: 'COMPLIANT' | 'EXCEEDANCE_WARNING' | 'CRITICAL_VIOLATION';
+  /** Whether the value, forecast and wind are real; without it they are empty and must not be shown. */
+  dataStatus: 'loading' | 'none' | 'ok';
+  /** Cloudy cell: the value is the model's estimate. */
+  estimated?: boolean;
   attributionAvailable?: boolean;
   attributionNote?: string;
 }

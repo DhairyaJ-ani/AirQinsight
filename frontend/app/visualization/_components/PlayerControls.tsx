@@ -84,12 +84,12 @@ export default function PlayerControls({
   );
 
   return (
-    <div className="absolute bottom-0 left-0 right-0 z-20 bg-[#11141d]/95 backdrop-blur-md border-t border-[#242938] px-4 py-3 select-none text-[#f1f3f7] shadow-2xl">
+    <div className="absolute bottom-0 left-0 right-0 z-20 bg-panel/95 backdrop-blur-md border-t border-line px-4 py-3 select-none text-fg shadow-2xl">
       {/* Top Interactive Progress Bar */}
       <div
         ref={progressBarRef}
         onClick={handleProgressBarClick}
-        className="w-full h-2.5 bg-[#1b202e] hover:bg-[#22283a] rounded-full cursor-pointer relative overflow-hidden mb-3 border border-[#242938] transition-colors"
+        className="w-full h-2.5 bg-raised hover:bg-hover rounded-full cursor-pointer relative overflow-hidden mb-3 border border-line transition-colors"
         title="Click to seek animation frame"
       >
         {/* Progress fill */}
@@ -116,7 +116,7 @@ export default function PlayerControls({
           </button>
 
           {/* Speed Multiplier Segmented Buttons */}
-          <div className="flex items-center bg-[#141721] p-0.5 rounded-lg border border-[#242938]">
+          <div className="flex items-center bg-surface p-0.5 rounded-lg border border-line">
             {([1, 2, 4, 10] as const).map((spd) => (
               <button
                 key={spd}
@@ -124,7 +124,7 @@ export default function PlayerControls({
                 className={`px-2.5 py-1 rounded text-[11px] font-mono transition-colors cursor-pointer ${
                   speedMultiplier === spd
                     ? 'bg-blue-600 text-white font-bold shadow-sm'
-                    : 'text-zinc-400 hover:text-zinc-200 hover:bg-[#1c2233]'
+                    : 'text-zinc-400 hover:text-zinc-200 hover:bg-raised'
                 }`}
               >
                 {spd}x
@@ -133,7 +133,7 @@ export default function PlayerControls({
           </div>
 
           {/* Physics Simulation Status Indicator */}
-          <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#161a26] border border-[#242938] text-[11px] text-zinc-300">
+          <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-surface border border-line text-[11px] text-zinc-300">
             <Activity className="w-3.5 h-3.5 text-blue-400 animate-pulse" />
             <span className="font-mono">Navier-Stokes Advection (60 FPS)</span>
           </div>
@@ -157,7 +157,7 @@ export default function PlayerControls({
           ) : null}
 
           {/* Time & Active Observation Frame Timestamp */}
-          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#141721] border border-[#242938]">
+          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded bg-surface border border-line">
             <Clock className="w-3.5 h-3.5 text-blue-400 shrink-0" />
             <span className="font-mono text-xs text-zinc-100 font-semibold tracking-wide">
               {formattedTimestamp}
@@ -173,7 +173,7 @@ export default function PlayerControls({
         <div className="flex items-center gap-2 text-[11px] font-mono text-zinc-400">
           <FastForward className="w-3.5 h-3.5 text-zinc-500" />
           <span>
-            Frame <span className="text-white font-semibold">{currentIndex + 1}</span> of{' '}
+            Frame <span className="text-fg font-semibold">{currentIndex + 1}</span> of{' '}
             <span className="text-zinc-300">{totalFrames}</span>
           </span>
           <span className="text-[10px] text-zinc-500">(30m Δt)</span>
