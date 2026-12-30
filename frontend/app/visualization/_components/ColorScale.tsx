@@ -97,7 +97,7 @@ export default function ColorScale({
     <div className="absolute bottom-20 right-4 z-20 bg-panel/95 backdrop-blur-md border border-line rounded-xl p-3 shadow-2xl text-fg select-none w-56">
       {/* Title */}
       <div className="text-[11px] font-semibold text-fg tracking-wide uppercase font-mono mb-2 flex items-center justify-between border-b border-line pb-1.5">
-        <span className="truncate">{labelTitle}</span>
+        <span>{labelTitle}</span>
         <span className="text-[10px] text-zinc-400 font-normal shrink-0 ml-1 normal-case">{units}</span>
       </div>
 

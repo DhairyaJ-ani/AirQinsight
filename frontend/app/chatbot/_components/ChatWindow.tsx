@@ -205,7 +205,7 @@ export default function ChatWindow({
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="shrink-0 w-9 h-9 rounded-lg bg-raised border border-line hover:border-line-strong flex items-center justify-center text-zinc-500 hover:text-zinc-300 transition-all"
+            className="shrink-0 w-[42px] h-[42px] rounded-xl bg-raised border border-line hover:border-line-strong flex items-center justify-center text-zinc-500 hover:text-zinc-300 transition-all"
             title="Upload .docx form"
           >
             <Paperclip className="w-4 h-4" />
@@ -228,8 +228,8 @@ export default function ChatWindow({
               placeholder="Ask about air quality, request a map, forecast, or report..."
               rows={1}
               disabled={isLoading}
-              className="w-full resize-none rounded-xl bg-surface border border-line-strong focus:border-blue-500/50 focus:ring-1 focus:ring-blue-500/20 px-4 py-2.5 text-sm text-fg placeholder:text-fg-subtle outline-none transition-all disabled:opacity-50"
-              style={{ minHeight: '40px', maxHeight: '120px' }}
+              className="block w-full resize-none rounded-xl bg-surface border border-line-strong focus:border-blue-500/50 focus:ring-1 focus:ring-blue-500/20 px-4 py-2.5 text-sm text-fg placeholder:text-fg-subtle outline-none transition-all disabled:opacity-50"
+              style={{ minHeight: '42px', maxHeight: '120px' }}
             />
           </div>
 
@@ -237,7 +237,7 @@ export default function ChatWindow({
           <button
             type="submit"
             disabled={!input.trim() || isLoading}
-            className="shrink-0 w-9 h-9 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:bg-raised disabled:border disabled:border-line flex items-center justify-center text-white disabled:text-fg-subtle transition-all shadow-sm"
+            className="shrink-0 w-[42px] h-[42px] rounded-xl bg-blue-600 hover:bg-blue-500 disabled:bg-raised disabled:border disabled:border-line flex items-center justify-center text-white disabled:text-fg-subtle transition-all shadow-sm"
           >
             <Send className="w-4 h-4" />
           </button>

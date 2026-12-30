@@ -255,6 +255,9 @@ export default function SimulatorPage() {
   // SHAP drivers of the day's map at its hotspots; null when the map cannot be explained
   const [drivers, setDrivers] = useState<MapDrivers | null>(null);
   const [selectedHotspot, setSelectedHotspot] = useState(0);
+  // Places [lat, lng] the user added next to the map's own hotspots
+  const [points, setPoints] = useState<[number, number][]>([]);
+  const [addingPoint, setAddingPoint] = useState(false);
 
   // Grids for heatmap rendering
   const [baselineGrid, setBaselineGrid] = useState<number[][] | null>(null);
@@ -346,6 +349,7 @@ export default function SimulatorPage() {
       humid: number;
       date: string;
       facilityOverrides: FacilityNode[];
+      points: [number, number][];
     }>) => {
       // only the newest run may update the page: an older one finishing late (e.g. the previous date,
       // or an earlier slider position) must not overwrite it
@@ -393,6 +397,7 @@ export default function SimulatorPage() {
             power_plant_emission_factor: pow,
             construction_emission_factor: con,
             background_emission_factor: backgroundEmission,
+            points: overrides?.points ?? points,
             node_overrides: targetFacs.map((f) => ({
               id: f.id,
               name: f.name,
@@ -442,6 +447,7 @@ export default function SimulatorPage() {
       constructionEmission,
       backgroundEmission,
       facilities,
+      points,
       currentRegion,
       selectedDate,
     ]
@@ -506,6 +512,38 @@ export default function SimulatorPage() {
     }
   }, [simulatedGrid, baselineGrid, viewMode, currentRegion, gridBounds]);
 
+  // "Add point": the next click inside the map's area becomes a numbered point; Escape cancels
+  useEffect(() => {
+    if (!addingPoint || !mapInstance) return;
+    const click = mapInstance.addListener('click', (e: any) => {
+      const [lat, lng] = [e.latLng.lat(), e.latLng.lng()];
+      if (gridBounds) {
+        const [west, south, east, north] = gridBounds;
+        if (lng <= west || lng >= east || lat <= south || lat >= north) return;
+      }
+      const next: [number, number][] = [...points, [lat, lng]];
+      setAddingPoint(false);
+      setPoints(next);
+      setSelectedHotspot(drivers?.hotspots.length ?? 0);
+      executeSimulation({ points: next });
+    });
+    const cancel = (e: KeyboardEvent) => e.key === 'Escape' && setAddingPoint(false);
+    window.addEventListener('keydown', cancel);
+    mapInstance.setOptions({ draggableCursor: 'crosshair' });
+    return () => {
+      click.remove();
+      window.removeEventListener('keydown', cancel);
+      mapInstance.setOptions({ draggableCursor: null });
+    };
+  }, [addingPoint, mapInstance, gridBounds, points, drivers, executeSimulation]);
+
+  const removePoint = (index: number) => {
+    const next = points.filter((_, i) => i !== index);
+    setPoints(next);
+    setSelectedHotspot(0);
+    executeSimulation({ points: next });
+  };
+
   // Numbered markers on the hotspots explained in the drivers panel
   useEffect(() => {
     const google = (window as any).google;
@@ -516,12 +554,12 @@ export default function SimulatorPage() {
       const marker = new google.maps.Marker({
         position: { lat: h.lat, lng: h.lon },
         map: mapInstance,
-        title: `Hotspot ${h.rank}: near ${h.near}, ${h.value.toFixed(1)} µg/m³`,
+        title: `${h.point === null ? 'Hotspot' : 'Your point'} ${h.rank}: near ${h.near}, ${h.value.toFixed(1)} µg/m³`,
         label: { text: String(h.rank), color: '#ffffff', fontSize: '12px', fontWeight: '700' },
         icon: {
           path: google.maps.SymbolPath.CIRCLE,
           scale: i === selectedHotspot ? 14 : 11,
-          fillColor: '#be123c',
+          fillColor: h.point === null ? '#be123c' : '#1d4ed8',
           fillOpacity: 1,
           strokeWeight: 2,
           strokeColor: '#ffffff',
@@ -1158,6 +1196,11 @@ export default function SimulatorPage() {
                 Facility Markers
               </button>
             </div>
+            {addingPoint && (
+              <div role="status" className="px-2 py-1 rounded bg-blue-600 text-white text-[11px] font-medium w-fit">
+                Click a place in the coloured area. Esc cancels.
+              </div>
+            )}
           </div>
 
           {/* FLOATING ANCHORED POPUP CARD (Z-50, Highest Z-index, Auto-flip) */}
@@ -1315,7 +1358,14 @@ export default function SimulatorPage() {
         {/* RIGHT COLUMN: guideline check and recommendation */}
         {!noData && (
         <aside className="w-92 h-full bg-panel border-l border-line flex flex-col shrink-0 overflow-y-auto p-3.5 space-y-4 z-20">
-          <DriversPanel drivers={drivers} selected={selectedHotspot} onSelect={setSelectedHotspot} />
+          <DriversPanel
+            drivers={drivers}
+            selected={selectedHotspot}
+            onSelect={setSelectedHotspot}
+            adding={addingPoint}
+            onAdd={points.length < 10 ? () => setAddingPoint((on) => !on) : null}
+            onRemove={removePoint}
+          />
 
           {/* DYNAMIC MISSION CARDS & GUIDELINE VERIFICATION */}
           <div className="p-3 rounded-lg bg-surface border border-line space-y-2.5">

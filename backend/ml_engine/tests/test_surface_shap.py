@@ -53,6 +53,16 @@ def test_drivers_add_up_to_the_stored_map(run):
         assert h["near"] in summary(h, out["base_value"])
 
 
+def test_explains_the_places_the_user_adds(run):
+    out = explain_hotspots(run, DAY, points=((10.0, 10.0), (19.0512, 72.8312)))  # the first is outside the map
+    surface = xr.load_dataset(run / "no2_surface_fine.nc", engine="h5netcdf")["no2_surface"].sel(time=DAY).values
+    [added] = [h for h in out["hotspots"] if h["point"] is not None]
+    assert added is out["hotspots"][-1] and added["point"] == 1 and added["rank"] == len(out["hotspots"])
+    assert added["cell"] == [19, 12]
+    assert added["value"] == pytest.approx(surface[19, 12], abs=0.06)
+    assert out["base_value"] + sum(d["shap"] for d in added["drivers"]) == pytest.approx(added["value"], abs=0.2)
+
+
 def test_refuses_a_map_this_model_did_not_make(run):
     path = run / "no2_surface_fine.nc"
     changed = xr.load_dataset(path, engine="h5netcdf") + 5

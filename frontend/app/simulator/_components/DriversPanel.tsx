@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { Plus, X } from 'lucide-react';
 
 export interface Driver {
   key: string;
@@ -19,6 +20,7 @@ export interface DriverHotspot {
   source_labels: string[];
   summary: string;
   drivers: Driver[];
+  point: number | null; // index in the user's added points; null for the map's own hotspots
 }
 
 export interface MapDrivers {
@@ -133,16 +135,22 @@ export default function DriversPanel({
   drivers,
   selected,
   onSelect,
+  adding,
+  onAdd,
+  onRemove,
 }: {
   drivers: MapDrivers | null;
   selected: number;
   onSelect: (index: number) => void;
+  adding: boolean;
+  onAdd: (() => void) | null; // null: no more points can be added
+  onRemove: (point: number) => void;
 }) {
   const [view, setView] = useState<(typeof VIEWS)[number][0]>('waterfall');
   const spot = drivers?.hotspots[selected] ?? drivers?.hotspots[0];
   return (
     <section className="p-3 rounded-lg bg-surface border border-line space-y-3" aria-label="Model drivers">
-      <h2 className="text-xs font-bold text-fg uppercase tracking-wider font-mono">Why NO₂ is high here (SHAP)</h2>
+      <h2 className="text-xs font-bold text-fg uppercase tracking-wider font-mono">What drives NO₂ here (SHAP)</h2>
       {!drivers || !spot ? (
         <p className="text-xs text-zinc-300">No explanation is available for this map.</p>
       ) : (
@@ -153,8 +161,25 @@ export default function DriversPanel({
                 {h.rank}. {h.near}
               </button>
             ))}
+            <button
+              onClick={onAdd ?? undefined}
+              disabled={!onAdd}
+              aria-pressed={adding}
+              title={onAdd ? 'Click, then pick a place on the map' : 'Remove a point to add another'}
+              className={`${tab(adding)} flex items-center gap-1 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed`}
+            >
+              <Plus className="w-3 h-3" /> {adding ? 'Click on the map…' : 'Add point'}
+            </button>
           </div>
           <p className="text-xs text-zinc-200 leading-relaxed">{spot.summary}</p>
+          {spot.point !== null && (
+            <button
+              onClick={() => onRemove(spot.point!)}
+              className="flex items-center gap-1 text-[11px] text-rose-400 hover:text-rose-300 cursor-pointer"
+            >
+              <X className="w-3 h-3" /> Remove point {spot.rank}
+            </button>
+          )}
           <p className="text-[11px] text-zinc-300">
             With your scenario: <strong className="font-mono text-fg">{spot.simulated_value.toFixed(1)} µg/m³</strong>. Land
             use here: {spot.source_labels.join(', ')}.

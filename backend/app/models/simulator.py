@@ -39,6 +39,9 @@ class SimulatorRunRequest(BaseModel):
     # Specific facility / node overrides
     node_overrides: list[NodeOverride] = Field(default_factory=list)
 
+    # Places [lat, lon] the user added, explained next to the map's own hotspots
+    points: list[tuple[float, float]] = Field(default_factory=list, max_length=10)
+
     # Preset identifier if selected
     preset_id: str | None = None
 

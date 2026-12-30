@@ -51,9 +51,12 @@ def _load(run_dir: Path, name: str) -> xr.Dataset:
 
 
 @lru_cache(maxsize=32)
-def explain_hotspots(run_dir: Path, date: str, area: tuple[float, float, float, float] | None = None) -> dict:
+def explain_hotspots(run_dir: Path, date: str, area: tuple[float, float, float, float] | None = None,
+                     points: tuple[tuple[float, float], ...] = ()) -> dict:
     """Drivers of the map of ``date`` at its main hotspots (those within ``area`` if given), and over the whole map.
 
+    ``points``: more (lat, lon) places to explain; they follow the hotspots, each with its index as ``point``.
+    Points outside the map are left out.
     Raises LookupError when the stored map cannot be explained (other model kind, or a map this model did not make).
     The result is cached and shared: do not modify it."""
     report = json.loads((run_dir / "report.json").read_text())
@@ -84,8 +87,15 @@ def explain_hotspots(run_dir: Path, date: str, area: tuple[float, float, float, 
     order = sorted(groups, key=mean_abs.get, reverse=True)
 
     grid = GridSpec(**report["grids"]["fine"])
+    places = _hotspots(surface, grid, static, _stations(), cells=area_cells(grid, area))
+    for i, (lat, lon) in enumerate(points):
+        rows, cols, inside = grid.index_of(np.array([lon]), np.array([lat]))
+        if inside[0]:
+            r, c = int(rows[0]), int(cols[0])
+            [place] = _hotspots(surface, grid, static, _stations(), n=1, cells=(slice(r, r + 1), slice(c, c + 1)))
+            places.append({**place, "rank": len(places) + 1, "point": i})
     hotspots = []
-    for h in _hotspots(surface, grid, static, _stations(), cells=area_cells(grid, area)):
+    for h in places:
         rows, cols, _ = grid.index_of(np.array([h["lon"]]), np.array([h["lat"]]))
         cell = int(rows[0]) * grid.width + int(cols[0])
         total = sum(abs(v[cell]) for v in groups.values()) or 1.0
@@ -94,7 +104,7 @@ def explain_hotspots(run_dir: Path, date: str, area: tuple[float, float, float, 
                          key=lambda d: -abs(d["shap"]))
         hotspots.append({"rank": h["rank"], "near": h["near"], "lat": h["lat"], "lon": h["lon"],
                          "cell": [int(rows[0]), int(cols[0])], "value": round(float(surface.flat[cell]), 1),
-                         "sources": h["sources"], "drivers": drivers})
+                         "sources": h["sources"], "drivers": drivers, "point": h.get("point")})
 
     sample = np.linspace(0, len(x) - 1, BEESWARM_CELLS).astype(int)
     beeswarm = []

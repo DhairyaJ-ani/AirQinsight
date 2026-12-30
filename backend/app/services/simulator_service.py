@@ -79,10 +79,10 @@ def _load_surface_map(run_dir: Path, date: str) -> tuple[np.ndarray, GridSpec, b
     return field, grid, estimated, people
 
 
-def _map_drivers(run_dir: Path, date: str, simulated: np.ndarray) -> dict[str, Any] | None:
-    """SHAP drivers of the day's map, with each hotspot's simulated value; None when it cannot be explained."""
+def _map_drivers(run_dir: Path, date: str, simulated: np.ndarray, points: list[tuple[float, float]]) -> dict[str, Any] | None:
+    """SHAP drivers of the day's map at its hotspots and ``points``, with their simulated values; None when it cannot be explained."""
     try:
-        explained = explain_hotspots(run_dir, date)
+        explained = explain_hotspots(run_dir, date, points=tuple(points))
     except Exception:  # noqa: BLE001 - the simulation is still useful without its explanation
         log.warning("No drivers for %s on %s", run_dir.name, date, exc_info=True)
         return None
@@ -159,5 +159,5 @@ def simulate(body: SimulatorRunRequest) -> dict[str, Any]:
         "baseline_grid": np.round(c_base.astype(float), 1).tolist(),
         "simulated_grid": np.round(c_sim.astype(float), 1).tolist(),
         "impact": impact.to_dict(),
-        "drivers": _map_drivers(run_dir, map_date, c_sim),
+        "drivers": _map_drivers(run_dir, map_date, c_sim, body.points),
     }
