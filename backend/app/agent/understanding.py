@@ -2,6 +2,7 @@
 
 A small sentence transformer (all-MiniLM-L6-v2, English, ~90 MB, runs on the CPU without a key) turns the question
 and the EXAMPLES below into vectors; the closest examples decide. To teach it something new, add an example.
+Hindi and Marathi questions use a multilingual model (~470 MB, loaded at the first such question) with the same examples.
 """
 
 from __future__ import annotations
@@ -12,10 +13,13 @@ from functools import lru_cache
 
 import numpy as np
 
+from app.agent.indic import is_indic
+
 log = logging.getLogger("agent.understanding")
 _loading = threading.Lock()  # two first questions at once must not both load the model
 
 MODEL = "sentence-transformers/all-MiniLM-L6-v2"
+MULTILINGUAL_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 MIN_SCORE = 0.45  # below this the question is not close to anything known
 
 # Cities are replaced by "the city" and dates are removed before comparing, so examples hold neither.
@@ -86,6 +90,15 @@ EXAMPLES: dict[str, list[str]] = {
     "faq:dates": ["which dates do you have data for", "what cities do you cover", "what data is available", "how recent is the data"],
 }
 
+# Wordings the multilingual model does not match to the English examples well enough
+INDIC_EXAMPLES: dict[str, list[str]] = {
+    "hotspot": [
+        "the city में प्रदूषण कौन फैलाता है", "the city में प्रदूषण का कारण क्या है", "सबसे गंदी हवा कहाँ है",
+        "the city सर्वात जास्त प्रदूषण कुठे आहे", "the city प्रदूषणाचे कारण काय आहे", "सर्वात खराब हवा असलेला भाग",
+    ],
+    "analysis": ["the city में कितना प्रदूषण है", "the city की हवा कैसी है", "the city हवा कशी आहे", "the city किती प्रदूषण आहे"],
+}
+
 ANSWERS: dict[str, str] = {
     "faq:no2": (
         "**Nitrogen dioxide (NO₂)** is a reddish-brown gas made mostly when fuel is burned: vehicles, power plants, "
@@ -123,8 +136,8 @@ ANSWERS: dict[str, str] = {
 }
 
 
-@lru_cache(maxsize=1)
-def _model():
+@lru_cache(maxsize=2)
+def _model(name: str = MODEL):
     """(encoder, example labels, example vectors), or None when the model cannot be loaded: keywords still work."""
     try:
         import torch
@@ -135,12 +148,14 @@ def _model():
         torch.set_num_threads(1)
 
         try:
-            encoder = SentenceTransformer(MODEL, device="cpu", local_files_only=True)
+            encoder = SentenceTransformer(name, device="cpu", local_files_only=True)
         except Exception:  # noqa: BLE001 - not on this computer yet
-            log.info("Downloading %s (about 90 MB, once)", MODEL)
-            encoder = SentenceTransformer(MODEL, device="cpu")
-        labels = [label for label, texts in EXAMPLES.items() for _ in texts]
-        vectors = encoder.encode([t for texts in EXAMPLES.values() for t in texts], normalize_embeddings=True)
+            log.info("Downloading %s (once)", name)
+            encoder = SentenceTransformer(name, device="cpu")
+        examples = [(label, text) for source in (EXAMPLES, INDIC_EXAMPLES if name == MULTILINGUAL_MODEL else {})
+                    for label, texts in source.items() for text in texts]
+        labels = [label for label, _ in examples]
+        vectors = encoder.encode([text for _, text in examples], normalize_embeddings=True)
         return encoder, labels, vectors
     except Exception:  # noqa: BLE001
         log.warning("Language model unavailable; the chat understands keywords only", exc_info=True)
@@ -152,7 +167,7 @@ def understand(question: str, about_a_place: bool = False) -> tuple[str | None, 
 
     ``about_a_place``: the question names a city, so it asks for data, not for general knowledge."""
     with _loading:
-        loaded = _model()
+        loaded = _model(MULTILINGUAL_MODEL if is_indic(question) else MODEL)
     if loaded is None or not question.strip():
         return None, 0.0
     encoder, labels, vectors = loaded

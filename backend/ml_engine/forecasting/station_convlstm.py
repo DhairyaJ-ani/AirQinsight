@@ -225,11 +225,15 @@ def train(city: str) -> None:
 # ---------------------------------------------------------------------------------------------------- live
 def fetch_recent(sensor_ids, now: pd.Timestamp) -> pd.DataFrame:
     """Readings of the last two days: local hour ending x sensor."""
+    from concurrent.futures import ThreadPoolExecutor
+
     from ..ingestion.openaq import OpenAQClient, _fetch_hours_range
 
-    client, series = OpenAQClient(), {}
-    for sid in sensor_ids:
-        rows = _fetch_hours_range(client, int(sid), str((now - pd.Timedelta(days=2)).date()), str(now.date()))
+    client, series = OpenAQClient(parallel=8), {}
+    since, until = str((now - pd.Timedelta(days=2)).date()), str(now.date())
+    with ThreadPoolExecutor(client.parallel) as pool:  # one by one, Delhi's 50 stations take 25 s
+        fetched = list(pool.map(lambda sid: _fetch_hours_range(client, int(sid), since, until), sensor_ids))
+    for sid, rows in zip(sensor_ids, fetched):
         rows = rows[(rows["no2"] > 0) & (rows["no2"] <= 500)]
         series[sid] = pd.Series(rows["no2"].to_numpy(float), index=pd.to_datetime(rows["date"]) + pd.Timedelta(hours=1)).groupby(level=0).first()
     return pd.DataFrame(series, columns=list(sensor_ids))

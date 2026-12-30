@@ -51,3 +51,21 @@ def test_future_readings_never_reach_the_forecast(model):
 def test_no_live_data_is_reported(model):
     with pytest.raises(LookupError):
         forecast(model, {}, readings() * np.nan)
+
+
+def test_stations_fetched_together_keep_their_own_readings(monkeypatch):
+    import time
+
+    import pandas as pd
+
+    from ml_engine.forecasting.station_convlstm import fetch_recent
+    from ml_engine.ingestion import openaq
+
+    def fetch(client, sensor_id, start, end):
+        time.sleep(0.02 * (3 - sensor_id))  # the first station answers last
+        return pd.DataFrame({"date": ["2026-12-30 10:00"], "no2": [10.0 * sensor_id]})
+
+    monkeypatch.setattr(openaq, "_load_key", lambda: "test")
+    monkeypatch.setattr(openaq, "_fetch_hours_range", fetch)
+    recent = fetch_recent([1, 2, 3], pd.Timestamp("2026-12-30 12:00"))
+    assert recent.loc["2026-12-30 11:00"].to_dict() == {1: 10.0, 2: 20.0, 3: 30.0}

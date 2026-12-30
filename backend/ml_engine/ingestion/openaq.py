@@ -32,17 +32,18 @@ MIN_HOUR_COMPLETENESS = 75.0  # % of the sub-hourly readings present for an hour
 
 
 class OpenAQClient:
-    def __init__(self, api_key: str | None = None):
+    def __init__(self, api_key: str | None = None, parallel: int = 1):
         import truststore
 
         truststore.inject_into_ssl()
         self.key = api_key or _load_key()
+        self.parallel = parallel  # threads sharing this client: requests that may already be on their way
         self._remaining, self._reset = 60, 0.0
 
     def get(self, path: str, params: dict | None = None, retries: int = 8) -> dict:
         url = f"{API}{path}" + (f"?{urllib.parse.urlencode(params)}" if params else "")
         for attempt in range(retries):
-            if self._remaining <= 1:  # respect the per-minute quota before we get throttled
+            if self._remaining <= self.parallel:  # respect the per-minute quota before we get throttled
                 time.sleep(max(self._reset, 1.0))
             req = urllib.request.Request(url, headers={"X-API-Key": self.key, "User-Agent": "no2-ml-engine/0.1"})
             try:

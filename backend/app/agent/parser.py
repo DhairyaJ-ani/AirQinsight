@@ -13,6 +13,7 @@ import re
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
+from app.agent import indic
 from app.agent.prompts import INTENT_PROMPT
 from app.agent.state import AgentState
 from app.agent.understanding import ANSWERS, understand
@@ -156,6 +157,7 @@ def _named_date(text: str) -> str | None:
 
 
 def _detect_date(text: str) -> str | None:
+    text = indic.to_english(text)
     # ISO date YYYY-MM-DD
     m = re.search(r"\b(\d{4}-\d{2}-\d{2})\b", text)
     if m:
@@ -187,15 +189,14 @@ def _detect_language(text: str) -> str:
         return "hi"
     if any(w in lower for w in ("marathi", "मराठी")):
         return "mr"
-    return "en"
+    return indic.language(text)
 
 
 def rule_based_parse(user_message: str, history: list[dict[str, str]] | None = None) -> dict[str, Any]:
     """Fast, deterministic extraction — no LLM call."""
-    result: dict[str, Any] = {
-        "intent": _detect_intent(user_message),
-        "language": _detect_language(user_message),
-    }
+    language = _detect_language(user_message)
+    user_message = indic.to_english(user_message)
+    result: dict[str, Any] = {"intent": _detect_intent(user_message), "language": language}
 
     city = _detect_city(user_message)
     if city:
@@ -260,6 +261,7 @@ async def gemini_parse(user_message: str, history: list[dict[str, str]] | None =
 
 def _without_details(text: str) -> str:
     """The question with cities as "the city" and without dates, so that only what is asked remains."""
+    text = indic.to_english(text)
     text = re.sub(r"\b(\d{4}-\d{2}-\d{2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{4})\b", " ", text)
     for pattern in _NAMED_DATES:
         text = pattern.sub(" ", text)
@@ -270,7 +272,8 @@ def _without_details(text: str) -> str:
 
 # "what about Delhi?", "use 5 Nov": only a new place or date, for the same task as before
 _SAME_TASK = re.compile(r"^(?:(?:what|how|about|use|try|and|or|for|on|in|at|the|city|date|now|same|please|ok|instead|then|"
-                        r"also|with|do|it|is|today|yesterday|tomorrow)\b[\s,.?!]*)*$", re.IGNORECASE)
+                        r"also|with|do|it|is|today|yesterday|tomorrow|और|का|की|के|में|को|क्या|लिए|आणि|काय|साठी|मध्ये)"
+                        r"(?![\w\u0900-\u097F])[\s,.?!।]*)*$", re.IGNORECASE)
 
 
 async def parse_intent(state: AgentState) -> AgentState:
@@ -294,15 +297,17 @@ async def parse_intent(state: AgentState) -> AgentState:
         label, score = await asyncio.to_thread(
             understand, asked, "location" in parsed)
         if label in ANSWERS and (parsed["intent"] == "general_question" or score >= MIN_FAQ_SCORE):
-            parsed["intent"], answer = "knowledge", ANSWERS[label]
+            parsed["intent"], answer = "knowledge", indic.ANSWERS.get(parsed["language"], ANSWERS)[label]
         elif parsed["intent"] == "general_question" and label == "off_topic":
-            parsed["intent"], answer = "off_topic", REFUSAL["en"]
+            parsed["intent"], answer = "off_topic", REFUSAL[parsed["language"]]
         elif parsed["intent"] == "general_question" and label:
             day = parsed.get("observation_date")
-            past = day and day < datetime.now(UTC).strftime("%Y-%m-%d")
+            today = datetime.now(UTC).strftime("%Y-%m-%d")
+            past = day and day < today
             if label == "forecast" and past:
                 label = "analysis"  # "Mumbai air on 1 Nov": how it was
-            elif label == "analysis" and "forecast_hours" in parsed and not past:
+            elif label in ("analysis", "downscale") and not past and (
+                    "forecast_hours" in parsed or (day and day > today) or indic.is_future(query)):
                 label = "forecast"  # "NO2 over the next 12 hours"
             parsed["intent"] = label
         elif parsed["intent"] == "general_question":

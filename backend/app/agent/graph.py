@@ -31,6 +31,7 @@ from typing import Any
 
 from langgraph.graph import END, StateGraph
 
+from app.agent import indic
 from app.agent.memory import session_store
 from app.agent.mission_controller import mission_controller
 from app.agent.parser import CONVERSATIONAL, parse_intent
@@ -102,6 +103,10 @@ async def build_response(state: AgentState) -> AgentState:
     """
     intent = state.get("intent", "")
     language = state.get("language", "en")
+
+    # Hindi and Marathi texts for help, unclear questions and the Marathi greeting
+    if text := indic.ANSWERS.get(language, {}).get(intent):
+        return {**state, "response": text, "status": "done"}
 
     # Greeting
     if intent == "greeting":

@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from app.agent.parser import _detect_date, _detect_hours, _detect_intent, parse_intent
-from app.agent.understanding import _model
+from app.agent.understanding import MULTILINGUAL_MODEL, _model
 
 # None of these sentences is an example in understanding.EXAMPLES
 QUESTIONS = {
@@ -56,3 +56,41 @@ async def test_follow_ups_keep_the_task():
     assert (await parse_intent({**after, "user_query": "what about Delhi?"}))["intent"] == "forecast"
     if _model() is not None:
         assert (await parse_intent({**after, "user_query": "tell me a joke"}))["intent"] == "off_topic"
+
+
+INDIC_QUESTIONS = [  # question, intent, language, place, date
+    ("23 नवंबर 2025 को मुंबई की हवा कैसी थी?", "analysis", "hi", "Mumbai", "2025-11-23"),
+    ("मुंबई के आंकड़े बताओ २३ नवंबर २०२५", "analysis", "hi", "Mumbai", "2025-11-23"),
+    ("23 नोव्हेंबर 2025 रोजी मुंबईची हवा कशी होती?", "analysis", "mr", "Mumbai", "2025-11-23"),
+    ("अगले 6 घंटों में मुंबई का no2 कितना होगा", "forecast", "hi", "Mumbai", None),
+    ("मुंबई में इतना प्रदूषण क्यों है", "hotspot", "hi", "Mumbai", None),
+    ("मुंबईचा अहवाल तयार करा", "report", "mr", "Mumbai", None),
+    ("क्या no2 सेहत के लिए खराब है", "knowledge", "hi", None, None),
+    ("no2 म्हणजे काय", "knowledge", "mr", None, None),
+    ("मुझे एक चुटकुला सुनाओ", "off_topic", "hi", None, None),
+]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("question", "intent", "language", "place", "day"), INDIC_QUESTIONS)
+async def test_understands_hindi_and_marathi(question, intent, language, place, day):
+    if _model(MULTILINGUAL_MODEL) is None:
+        pytest.skip("multilingual model not available")
+    state = await parse_intent({"user_query": question})
+    assert (state["intent"], state["language"], state.get("location"), state.get("observation_date")) == (intent, language, place, day)
+    if intent in ("knowledge", "off_topic"):
+        assert any("\u0900" <= c <= "\u097f" for c in state["response"])
+
+
+def test_hindi_kal_is_yesterday_or_tomorrow():
+    today = datetime.now(UTC)
+    assert _detect_date("कल दिल्ली की हवा कैसी थी") == (today - timedelta(days=1)).strftime("%Y-%m-%d")
+    assert _detect_date("कल दिल्ली की हवा कैसी रहेगी") == (today + timedelta(days=1)).strftime("%Y-%m-%d")
+
+
+def test_every_answer_is_translated():
+    from app.agent import indic
+    from app.agent.understanding import ANSWERS
+
+    for language in ("hi", "mr"):
+        assert {*ANSWERS, "help", "general_question"} <= set(indic.ANSWERS[language])
