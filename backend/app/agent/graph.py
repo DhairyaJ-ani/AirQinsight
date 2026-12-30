@@ -5,7 +5,7 @@ architecture.  The original nodes (parse_intent, validate, execute_tools) are KE
 specialist agents and the mission controller are ADDED downstream.
 
 Nodes:
-  1. parse_intent       → extract intent + params (rule-based, Gemini fallback)
+  1. parse_intent       → extract intent + params (keywords, local transformer, Gemini fallback)
   2. validate           → check required fields
   3. execute_tools      → call backend services (downscale, forecast, report, hotspot)
   4. analysis_agent     → interpret hotspots, anomalies, severity
@@ -33,7 +33,7 @@ from langgraph.graph import END, StateGraph
 
 from app.agent.memory import session_store
 from app.agent.mission_controller import mission_controller
-from app.agent.parser import parse_intent
+from app.agent.parser import CONVERSATIONAL, parse_intent
 from app.agent.specialists import (
     analysis_agent,
     compliance_agent,
@@ -111,6 +111,10 @@ async def build_response(state: AgentState) -> AgentState:
             "status": "done",
         }
 
+    # General NO2 questions and refusals: the parser already chose the answer
+    if intent in ("knowledge", "off_topic"):
+        return {**state, "status": "done"}
+
     # Help
     if intent == "help":
         return {**state, "response": HELP_RESPONSE, "status": "done"}
@@ -120,12 +124,11 @@ async def build_response(state: AgentState) -> AgentState:
         return {
             **state,
             "response": (
-                "I'm designed to help with NO₂ air quality analysis. "
-                "Try asking me to *forecast*, *downscale*, *generate a report*, "
-                "or *find pollution hotspots* for a location.\n\n"
-                "I coordinate a team of specialist AI agents that will automatically "
-                "investigate anomalies, check regulatory compliance, assess drone deployment, "
-                "and generate reports when needed."
+                "I didn't quite get that. You can ask in your own words, for example:\n"
+                "- *How polluted was Mumbai on 23 Nov 2025?*\n"
+                "- *Will the air in Delhi get worse tomorrow?*\n"
+                "- *Which area of Mumbai had the worst air on 5 Nov 2025?*\n"
+                "- *Is NO₂ harmful?*"
             ),
             "status": "done",
         }
@@ -202,7 +205,7 @@ def route_after_validation(state: AgentState) -> str:
 def route_after_parse(state: AgentState) -> str:
     """Conditional edge: greetings/help skip validation entirely."""
     intent = state.get("intent", "")
-    if intent in ("greeting", "help", "general_question"):
+    if intent in CONVERSATIONAL:
         return "respond"
     return "validate"
 
@@ -341,6 +344,8 @@ async def run_agent(user_query: str, session_id: str, extra_state: dict[str, Any
         "forecast_duration", "language", "intent",
     ]
     persist = {k: final_state[k] for k in persistent_keys if final_state.get(k)}
+    if persist.get("intent") in CONVERSATIONAL:
+        del persist["intent"]  # "what about Delhi?" still means the last task after a general question
     session_store.update(session_id, state=persist)
 
     return dict(final_state)

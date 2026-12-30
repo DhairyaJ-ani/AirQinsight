@@ -89,7 +89,7 @@ export default function MessageBubble({ message }: MessageBubbleProps) {
         {/* Header */}
         <div className="flex items-center gap-2 mb-1.5">
           <span className="text-xs font-medium text-blue-400">AirQ Agent</span>
-          {message.intent && message.intent !== 'greeting' && message.intent !== 'help' && (
+          {message.intent && !['greeting', 'help', 'knowledge', 'off_topic', 'general_question'].includes(message.intent) && (
             <span className="text-[10px] px-1.5 py-0.5 rounded bg-raised border border-line-strong text-fg-muted font-mono">
               {message.intent}
             </span>
