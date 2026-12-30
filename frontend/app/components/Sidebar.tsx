@@ -2,6 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
+import ThemeToggle from './ThemeToggle';
 import { usePathname } from 'next/navigation';
 import {
   Map as MapIcon,
@@ -56,9 +57,9 @@ export default function Sidebar({
   const isMapPage = pathname === '/';
 
   return (
-    <aside className="w-64 h-full bg-[#11141d] border-r border-[#242938] flex flex-col shrink-0 z-20 select-none">
+    <aside className="w-64 h-full bg-panel border-r border-line flex flex-col shrink-0 z-20 select-none">
       {/* Brand Header */}
-      <div className="p-4 border-b border-[#242938]">
+      <div className="p-4 border-b border-line">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded bg-blue-600/20 border border-blue-500/40 flex items-center justify-center text-blue-400">
             <Compass className="w-5 h-5" />
@@ -78,13 +79,13 @@ export default function Sidebar({
       </div>
 
       {/* Main Navigation */}
-      <nav className="p-3 border-b border-[#242938] space-y-1">
+      <nav className="p-3 border-b border-line space-y-1">
         <Link
           href="/"
           className={`flex items-center gap-2.5 px-3 py-2 rounded text-xs font-medium transition-colors ${
             isMapPage
               ? 'bg-blue-600 text-white shadow-sm'
-              : 'text-zinc-400 hover:text-zinc-200 hover:bg-[#1b202e]'
+              : 'text-zinc-400 hover:text-zinc-200 hover:bg-raised'
           }`}
         >
           <MapIcon className="w-4 h-4" />
@@ -95,7 +96,7 @@ export default function Sidebar({
           className={`flex items-center gap-2.5 px-3 py-2 rounded text-xs font-medium transition-colors ${
             pathname === '/upload'
               ? 'bg-blue-600 text-white shadow-sm'
-              : 'text-zinc-400 hover:text-zinc-200 hover:bg-[#1b202e]'
+              : 'text-zinc-400 hover:text-zinc-200 hover:bg-raised'
           }`}
         >
           <UploadCloud className="w-4 h-4" />
@@ -106,7 +107,7 @@ export default function Sidebar({
           className={`flex items-center gap-2.5 px-3 py-2 rounded text-xs font-medium transition-colors ${
             pathname === '/visualization'
               ? 'bg-blue-600 text-white shadow-sm'
-              : 'text-zinc-400 hover:text-zinc-200 hover:bg-[#1b202e]'
+              : 'text-zinc-400 hover:text-zinc-200 hover:bg-raised'
           }`}
         >
           <Wind className="w-4 h-4" />
@@ -117,7 +118,7 @@ export default function Sidebar({
           className={`flex items-center gap-2.5 px-3 py-2 rounded text-xs font-medium transition-colors ${
             pathname === '/simulator'
               ? 'bg-blue-600 text-white shadow-sm'
-              : 'text-zinc-400 hover:text-zinc-200 hover:bg-[#1b202e]'
+              : 'text-zinc-400 hover:text-zinc-200 hover:bg-raised'
           }`}
         >
           <Sliders className="w-4 h-4" />
@@ -128,7 +129,7 @@ export default function Sidebar({
           className={`flex items-center gap-2.5 px-3 py-2 rounded text-xs font-medium transition-colors ${
             pathname === '/globe'
               ? 'bg-blue-600 text-white shadow-sm'
-              : 'text-zinc-400 hover:text-zinc-200 hover:bg-[#1b202e]'
+              : 'text-zinc-400 hover:text-zinc-200 hover:bg-raised'
           }`}
         >
           <Globe2 className="w-4 h-4" />
@@ -139,7 +140,7 @@ export default function Sidebar({
           className={`flex items-center gap-2.5 px-3 py-2 rounded text-xs font-medium transition-colors ${
             pathname === '/drone'
               ? 'bg-blue-600 text-white shadow-sm'
-              : 'text-zinc-400 hover:text-zinc-200 hover:bg-[#1b202e]'
+              : 'text-zinc-400 hover:text-zinc-200 hover:bg-raised'
           }`}
         >
           <Navigation className="w-4 h-4" />
@@ -150,7 +151,7 @@ export default function Sidebar({
           className={`flex items-center gap-2.5 px-3 py-2 rounded text-xs font-medium transition-colors ${
             pathname === '/swarm'
               ? 'bg-blue-600 text-white shadow-sm'
-              : 'text-zinc-400 hover:text-zinc-200 hover:bg-[#1b202e]'
+              : 'text-zinc-400 hover:text-zinc-200 hover:bg-raised'
           }`}
         >
           <Globe2 className="w-4 h-4 text-cyan-400" />
@@ -161,7 +162,7 @@ export default function Sidebar({
           className={`flex items-center gap-2.5 px-3 py-2 rounded text-xs font-medium transition-colors ${
             pathname === '/chatbot'
               ? 'bg-blue-600 text-white shadow-sm'
-              : 'text-zinc-400 hover:text-zinc-200 hover:bg-[#1b202e]'
+              : 'text-zinc-400 hover:text-zinc-200 hover:bg-raised'
           }`}
         >
           <Bot className="w-4 h-4" />
@@ -195,8 +196,8 @@ export default function Sidebar({
                       onClick={() => onSelectRegion?.(region.center, region.zoom)}
                       className={`w-full text-left p-2.5 rounded-lg text-xs transition-all cursor-pointer border ${
                         isSelected
-                          ? 'bg-[#141926] border-blue-500/70 border-l-2 border-l-blue-500 text-white shadow-sm ring-1 ring-blue-500/20'
-                          : 'text-zinc-300 bg-[#11141d]/90 border-[#1f2535] hover:border-[#2e384e] hover:bg-[#151926]'
+                          ? 'bg-surface border-blue-500/70 border-l-2 border-l-blue-500 text-fg shadow-sm ring-1 ring-blue-500/20'
+                          : 'text-zinc-300 bg-panel/90 border-line hover:border-line-strong hover:bg-surface'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-1">
@@ -234,8 +235,8 @@ export default function Sidebar({
                   htmlFor="layer-downscaled"
                   className={`flex items-center justify-between p-2.5 rounded-lg border transition-all cursor-pointer text-xs ${
                     activeLayers.downscaled
-                      ? 'bg-[#141926] border-[#29354d] border-l-2 border-l-blue-500 shadow-sm'
-                      : 'bg-[#11141d]/90 border-[#1f2535] hover:border-[#2e384e] opacity-75 hover:opacity-100'
+                      ? 'bg-surface border-line-strong border-l-2 border-l-blue-500 shadow-sm'
+                      : 'bg-panel/90 border-line hover:border-line-strong opacity-75 hover:opacity-100'
                   }`}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
@@ -259,7 +260,7 @@ export default function Sidebar({
                       className="sr-only peer"
                     />
                     <div className={`w-7 h-4 rounded-full transition-colors duration-150 ${
-                      activeLayers.downscaled ? 'bg-blue-600' : 'bg-[#1e2434] border border-[#2e374d]'
+                      activeLayers.downscaled ? 'bg-blue-600' : 'bg-raised border border-line-strong'
                     }`}>
                       <div className={`w-3 h-3 rounded-full bg-white shadow-sm transition-transform duration-150 mt-[2px] ml-[2px] ${
                         activeLayers.downscaled ? 'translate-x-3' : 'translate-x-0'
@@ -273,8 +274,8 @@ export default function Sidebar({
                   htmlFor="layer-cloudFilled"
                   className={`flex items-center justify-between p-2.5 rounded-lg border transition-all cursor-pointer text-xs ${
                     activeLayers.cloudFilled
-                      ? 'bg-[#141926] border-[#29354d] border-l-2 border-l-amber-500 shadow-sm'
-                      : 'bg-[#11141d]/90 border-[#1f2535] hover:border-[#2e384e] opacity-75 hover:opacity-100'
+                      ? 'bg-surface border-line-strong border-l-2 border-l-amber-500 shadow-sm'
+                      : 'bg-panel/90 border-line hover:border-line-strong opacity-75 hover:opacity-100'
                   }`}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
@@ -298,7 +299,7 @@ export default function Sidebar({
                       className="sr-only peer"
                     />
                     <div className={`w-7 h-4 rounded-full transition-colors duration-150 ${
-                      activeLayers.cloudFilled ? 'bg-amber-600' : 'bg-[#1e2434] border border-[#2e374d]'
+                      activeLayers.cloudFilled ? 'bg-amber-600' : 'bg-raised border border-line-strong'
                     }`}>
                       <div className={`w-3 h-3 rounded-full bg-white shadow-sm transition-transform duration-150 mt-[2px] ml-[2px] ${
                         activeLayers.cloudFilled ? 'translate-x-3' : 'translate-x-0'
@@ -312,8 +313,8 @@ export default function Sidebar({
                   htmlFor="layer-rawCoarse"
                   className={`flex items-center justify-between p-2.5 rounded-lg border transition-all cursor-pointer text-xs ${
                     activeLayers.rawCoarse
-                      ? 'bg-[#141926] border-[#29354d] border-l-2 border-l-indigo-500 shadow-sm'
-                      : 'bg-[#11141d]/90 border-[#1f2535] hover:border-[#2e384e] opacity-75 hover:opacity-100'
+                      ? 'bg-surface border-line-strong border-l-2 border-l-indigo-500 shadow-sm'
+                      : 'bg-panel/90 border-line hover:border-line-strong opacity-75 hover:opacity-100'
                   }`}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
@@ -337,7 +338,7 @@ export default function Sidebar({
                       className="sr-only peer"
                     />
                     <div className={`w-7 h-4 rounded-full transition-colors duration-150 ${
-                      activeLayers.rawCoarse ? 'bg-indigo-600' : 'bg-[#1e2434] border border-[#2e374d]'
+                      activeLayers.rawCoarse ? 'bg-indigo-600' : 'bg-raised border border-line-strong'
                     }`}>
                       <div className={`w-3 h-3 rounded-full bg-white shadow-sm transition-transform duration-150 mt-[2px] ml-[2px] ${
                         activeLayers.rawCoarse ? 'translate-x-3' : 'translate-x-0'
@@ -351,8 +352,8 @@ export default function Sidebar({
                   htmlFor="layer-windVectors"
                   className={`flex items-center justify-between p-2.5 rounded-lg border transition-all cursor-pointer text-xs ${
                     activeLayers.windVectors
-                      ? 'bg-[#141926] border-[#29354d] border-l-2 border-l-sky-500 shadow-sm'
-                      : 'bg-[#11141d]/90 border-[#1f2535] hover:border-[#2e384e] opacity-75 hover:opacity-100'
+                      ? 'bg-surface border-line-strong border-l-2 border-l-sky-500 shadow-sm'
+                      : 'bg-panel/90 border-line hover:border-line-strong opacity-75 hover:opacity-100'
                   }`}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
@@ -376,7 +377,7 @@ export default function Sidebar({
                       className="sr-only peer"
                     />
                     <div className={`w-7 h-4 rounded-full transition-colors duration-150 ${
-                      activeLayers.windVectors ? 'bg-sky-600' : 'bg-[#1e2434] border border-[#2e374d]'
+                      activeLayers.windVectors ? 'bg-sky-600' : 'bg-raised border border-line-strong'
                     }`}>
                       <div className={`w-3 h-3 rounded-full bg-white shadow-sm transition-transform duration-150 mt-[2px] ml-[2px] ${
                         activeLayers.windVectors ? 'translate-x-3' : 'translate-x-0'
@@ -390,8 +391,8 @@ export default function Sidebar({
                   htmlFor="layer-pois"
                   className={`flex items-center justify-between p-2.5 rounded-lg border transition-all cursor-pointer text-xs ${
                     activeLayers.pois
-                      ? 'bg-[#141926] border-[#29354d] border-l-2 border-l-rose-500 shadow-sm'
-                      : 'bg-[#11141d]/90 border-[#1f2535] hover:border-[#2e384e] opacity-75 hover:opacity-100'
+                      ? 'bg-surface border-line-strong border-l-2 border-l-rose-500 shadow-sm'
+                      : 'bg-panel/90 border-line hover:border-line-strong opacity-75 hover:opacity-100'
                   }`}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
@@ -415,7 +416,7 @@ export default function Sidebar({
                       className="sr-only peer"
                     />
                     <div className={`w-7 h-4 rounded-full transition-colors duration-150 ${
-                      activeLayers.pois ? 'bg-rose-600' : 'bg-[#1e2434] border border-[#2e374d]'
+                      activeLayers.pois ? 'bg-rose-600' : 'bg-raised border border-line-strong'
                     }`}>
                       <div className={`w-3 h-3 rounded-full bg-white shadow-sm transition-transform duration-150 mt-[2px] ml-[2px] ${
                         activeLayers.pois ? 'translate-x-3' : 'translate-x-0'
@@ -434,7 +435,7 @@ export default function Sidebar({
         )}
 
         {pathname === '/upload' && (
-          <div className="p-3 rounded bg-[#161a26] border border-[#242938] text-xs space-y-2">
+          <div className="p-3 rounded bg-surface border border-line text-xs space-y-2">
             <div className="font-semibold text-zinc-300 flex items-center gap-1.5">
               <Cpu className="w-4 h-4 text-blue-400" />
               Pipeline Specifications
@@ -452,13 +453,13 @@ export default function Sidebar({
       </div>
 
       {/* Engine Status Footer */}
-      <div className="p-3 border-t border-[#242938] bg-[#0c0e14] text-[11px]">
+      <div className="p-3 border-t border-line bg-core text-[11px]">
         <div className="flex items-center justify-between text-zinc-400">
           <span className="flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
             ML Inference Ready
           </span>
-          <span className="font-mono text-[10px] text-zinc-400">LATENCY 42ms</span>
+          <ThemeToggle />
         </div>
       </div>
     </aside>

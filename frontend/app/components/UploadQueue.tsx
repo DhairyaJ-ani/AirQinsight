@@ -48,7 +48,7 @@ export default function UploadQueue({
   return (
     <div className="space-y-4">
       {/* Header and Batch Action Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#242938]">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-line">
         <div>
           <h3 className="text-sm font-semibold text-zinc-100 flex items-center gap-2">
             Dataset Processing Queue
@@ -65,7 +65,7 @@ export default function UploadQueue({
           {completedCount > 0 && (
             <button
               onClick={onClearCompleted}
-              className="px-2.5 py-1 text-xs text-zinc-400 hover:text-zinc-200 hover:bg-[#1b202e] rounded border border-transparent hover:border-[#2e3547] transition-colors"
+              className="px-2.5 py-1 text-xs text-zinc-400 hover:text-zinc-200 hover:bg-raised rounded border border-transparent hover:border-line-strong transition-colors"
             >
               Clear Completed
             </button>
@@ -88,7 +88,7 @@ export default function UploadQueue({
 
       {/* Empty State */}
       {files.length === 0 && (
-        <div className="p-8 text-center bg-[#141721] rounded-lg border border-[#242938] text-xs text-zinc-400">
+        <div className="p-8 text-center bg-surface rounded-lg border border-line text-xs text-zinc-400">
           No files in queue. Drag and drop satellite images, NetCDF grids, or a folder above to start.
         </div>
       )}
@@ -98,11 +98,11 @@ export default function UploadQueue({
         {files.map((file) => (
           <div
             key={file.id}
-            className="p-3 bg-[#141721] border border-[#242938] rounded-md flex flex-col gap-2 hover:border-[#333b4e] transition-colors"
+            className="p-3 bg-surface border border-line rounded-md flex flex-col gap-2 hover:border-line-strong transition-colors"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-start gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded bg-[#1b202e] border border-[#2e3547] flex items-center justify-center text-blue-400 shrink-0 mt-0.5">
+                <div className="w-8 h-8 rounded bg-raised border border-line-strong flex items-center justify-center text-blue-400 shrink-0 mt-0.5">
                   <FileText className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
@@ -159,7 +159,7 @@ export default function UploadQueue({
 
             {/* Progress Bar (Visible while processing) */}
             {file.status !== 'COMPLETED' && file.status !== 'QUEUED' && (
-              <div className="w-full bg-[#1e2333] h-1.5 rounded-full overflow-hidden">
+              <div className="w-full bg-raised h-1.5 rounded-full overflow-hidden">
                 <div
                   className="bg-blue-500 h-full rounded-full transition-all duration-300"
                   style={{ width: `${file.progressPercent}%` }}
@@ -523,9 +523,9 @@ function InspectionModal({ file, formatFileSize, onClose }: InspectionModalProps
 
   return (
     <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-[#11141d] border border-[#2e3547] rounded-xl max-w-5xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden text-xs">
+      <div className="bg-panel border border-line-strong rounded-xl max-w-5xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden text-xs">
         {/* Modal Header */}
-        <div className="p-4 border-b border-[#242938] flex items-center justify-between bg-[#141721]">
+        <div className="p-4 border-b border-line flex items-center justify-between bg-surface">
           <div className="flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-blue-400" />
             <div>
@@ -545,11 +545,11 @@ function InspectionModal({ file, formatFileSize, onClose }: InspectionModalProps
 
           <div className="flex items-center gap-2">
             {/* Zoom Controls Bar */}
-            <div className="flex items-center bg-[#1a202c] border border-[#2d3748] rounded-md px-1 py-0.5 text-zinc-300">
+            <div className="flex items-center bg-raised border border-line-strong rounded-md px-1 py-0.5 text-zinc-300">
               <button
                 onClick={handleZoomOut}
                 disabled={zoomLevel <= 1}
-                className="p-1 hover:text-white hover:bg-zinc-700/50 rounded disabled:opacity-30 transition-colors"
+                className="p-1 hover:text-fg hover:bg-zinc-700/50 rounded disabled:opacity-30 transition-colors"
                 title="Zoom Out"
               >
                 <ZoomOut className="w-3.5 h-3.5" />
@@ -560,7 +560,7 @@ function InspectionModal({ file, formatFileSize, onClose }: InspectionModalProps
               <button
                 onClick={handleZoomIn}
                 disabled={zoomLevel >= 4}
-                className="p-1 hover:text-white hover:bg-zinc-700/50 rounded disabled:opacity-30 transition-colors"
+                className="p-1 hover:text-fg hover:bg-zinc-700/50 rounded disabled:opacity-30 transition-colors"
                 title="Zoom In"
               >
                 <ZoomIn className="w-3.5 h-3.5" />
@@ -568,7 +568,7 @@ function InspectionModal({ file, formatFileSize, onClose }: InspectionModalProps
               {zoomLevel > 1 && (
                 <button
                   onClick={handleZoomReset}
-                  className="p-1 hover:text-white hover:bg-zinc-700/50 rounded ml-1 text-zinc-400"
+                  className="p-1 hover:text-fg hover:bg-zinc-700/50 rounded ml-1 text-zinc-400"
                   title="Reset Zoom (1x)"
                 >
                   <RotateCcw className="w-3 h-3" />
@@ -578,7 +578,7 @@ function InspectionModal({ file, formatFileSize, onClose }: InspectionModalProps
 
             <button
               onClick={onClose}
-              className="p-1.5 text-zinc-400 hover:text-white rounded-md hover:bg-zinc-800 transition-colors"
+              className="p-1.5 text-zinc-400 hover:text-fg rounded-md hover:bg-zinc-800 transition-colors"
             >
               <X className="w-5 h-5" />
             </button>
@@ -589,7 +589,7 @@ function InspectionModal({ file, formatFileSize, onClose }: InspectionModalProps
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
           {/* Validation & Performance Metrics Ribbon */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            <div className="p-3 rounded-lg bg-[#161a26] border border-[#242938]">
+            <div className="p-3 rounded-lg bg-surface border border-line">
               <div className="text-[10px] uppercase font-mono text-zinc-400">
                 Cloud Infill Quality
               </div>
@@ -599,7 +599,7 @@ function InspectionModal({ file, formatFileSize, onClose }: InspectionModalProps
               <div className="text-[10px] text-zinc-400">Autoencoder Imputation</div>
             </div>
 
-            <div className="p-3 rounded-lg bg-[#161a26] border border-[#242938]">
+            <div className="p-3 rounded-lg bg-surface border border-line">
               <div className="text-[10px] uppercase font-mono text-zinc-400">
                 Validation RMSE
               </div>
@@ -609,7 +609,7 @@ function InspectionModal({ file, formatFileSize, onClose }: InspectionModalProps
               <div className="text-[10px] text-zinc-400">Against CPCB Ground Truth</div>
             </div>
 
-            <div className="p-3 rounded-lg bg-[#161a26] border border-[#242938]">
+            <div className="p-3 rounded-lg bg-surface border border-line">
               <div className="text-[10px] uppercase font-mono text-zinc-400">
                 Resolution Scale
               </div>
@@ -619,7 +619,7 @@ function InspectionModal({ file, formatFileSize, onClose }: InspectionModalProps
               <div className="text-[10px] text-zinc-400">Auxiliary ERA5 & DEM</div>
             </div>
 
-            <div className="p-3 rounded-lg bg-[#161a26] border border-[#242938]">
+            <div className="p-3 rounded-lg bg-surface border border-line">
               <div className="text-[10px] uppercase font-mono text-zinc-400">
                 Processing Latency
               </div>
@@ -633,7 +633,7 @@ function InspectionModal({ file, formatFileSize, onClose }: InspectionModalProps
           {/* Side-by-Side Visual Comparison */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* Left: Raw Satellite Input with Clouds & Coarse Pixels */}
-            <div className="p-3.5 rounded-lg bg-[#161a26] border border-[#242938] space-y-2.5">
+            <div className="p-3.5 rounded-lg bg-surface border border-line space-y-2.5">
               <div className="flex items-center justify-between">
                 <span className="font-semibold text-zinc-200">
                   Raw Satellite Input ({file._file ? 'Actual File' : 'Observation Swath'})
@@ -644,7 +644,7 @@ function InspectionModal({ file, formatFileSize, onClose }: InspectionModalProps
               </div>
 
               {/* Viewport with overflow scroll when zoomed */}
-              <div className="relative aspect-video rounded-lg bg-[#0a0c12] border border-[#242938] overflow-auto flex items-center justify-center p-2 scrollbar-thin">
+              <div className="relative aspect-video rounded-lg bg-core border border-line overflow-auto flex items-center justify-center p-2 scrollbar-thin">
                 {isWebImage ? (
                   <img
                     src={URL.createObjectURL(file._file!)}
@@ -670,7 +670,7 @@ function InspectionModal({ file, formatFileSize, onClose }: InspectionModalProps
                         height: '190px',
                       }}
                     />
-                    <div className="absolute bottom-1 right-1 text-[9px] font-mono text-zinc-300 bg-black/75 px-1.5 py-0.5 rounded">
+                    <div className="dark absolute bottom-1 right-1 text-[9px] font-mono text-zinc-300 bg-black/75 px-1.5 py-0.5 rounded">
                       {tiffRasters.width}×{tiffRasters.height} px
                     </div>
                   </div>
@@ -719,7 +719,7 @@ function InspectionModal({ file, formatFileSize, onClose }: InspectionModalProps
             </div>
 
             {/* Right: AI Model Cleaned & Downscaled Output */}
-            <div className="p-3.5 rounded-lg bg-[#161a26] border border-blue-500/40 space-y-2.5">
+            <div className="p-3.5 rounded-lg bg-surface border border-blue-500/40 space-y-2.5">
               <div className="flex items-center justify-between">
                 <span className="font-semibold text-blue-400">
                   Model-Cleaned & 1km Downscaled Output
@@ -730,7 +730,7 @@ function InspectionModal({ file, formatFileSize, onClose }: InspectionModalProps
               </div>
 
               {/* Viewport with overflow scroll when zoomed */}
-              <div className="relative aspect-video rounded-lg bg-[#0a0c12] border border-[#242938] overflow-auto flex items-center justify-center p-2 scrollbar-thin">
+              <div className="relative aspect-video rounded-lg bg-core border border-line overflow-auto flex items-center justify-center p-2 scrollbar-thin">
                 {tiffRasters ? (
                   <div
                     className="relative flex items-center justify-center transition-transform duration-200"
@@ -748,7 +748,7 @@ function InspectionModal({ file, formatFileSize, onClose }: InspectionModalProps
                         height: '190px',
                       }}
                     />
-                    <div className="absolute bottom-1 right-1 text-[9px] font-mono text-emerald-400 bg-black/75 px-1.5 py-0.5 rounded">
+                    <div className="dark absolute bottom-1 right-1 text-[9px] font-mono text-emerald-400 bg-black/75 px-1.5 py-0.5 rounded">
                       Infilled & Resampled
                     </div>
                   </div>
@@ -771,7 +771,7 @@ function InspectionModal({ file, formatFileSize, onClose }: InspectionModalProps
                         return (
                           <div
                             key={i}
-                            className={`${bg} border rounded-xs flex items-center justify-center text-[8px] font-mono text-white/95 font-medium`}
+                            className={`${bg} border rounded-xs flex items-center justify-center text-[8px] font-mono text-fg/95 font-medium`}
                           >
                             {val}
                           </div>
@@ -789,7 +789,7 @@ function InspectionModal({ file, formatFileSize, onClose }: InspectionModalProps
         </div>
 
         {/* Modal Footer with Multi-format Downloads (FR-1.6) */}
-        <div className="p-3.5 border-t border-[#242938] bg-[#141721] flex flex-wrap items-center justify-between gap-2">
+        <div className="p-3.5 border-t border-line bg-surface flex flex-wrap items-center justify-between gap-2">
           <div className="text-[11px] text-zinc-400 font-mono">
             EXPORT FORMATS: GEOTIFF (.TIF) · NETCDF · CSV · GEOJSON
           </div>
@@ -797,7 +797,7 @@ function InspectionModal({ file, formatFileSize, onClose }: InspectionModalProps
           <div className="flex items-center gap-2">
             <button
               onClick={handleDownloadGeoTiff}
-              className="px-3 py-1.5 rounded-lg bg-[#1f2538] hover:bg-[#283049] border border-[#2e3547] text-zinc-200 text-xs font-medium flex items-center gap-1.5 transition-colors"
+              className="px-3 py-1.5 rounded-lg bg-raised hover:bg-hover border border-line-strong text-zinc-200 text-xs font-medium flex items-center gap-1.5 transition-colors"
               title="Download calibrated high-res GeoTIFF raster"
             >
               <Download className="w-3.5 h-3.5 text-blue-400" />
@@ -806,7 +806,7 @@ function InspectionModal({ file, formatFileSize, onClose }: InspectionModalProps
 
             <button
               onClick={handleDownloadCsv}
-              className="px-3 py-1.5 rounded-lg bg-[#1f2538] hover:bg-[#283049] border border-[#2e3547] text-zinc-200 text-xs font-medium flex items-center gap-1.5 transition-colors"
+              className="px-3 py-1.5 rounded-lg bg-raised hover:bg-hover border border-line-strong text-zinc-200 text-xs font-medium flex items-center gap-1.5 transition-colors"
               title="Download cleaned observation matrix in CSV format"
             >
               <Download className="w-3.5 h-3.5 text-emerald-400" />

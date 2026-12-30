@@ -138,9 +138,9 @@ export default function AnalysisCard({
   };
 
   return (
-    <div className="mt-3 w-full rounded-xl border border-[#2e3547] bg-[#11141d]/90 backdrop-blur-md overflow-hidden shadow-xl">
+    <div className="mt-3 w-full rounded-xl border border-line-strong bg-panel/90 backdrop-blur-md overflow-hidden shadow-xl">
       {/* Top Banner */}
-      <div className="px-4 py-3 border-b border-[#242938] flex flex-wrap items-center justify-between gap-2 bg-[#161a26]/60">
+      <div className="px-4 py-3 border-b border-line flex flex-wrap items-center justify-between gap-2 bg-surface/60">
         <div className="flex items-center gap-2">
           <div className="p-1.5 rounded-lg bg-blue-500/10 border border-blue-500/20 text-blue-400">
             <Building2 className="w-4 h-4" />
@@ -170,13 +170,13 @@ export default function AnalysisCard({
       {/* Metrics Row */}
       <div className="p-4 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
         {/* Mean NO2 */}
-        <div className="p-2.5 rounded-lg bg-[#141721] border border-[#242938]">
+        <div className="p-2.5 rounded-lg bg-surface border border-line">
           <div className="text-[10px] text-zinc-400 mb-0.5 flex items-center justify-between">
             <span>Area Mean NO₂</span>
             <span className="text-[9px] text-zinc-500">24-h avg</span>
           </div>
           <div className="flex items-baseline gap-1.5">
-            <span className="text-lg font-bold text-white font-mono">
+            <span className="text-lg font-bold text-fg font-mono">
               {meanNO2 != null ? meanNO2 : '48'}
             </span>
             <span className="text-[10px] text-zinc-400">µg/m³</span>
@@ -197,7 +197,7 @@ export default function AnalysisCard({
         </div>
 
         {/* CPCB vs WHO limits */}
-        <div className="p-2.5 rounded-lg bg-[#141721] border border-[#242938]">
+        <div className="p-2.5 rounded-lg bg-surface border border-line">
           <div className="text-[10px] text-zinc-400 mb-0.5 flex items-center justify-between">
             <span>CPCB NAAQS</span>
             <span className="text-[9px] text-zinc-500">Limit: 80 µg/m³</span>
@@ -217,7 +217,7 @@ export default function AnalysisCard({
         </div>
 
         {/* Peak Exposure */}
-        <div className="p-2.5 rounded-lg bg-[#141721] border border-[#242938]">
+        <div className="p-2.5 rounded-lg bg-surface border border-line">
           <div className="text-[10px] text-zinc-400 mb-0.5 flex items-center justify-between">
             <span>Peak Monitored</span>
             <span className="text-[9px] text-zinc-500">Highest Point</span>
@@ -245,7 +245,7 @@ export default function AnalysisCard({
             {data.hotspots.slice(0, 3).map((h, idx) => (
               <div
                 key={idx}
-                className="flex items-center justify-between px-2.5 py-1.5 rounded-md bg-[#161a26] text-xs text-zinc-300 border border-[#242938]/60"
+                className="flex items-center justify-between px-2.5 py-1.5 rounded-md bg-surface text-xs text-zinc-300 border border-line/60"
               >
                 <span className="truncate pr-2 text-zinc-200">
                   <span className="text-zinc-500 mr-1.5 font-mono">#{idx + 1}</span>
@@ -263,7 +263,7 @@ export default function AnalysisCard({
       {/* Summary Note */}
       {data?.texts?.summary && (
         <div className="px-4 pb-3">
-          <p className="text-[11px] text-zinc-400 bg-[#161a26]/40 p-2.5 rounded-lg border border-[#242938]/40 leading-relaxed">
+          <p className="text-[11px] text-zinc-400 bg-surface/40 p-2.5 rounded-lg border border-line/40 leading-relaxed">
             {data.texts.summary}
           </p>
         </div>
@@ -278,7 +278,7 @@ export default function AnalysisCard({
       )}
 
       {/* Action Toolbar */}
-      <div className="px-4 py-3 bg-[#0d1017] border-t border-[#242938] flex flex-wrap items-center justify-between gap-2.5">
+      <div className="px-4 py-3 bg-core border-t border-line flex flex-wrap items-center justify-between gap-2.5">
         <button
           onClick={handleDownloadPdf}
           disabled={isDownloading}
@@ -300,14 +300,14 @@ export default function AnalysisCard({
         <div className="flex items-center gap-2">
           <Link
             href="/"
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-400 hover:text-zinc-200 bg-[#161a26] border border-[#242938] hover:border-[#3b4257] transition-all"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-400 hover:text-zinc-200 bg-surface border border-line hover:border-line-strong transition-all"
           >
             <MapPin className="w-3 h-3 text-blue-400" />
             View on Map
           </Link>
           <Link
             href="/visualization"
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-400 hover:text-zinc-200 bg-[#161a26] border border-[#242938] hover:border-[#3b4257] transition-all"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-400 hover:text-zinc-200 bg-surface border border-line hover:border-line-strong transition-all"
           >
             <TrendingUp className="w-3 h-3 text-emerald-400" />
             Plume Forecast

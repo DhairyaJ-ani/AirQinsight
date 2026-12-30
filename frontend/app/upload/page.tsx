@@ -210,14 +210,14 @@ export default function UploadPage() {
   };
 
   return (
-    <div className="flex h-full w-full overflow-hidden bg-[#0d0f15]">
+    <div className="flex h-full w-full overflow-hidden bg-core">
       {/* Shared Navigation Sidebar */}
       <Sidebar />
 
       {/* Main Upload Content Workspace */}
-      <main className="flex-1 h-full overflow-y-auto bg-[#0d0f15] p-6 lg:p-8 space-y-6">
+      <main className="flex-1 h-full overflow-y-auto bg-core p-6 lg:p-8 space-y-6">
         {/* Workspace Title & Description */}
-        <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-[#242938]">
+        <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-line">
           <div>
             <div className="flex items-center gap-2">
               <span className="text-xs font-mono uppercase px-2 py-0.5 rounded bg-blue-500/20 text-blue-400 border border-blue-500/30">
@@ -236,7 +236,7 @@ export default function UploadPage() {
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="px-3 py-1.5 rounded bg-[#141721] border border-[#242938] text-xs text-zinc-300 flex items-center gap-2">
+            <div className="px-3 py-1.5 rounded bg-surface border border-line text-xs text-zinc-300 flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-emerald-400" />
               <span>SLA Target: &lt; 30s Inference</span>
             </div>
@@ -244,13 +244,13 @@ export default function UploadPage() {
         </div>
 
         {/* Mode Navigation Tabs */}
-        <div className="flex items-center gap-2 border-b border-[#242938] pb-1">
+        <div className="flex items-center gap-2 border-b border-line pb-1">
           <button
             onClick={() => setActiveTab('historical')}
             className={`flex items-center gap-2 px-4 py-2.5 rounded-t-lg text-xs font-semibold transition-all cursor-pointer border-b-2 ${
               activeTab === 'historical'
-                ? 'border-blue-500 text-blue-400 bg-[#161b2b]'
-                : 'border-transparent text-zinc-400 hover:text-zinc-200 hover:bg-[#141721]'
+                ? 'border-blue-500 text-blue-400 bg-surface'
+                : 'border-transparent text-zinc-400 hover:text-zinc-200 hover:bg-surface'
             }`}
           >
             <Database className="w-4 h-4" />
@@ -264,8 +264,8 @@ export default function UploadPage() {
             onClick={() => setActiveTab('upload')}
             className={`flex items-center gap-2 px-4 py-2.5 rounded-t-lg text-xs font-semibold transition-all cursor-pointer border-b-2 ${
               activeTab === 'upload'
-                ? 'border-blue-500 text-blue-400 bg-[#161b2b]'
-                : 'border-transparent text-zinc-400 hover:text-zinc-200 hover:bg-[#141721]'
+                ? 'border-blue-500 text-blue-400 bg-surface'
+                : 'border-transparent text-zinc-400 hover:text-zinc-200 hover:bg-surface'
             }`}
           >
             <UploadCloud className="w-4 h-4" />
@@ -283,7 +283,7 @@ export default function UploadPage() {
           <div className="space-y-6">
             {/* Feature Highlights Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="p-3 bg-[#141721] border border-[#242938] rounded-md">
+              <div className="p-3 bg-surface border border-line rounded-md">
                 <div className="flex items-center gap-2 text-xs font-semibold text-zinc-200">
                   <Sparkles className="w-4 h-4 text-amber-400" />
                   <span>Cloud-Gap Imputation</span>
@@ -293,7 +293,7 @@ export default function UploadPage() {
                 </p>
               </div>
 
-              <div className="p-3 bg-[#141721] border border-[#242938] rounded-md">
+              <div className="p-3 bg-surface border border-line rounded-md">
                 <div className="flex items-center gap-2 text-xs font-semibold text-zinc-200">
                   <Zap className="w-4 h-4 text-blue-400" />
                   <span>Spatial Downscaling (1km)</span>
@@ -303,7 +303,7 @@ export default function UploadPage() {
                 </p>
               </div>
 
-              <div className="p-3 bg-[#141721] border border-[#242938] rounded-md">
+              <div className="p-3 bg-surface border border-line rounded-md">
                 <div className="flex items-center gap-2 text-xs font-semibold text-zinc-200">
                   <FolderArchive className="w-4 h-4 text-teal-400" />
                   <span>Batch & Folder Support</span>

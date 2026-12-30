@@ -38,8 +38,71 @@ def available_dates(pollutant: str = "no2") -> list[str]:
     return sorted(dates)
 
 
+def covers(bbox: tuple[float, float, float, float]) -> bool:
+    """Whether the centre of (west, south, east, north) lies in the uploaded NO2 area."""
+    files = sorted(data_dir().glob("*.tif"))
+    if not files:
+        return False
+    with rasterio.open(files[0]) as src:
+        b = src.bounds
+    return b.left <= (bbox[0] + bbox[2]) / 2 <= b.right and b.bottom <= (bbox[1] + bbox[3]) / 2 <= b.top
+
+
+def _run_day(name: str, date: str, y: np.ndarray, x: np.ndarray):
+    """The day of ``name`` (a file of the model run on the uploaded NO2 days) at the cell centres ``y``/``x``; None
+    without that run or day."""
+    import xarray as xr
+
+    from ml_engine.service import _files_run_dir
+
+    path = _files_run_dir(data_dir()) / name
+    if not path.exists():
+        return None
+    with xr.open_dataset(path, engine="h5netcdf") as ds:
+        if date not in ds.time.dt.strftime("%Y-%m-%d").values:
+            return None
+        return ds.sel(time=date).squeeze().sel(y=y, x=x, method="nearest").load()
+
+
+def cell_centres(t: rasterio.Affine, shape: tuple[int, int]) -> tuple[np.ndarray, np.ndarray]:
+    return t.f + t.e * (np.arange(shape[0]) + 0.5), t.c + t.a * (np.arange(shape[1]) + 0.5)
+
+
+def fill_clouds(arr: np.ndarray, t: rasterio.Affine, date: str, pollutant: str = "no2") -> np.ndarray:
+    """Cloudy (NaN) NO2 cells from the model's gap-filled map; without one, the day's mean. A fully cloudy day
+    without a model map stays NaN: there is nothing to show."""
+    if not np.isnan(arr).any():
+        return arr
+    if pollutant == "no2":
+        day = _run_day("coarse_gapfilled.nc", date, *cell_centres(t, arr.shape))
+        if day is not None:
+            arr = np.where(np.isnan(arr), day["no2"].values, arr).astype(np.float32)
+    if np.isnan(arr).any() and not np.isnan(arr).all():
+        arr = np.nan_to_num(arr, nan=float(np.nanmean(arr)))
+    return arr
+
+
+def era5_wind(date: str, y: np.ndarray, x: np.ndarray) -> tuple[np.ndarray, np.ndarray] | None:
+    """ERA5 10 m wind (east, north; m/s) at the satellite pass of an uploaded day; None when it is not stored."""
+    day = _run_day("coarse_raw.nc", date, y, x)
+    if day is None or np.isnan(day["u10"]).any() or np.isnan(day["v10"]).any():
+        return None
+    return day["u10"].values.astype(np.float32), day["v10"].values.astype(np.float32)
+
+
+def wind_arrows(date: str) -> list[dict]:
+    """ERA5 wind for the map's arrow layer, every second grid cell of the uploaded area."""
+    arr, t, used = read_day(date)
+    y, x = (c[::2] for c in cell_centres(t, arr.shape))
+    wind = era5_wind(used, y, x) if used == date else None
+    if wind is None:
+        return []
+    return [{"lat": round(float(y[i]), 4), "lng": round(float(x[j]), 4), "u": round(float(wind[0][i, j]), 2),
+             "v": round(float(wind[1][i, j]), 2)} for i in range(len(y)) for j in range(len(x))]
+
+
 def read_day(date: str, pollutant: str = "no2") -> tuple[np.ndarray, rasterio.Affine, str]:
-    """(values, transform, date used) for one day and pollutant; clouds/missing filled with the day's mean like the plume stream."""
+    """(values, transform, date used) for one day and pollutant; cloudy cells filled by ``fill_clouds``."""
     d = data_dir(pollutant)
     pol_key = (pollutant or "no2").lower()
     folder_map = {"pm25": "PM25", "pm10": "PM10", "so2": "SO2", "o3": "O3", "co": "CO"}
@@ -56,12 +119,9 @@ def read_day(date: str, pollutant: str = "no2") -> tuple[np.ndarray, rasterio.Af
     with rasterio.open(path) as src:
         arr = src.read(1).astype(np.float32)
         transform = src.transform
-    if np.isnan(arr).all():
-        arr = np.full_like(arr, 45.0)
-    elif np.isnan(arr).any():
-        arr = np.nan_to_num(arr, nan=float(np.nanmean(arr)))
-    used = re.search(r"(\d{4}-\d{2}-\d{2})", path.name)
-    return arr, transform, used.group(1) if used else date
+    match = re.search(r"(\d{4}-\d{2}-\d{2})", path.name)
+    used = match.group(1) if match else date
+    return fill_clouds(arr, transform, used, pol_key), transform, used
 
 
 def plume_wind(hours: float, shape: tuple[int, int]) -> tuple[np.ndarray, np.ndarray]:
@@ -77,8 +137,9 @@ def compass(deg: float) -> str:
 
 def point_forecast(lat: float, lon: float, date: str, horizons_h: tuple[int, ...] = (3, 6, 12, 24), pollutant: str = "no2") -> dict:
     """Pollutant at the point from that day's upload, and the forecasting model's predictions from it (physics
-    solver only) under the Plume Flow wind cycle. ``inside`` is False when the point is outside the
-    uploaded area (values are then from the nearest cell)."""
+    solver only) under the day's ERA5 wind (the Plume Flow wind cycle when that is not stored: ``wind.assumed``).
+    ``inside`` is False when the point is outside the uploaded area (values are then from the nearest cell);
+    ``no_data`` when the day is fully cloudy and has no model estimate."""
     from ml_engine.forecasting.config import ForecastConfig, PhysicsConfig
     from ml_engine.forecasting.engine import ForecastEngine
 
@@ -97,20 +158,24 @@ def point_forecast(lat: float, lon: float, date: str, horizons_h: tuple[int, ...
 
     arr, t, used = read_day(date, pollutant=pol_key)
     h, w = arr.shape
-    y = (t.f + t.e * (np.arange(h) + 0.5)).astype(np.float32)
-    x = (t.c + t.a * (np.arange(w) + 0.5)).astype(np.float32)
+    y, x = (c.astype(np.float32) for c in cell_centres(t, arr.shape))
     col, row = ~t * (lon, lat)
     inside = 0 <= row < h and 0 <= col < w
     j, i = min(max(int(row), 0), h - 1), min(max(int(col), 0), w - 1)
 
+    if np.isnan(arr).any():
+        return {"date": used, "pollutant": pol_key, "units": units, "inside": inside, "no_data": True}
+
     step_h = 3
     cfg = ForecastConfig()
     cfg.physics = PhysicsConfig(export_interval_min=step_h * 60, max_horizon_min=max(horizons_h) * 60)
-    winds = [plume_wind(hr, arr.shape) for hr in range(max(horizons_h) + 1)]
+    real = era5_wind(used, y, x)
+    winds = [real or plume_wind(hr, arr.shape) for hr in range(max(horizons_h) + 1)]
     result = ForecastEngine(cfg).predict(arr, winds[0][0], winds[0][1], y, x, wind_sequence=winds)
     by_h = {m // 60: k for k, m in enumerate(result.horizons_min)}
 
-    u0, v0 = float(winds[0][0][0, 0]), float(winds[0][1][0, 0])
+    raw = _run_day("coarse_raw.nc", used, y[[j]], x[[i]]) if pol_key == "no2" else None
+    u0, v0 = float(winds[0][0][j, i]), float(winds[0][1][j, i])
     wind_from = (math.degrees(math.atan2(-u0, -v0)) + 360) % 360
     return {
         "date": used,
@@ -119,10 +184,12 @@ def point_forecast(lat: float, lon: float, date: str, horizons_h: tuple[int, ...
         "units": units,
         "measurement_type": measurement_type,
         "inside": inside,
+        "estimated": raw is not None and bool(np.isnan(raw["no2"]).all()),  # cloudy cell: the model's estimate
         "value": round(float(arr[j, i]), 1),
         "horizons": [{"hours": hr, "value": round(float(result.no2_hybrid[by_h[hr]][j, i]), 1),
                       "no2": round(float(result.no2_hybrid[by_h[hr]][j, i]), 1),
                       "confidence": round(float(result.confidence[by_h[hr]][j, i]), 2)}
                      for hr in horizons_h if hr in by_h],
-        "wind": {"speed": round(math.hypot(u0, v0), 1), "deg": round(wind_from), "direction": compass(wind_from)},
+        "wind": {"speed": round(math.hypot(u0, v0), 1), "deg": round(wind_from), "direction": compass(wind_from),
+                 "assumed": real is None},
     }

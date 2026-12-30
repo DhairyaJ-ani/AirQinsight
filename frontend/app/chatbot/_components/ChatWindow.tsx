@@ -78,7 +78,7 @@ export default function ChatWindow({
   return (
     <div className="flex flex-col h-full">
       {/* Header bar */}
-      <div className="shrink-0 min-h-12 py-2 px-4 border-b border-[#242938] bg-[#11141d] flex flex-wrap items-center justify-between gap-2">
+      <div className="shrink-0 min-h-12 py-2 px-4 border-b border-line bg-panel flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <div className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
           <span className="text-xs font-medium text-zinc-300">AirQ Insight Agent</span>
@@ -94,13 +94,13 @@ export default function ChatWindow({
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all shadow-sm ${
               showPresetQuestions
                 ? 'bg-blue-600 text-white border border-blue-500 shadow-blue-500/25 ring-1 ring-blue-400/40'
-                : 'bg-[#181d2a] hover:bg-[#202738] border border-[#2e3547] hover:border-blue-500/50 text-zinc-200 hover:text-white'
+                : 'bg-raised hover:bg-hover border border-line-strong hover:border-blue-500/50 text-zinc-200 hover:text-fg'
             }`}
           >
             <Sparkles className={`w-3.5 h-3.5 ${showPresetQuestions ? 'text-amber-300' : 'text-amber-400'}`} />
             <span>Preset Questions</span>
             <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
-              showPresetQuestions ? 'bg-blue-700 text-blue-100' : 'bg-[#222838] text-zinc-400'
+              showPresetQuestions ? 'bg-blue-700 text-blue-100' : 'bg-hover text-zinc-400'
             }`}>
               {PRESET_QUERIES.length}
             </span>
@@ -126,7 +126,7 @@ export default function ChatWindow({
           <button
             onClick={() => fileInputRef.current?.click()}
             disabled={isLoading}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-300 hover:text-white bg-[#1b202e] hover:bg-[#23293b] border border-[#2e3547] transition-all disabled:opacity-50"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-300 hover:text-fg bg-raised hover:bg-hover border border-line-strong transition-all disabled:opacity-50"
           >
             <Upload className="w-3.5 h-3.5 text-blue-400" />
             Browse File
@@ -135,7 +135,7 @@ export default function ChatWindow({
           {showFormButton && (
             <button
               onClick={onToggleForm}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-400 hover:text-zinc-200 hover:bg-[#1b202e] border border-[#242938] hover:border-[#3b4257] transition-all"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-400 hover:text-zinc-200 hover:bg-raised border border-line hover:border-line-strong transition-all"
             >
               <FileText className="w-3.5 h-3.5" />
               Request Form
@@ -146,7 +146,7 @@ export default function ChatWindow({
 
       {/* Preset Questions Collapsible Card */}
       {showPresetQuestions && (
-        <div className="shrink-0 p-3 bg-[#111520] border-b border-[#242938] shadow-xl animate-in fade-in slide-in-from-top-2 duration-150">
+        <div className="shrink-0 p-3 bg-panel border-b border-line shadow-xl animate-in fade-in slide-in-from-top-2 duration-150">
           <div className="flex items-center justify-between mb-2">
             <span className="text-[11px] font-semibold text-zinc-200 uppercase tracking-wider flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5 text-blue-400" />
@@ -164,13 +164,13 @@ export default function ChatWindow({
                   onSendMessage(q.query);
                 }}
                 disabled={isLoading}
-                className="flex items-start gap-2 p-2 rounded-lg bg-[#161b29] hover:bg-[#1e2538] border border-[#272f44] hover:border-blue-500/50 text-left transition-all cursor-pointer group shadow-sm disabled:opacity-50"
+                className="flex items-start gap-2 p-2 rounded-lg bg-surface hover:bg-raised border border-line hover:border-blue-500/50 text-left transition-all cursor-pointer group shadow-sm disabled:opacity-50"
               >
                 <div className="p-1 rounded bg-blue-600/15 border border-blue-500/20 text-blue-400 group-hover:bg-blue-600/30 group-hover:text-blue-300 shrink-0 mt-0.5">
                   {q.icon}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <div className="font-medium text-xs text-zinc-200 group-hover:text-white truncate">
+                  <div className="font-medium text-xs text-zinc-200 group-hover:text-fg truncate">
                     {q.label}
                   </div>
                   <div className="text-[10px] text-zinc-400 truncate mt-0.5">
@@ -187,7 +187,7 @@ export default function ChatWindow({
       <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4 space-y-1">
         {messages.length === 0 && (
           <div className="flex items-center justify-center h-full">
-            <div className="text-center text-[#5e6678] text-sm">
+            <div className="text-center text-fg-subtle text-sm">
               <p>Start typing a message or use the Request Form.</p>
               <p className="mt-1 text-xs">Example: &quot;Forecast air quality in Mumbai for 6 hours&quot;</p>
             </div>
@@ -199,13 +199,13 @@ export default function ChatWindow({
       </div>
 
       {/* Input area */}
-      <div className="shrink-0 border-t border-[#242938] bg-[#11141d] p-3">
+      <div className="shrink-0 border-t border-line bg-panel p-3">
         <form onSubmit={handleSubmit} className="flex items-end gap-2">
           {/* File upload button */}
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="shrink-0 w-9 h-9 rounded-lg bg-[#1b202e] border border-[#242938] hover:border-[#3b4257] flex items-center justify-center text-zinc-500 hover:text-zinc-300 transition-all"
+            className="shrink-0 w-9 h-9 rounded-lg bg-raised border border-line hover:border-line-strong flex items-center justify-center text-zinc-500 hover:text-zinc-300 transition-all"
             title="Upload .docx form"
           >
             <Paperclip className="w-4 h-4" />
@@ -228,7 +228,7 @@ export default function ChatWindow({
               placeholder="Ask about air quality, request a map, forecast, or report..."
               rows={1}
               disabled={isLoading}
-              className="w-full resize-none rounded-xl bg-[#141721] border border-[#2e3547] focus:border-blue-500/50 focus:ring-1 focus:ring-blue-500/20 px-4 py-2.5 text-sm text-white placeholder:text-[#5e6678] outline-none transition-all disabled:opacity-50"
+              className="w-full resize-none rounded-xl bg-surface border border-line-strong focus:border-blue-500/50 focus:ring-1 focus:ring-blue-500/20 px-4 py-2.5 text-sm text-fg placeholder:text-fg-subtle outline-none transition-all disabled:opacity-50"
               style={{ minHeight: '40px', maxHeight: '120px' }}
             />
           </div>
@@ -237,7 +237,7 @@ export default function ChatWindow({
           <button
             type="submit"
             disabled={!input.trim() || isLoading}
-            className="shrink-0 w-9 h-9 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:bg-[#1b202e] disabled:border disabled:border-[#242938] flex items-center justify-center text-white disabled:text-[#5e6678] transition-all shadow-sm"
+            className="shrink-0 w-9 h-9 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:bg-raised disabled:border disabled:border-line flex items-center justify-center text-white disabled:text-fg-subtle transition-all shadow-sm"
           >
             <Send className="w-4 h-4" />
           </button>

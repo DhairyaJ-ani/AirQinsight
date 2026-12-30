@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useState, useRef, useCallback } from 'react';
-import { loadGoogleMaps, DARK_MAP_STYLES } from '@/lib/googleMaps';
+import { loadGoogleMaps, mapThemeOptions } from '@/lib/googleMaps';
+import { currentTheme, useTheme } from '@/lib/theme';
 import { Cloud, Radio, Navigation, CheckCircle2, ShieldAlert } from 'lucide-react';
 import RcSliders from './RcSliders';
 
@@ -145,7 +146,12 @@ export default function SimulationMap({ isSimulating }: SimulationMapProps) {
       });
   }, []);
 
-  // 2. Initialize Google Map with DARK_MAP_STYLES
+  const theme = useTheme();
+  useEffect(() => {
+    mapRef.current?.setOptions(mapThemeOptions(theme));
+  }, [theme]);
+
+  // 2. Initialize Google Map in the page theme
   useEffect(() => {
     let isCancelled = false;
 
@@ -158,8 +164,7 @@ export default function SimulationMap({ isSimulating }: SimulationMapProps) {
           const map = new googleMaps.Map(mapContainerRef.current, {
             center: MUMBAI_COORD,
             zoom: 11,
-            styles: DARK_MAP_STYLES,
-            backgroundColor: '#0d0f15',
+            ...mapThemeOptions(currentTheme()),
             disableDefaultUI: false,
             zoomControl: true,
             zoomControlOptions: {
@@ -266,20 +271,20 @@ export default function SimulationMap({ isSimulating }: SimulationMapProps) {
 
       const clickHandler = () => {
         const content = `
-          <div style="font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11px; padding: 6px 8px; background: #0c0f17; color: #f1f5f9; border-radius: 8px; min-width: 220px; border: 1px solid #1e293b;">
-            <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #1e293b; padding-bottom: 4px; margin-bottom: 6px;">
+          <div style="font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11px; padding: 6px 8px; background: var(--color-panel); color: var(--color-fg); border-radius: 8px; min-width: 220px; border: 1px solid var(--color-line);">
+            <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--color-line); padding-bottom: 4px; margin-bottom: 6px;">
               <span style="font-weight: 700; color: ${strokeColor}; font-size: 11px;">${zone.name}</span>
               <span style="font-family: ui-monospace, monospace; font-size: 9px; padding: 2px 5px; border-radius: 4px; background: ${fillColor}33; color: ${strokeColor};">
                 ${isCurrentActive ? 'ACTIVE TARGET' : isVisited ? 'SAMPLED' : 'CLOUD GAP'}
               </span>
             </div>
-            <div style="font-size: 10px; color: #94a3b8; margin-bottom: 4px;">
-              Cloud Cover: <strong style="color: #f1f5f9;">${Math.round(zone.cloudCover * 100)}%</strong> · Radius: <strong style="color: #f1f5f9;">${(zone.radius / 1000).toFixed(1)} km</strong>
+            <div style="font-size: 10px; color: var(--color-fg-muted); margin-bottom: 4px;">
+              Cloud Cover: <strong style="color: var(--color-fg);">${Math.round(zone.cloudCover * 100)}%</strong> · Radius: <strong style="color: var(--color-fg);">${(zone.radius / 1000).toFixed(1)} km</strong>
             </div>
-            <div style="font-size: 10px; color: #94a3b8; margin-bottom: 4px;">
-              Imputed NO2: <strong style="color: #38bdf8;">${zone.imputedNO2 || 'Estimated'}</strong>
+            <div style="font-size: 10px; color: var(--color-fg-muted); margin-bottom: 4px;">
+              Imputed NO2: <strong style="color: var(--color-sky-400);">${zone.imputedNO2 || 'Estimated'}</strong>
             </div>
-            <p style="font-size: 9.5px; color: #64748b; margin: 0; line-height: 1.3;">
+            <p style="font-size: 9.5px; color: var(--color-fg-subtle); margin: 0; line-height: 1.3;">
               ${zone.description || 'Persistent cloud-covered zone requiring autonomous drone inspection.'}
             </p>
           </div>
@@ -523,12 +528,12 @@ export default function SimulationMap({ isSimulating }: SimulationMapProps) {
   }, [isSimulating, findNearestUnvisited]);
 
   return (
-    <div className="relative w-full h-full bg-[#0d0f15]">
+    <div className="relative w-full h-full bg-core">
       {/* Google Map Container */}
       <div ref={mapContainerRef} className="absolute inset-0 z-0 w-full h-full" />
 
       {loadError && (
-        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-[#0d0f15]/90 text-rose-400 p-4 text-center">
+        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-core/90 text-rose-400 p-4 text-center">
           <ShieldAlert className="w-8 h-8 text-rose-500 mb-2" />
           <p className="text-sm font-semibold mb-1">Failed to initialize Google Maps</p>
           <p className="text-xs text-zinc-500 max-w-sm">{loadError}</p>
@@ -537,15 +542,15 @@ export default function SimulationMap({ isSimulating }: SimulationMapProps) {
 
       {/* TOP-LEFT: Autonomous Cloud Mission Telemetry HUD */}
       <div className="absolute top-4 left-4 z-[40] max-w-sm pointer-events-auto">
-        <div className="bg-[#0b0e14]/85 backdrop-blur-md border border-white/10 p-3.5 rounded-xl text-xs font-mono shadow-2xl space-y-2.5">
-          <div className="flex items-center justify-between border-b border-white/10 pb-2">
+        <div className="bg-core/85 backdrop-blur-md border border-fg/10 p-3.5 rounded-xl text-xs font-mono shadow-2xl space-y-2.5">
+          <div className="flex items-center justify-between border-b border-fg/10 pb-2">
             <div className="flex items-center gap-2">
               <Radio
                 className={`w-4 h-4 ${
                   isSimulating ? 'text-emerald-400 animate-pulse' : 'text-zinc-500'
                 }`}
               />
-              <span className="font-semibold text-white tracking-wide uppercase text-[10px]">
+              <span className="font-semibold text-fg tracking-wide uppercase text-[10px]">
                 Autonomous Sentinel Link
               </span>
             </div>
@@ -570,7 +575,7 @@ export default function SimulationMap({ isSimulating }: SimulationMapProps) {
             <div className="space-y-1.5">
               <div className="flex items-start justify-between gap-2">
                 <span className="text-zinc-400 text-[10px]">Target Cloud Zone:</span>
-                <span className="text-white font-medium text-right text-[11px] text-blue-300 truncate max-w-[170px]">
+                <span className="text-fg font-medium text-right text-[11px] text-blue-300 truncate max-w-[170px]">
                   {activeZone.name}
                 </span>
               </div>
@@ -581,7 +586,7 @@ export default function SimulationMap({ isSimulating }: SimulationMapProps) {
                     <span>Loiter Orbit Round:</span>
                     <span className="text-amber-400 font-bold">{loiterProgress}%</span>
                   </div>
-                  <div className="w-full h-1.5 bg-black/60 rounded-full overflow-hidden border border-white/10">
+                  <div className="w-full h-1.5 bg-fg/15 rounded-full overflow-hidden border border-fg/10">
                     <div
                       className="h-full bg-gradient-to-r from-amber-500 to-yellow-300 transition-all duration-100"
                       style={{ width: `${loiterProgress}%` }}
@@ -606,12 +611,12 @@ export default function SimulationMap({ isSimulating }: SimulationMapProps) {
           )}
 
           {/* Zones Visited Pill Summary */}
-          <div className="pt-2 border-t border-white/5 flex items-center justify-between text-[10px] text-zinc-400">
+          <div className="pt-2 border-t border-fg/5 flex items-center justify-between text-[10px] text-zinc-400">
             <span className="flex items-center gap-1.5">
               <Cloud className="w-3.5 h-3.5 text-blue-400" />
               Zones Patrol:
             </span>
-            <span className="font-medium text-white">
+            <span className="font-medium text-fg">
               {visitedZoneIds.length} / {cloudZones.length} Sampled
             </span>
           </div>
@@ -620,14 +625,14 @@ export default function SimulationMap({ isSimulating }: SimulationMapProps) {
 
       {/* BOTTOM-RIGHT: Sim Speed & RC Sliders */}
       <div className="absolute bottom-4 right-4 z-[40] flex gap-4 items-end pointer-events-auto">
-        <div className="bg-[#0b0e14]/85 backdrop-blur-md border border-white/10 p-2.5 rounded-xl text-xs font-mono shadow-2xl">
-          <div className="text-white/50 mb-1 uppercase tracking-widest text-[9px] font-semibold">
+        <div className="bg-core/85 backdrop-blur-md border border-fg/10 p-2.5 rounded-xl text-xs font-mono shadow-2xl">
+          <div className="text-fg/50 mb-1 uppercase tracking-widest text-[9px] font-semibold">
             Sim Speed
           </div>
           <select
             value={speed}
             onChange={(e) => setSpeed(Number(e.target.value))}
-            className="bg-zinc-900 border border-white/10 text-white rounded px-2 py-1 outline-none text-xs font-mono cursor-pointer"
+            className="bg-zinc-900 border border-fg/10 text-fg rounded px-2 py-1 outline-none text-xs font-mono cursor-pointer"
           >
             <option value={1}>1x Real-Time</option>
             <option value={2}>2x Speed</option>

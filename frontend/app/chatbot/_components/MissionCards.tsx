@@ -100,7 +100,7 @@ function StatusCard({ card }: { card: MissionCard }) {
     <div className={`rounded-xl border ${risk.border} bg-gradient-to-br ${risk.bg} p-4 shadow-lg ${risk.glow}`}>
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
-          <div className={`p-1.5 rounded-lg bg-black/20 ${risk.text}`}>
+          <div className={`p-1.5 rounded-lg bg-well/20 ${risk.text}`}>
             <Shield className="w-5 h-5" />
           </div>
           <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">Mission Status</span>
@@ -212,7 +212,7 @@ function ForecastCard({ card }: { card: MissionCard }) {
           </div>
           <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">Forecast Intelligence</span>
         </div>
-        <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${t.text} bg-black/30`}>
+        <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${t.text} bg-well/30`}>
           {t.label}
         </span>
       </div>
@@ -259,13 +259,13 @@ function ComplianceCard({ card }: { card: MissionCard }) {
         </span>
       </div>
       <div className="grid grid-cols-2 gap-2 mt-3">
-        <div className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-black/20">
+        <div className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-well/20">
           <span className={`text-[10px] font-bold ${card.cpcb_status === 'EXCEEDED' ? 'text-rose-400' : card.cpcb_status === 'NOT ASSESSED' ? 'text-zinc-500' : 'text-emerald-400'}`}>
             CPCB
           </span>
           <span className="text-[10px] text-zinc-400">{card.cpcb_status}</span>
         </div>
-        <div className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-black/20">
+        <div className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-well/20">
           <span className={`text-[10px] font-bold ${card.who_status === 'EXCEEDED' ? 'text-rose-400' : card.who_status === 'NOT ASSESSED' ? 'text-zinc-500' : 'text-emerald-400'}`}>
             WHO
           </span>
@@ -323,7 +323,7 @@ function DroneCard({ card }: { card: MissionCard }) {
         </div>
       )}
       {card.summary && (
-        <p className="mt-2 text-xs text-zinc-400 leading-relaxed">{card.summary}</p>
+        <p className="mt-2 text-xs text-zinc-400 leading-relaxed">{card.summary.replace(/\*\*/g, '')}</p>
       )}
     </div>
   );
@@ -341,7 +341,7 @@ function ReportCard({ card }: { card: MissionCard }) {
           {card.report_type === 'auto_generated_hazardous' ? 'AUTO-GENERATED' : 'GENERATED'}
         </span>
       </div>
-      {card.summary && <p className="text-xs text-zinc-400 leading-relaxed">{card.summary}</p>}
+      {card.summary && <p className="text-xs text-zinc-400 leading-relaxed">{card.summary.replace(/\*\*/g, '')}</p>}
     </div>
   );
 }
@@ -365,7 +365,7 @@ function EnsembleCard({ card }: { card: MissionCard }) {
 
       <dl className="grid grid-cols-3 gap-2 mb-3">
         {Object.entries(ENSEMBLE_MODELS).map(([key, name]) => (
-          <div key={key} className="p-2 rounded-lg bg-[#141824] border border-zinc-800 text-center">
+          <div key={key} className="p-2 rounded-lg bg-surface border border-zinc-800 text-center">
             <dt className="text-[10px] text-zinc-400">{name}</dt>
             <dd className="text-xs font-semibold text-zinc-200 mt-0.5">{Math.round(card.weights[key] * 100)}% weight</dd>
             <dd className="text-[10px] text-zinc-400 font-mono">R² {card.model_r2[key].toFixed(2)}</dd>
@@ -406,7 +406,7 @@ function XAICard({ card }: { card: MissionCard }) {
 
       {/* Human-readable executive summary */}
       {card.executive_summary && (
-        <div className="p-2.5 rounded-lg bg-[#141824] border border-amber-500/20 mb-3 text-xs text-amber-200/90 leading-relaxed font-medium">
+        <div className="p-2.5 rounded-lg bg-surface border border-amber-500/20 mb-3 text-xs text-amber-200/90 leading-relaxed font-medium">
           💡 &quot;{card.executive_summary}&quot;
         </div>
       )}
@@ -450,7 +450,7 @@ function XAICard({ card }: { card: MissionCard }) {
       </div>
 
       {showPlot && (card.waterfall_chart_url || card.bar_chart_url) && (
-        <div className="mt-3 p-2 rounded-lg bg-black/40 border border-zinc-800 overflow-hidden animate-in fade-in duration-200">
+        <div className="mt-3 p-2 rounded-lg bg-well/40 border border-zinc-800 overflow-hidden animate-in fade-in duration-200">
           <img
             src={card.waterfall_chart_url || card.bar_chart_url}
             alt="SHAP Explanation Waterfall Plot"
@@ -528,7 +528,7 @@ function ScenarioSimulatorCard({ card }: { card: MissionCard }) {
       )}
 
       {/* Sliders Panel */}
-      <div className="p-3 rounded-lg bg-[#121622] border border-zinc-800 space-y-3 mb-3">
+      <div className="p-3 rounded-lg bg-surface border border-zinc-800 space-y-3 mb-3">
         <div className="flex items-center justify-between text-[11px] font-semibold text-zinc-300 uppercase tracking-wide">
           <span>Policy Control Sliders</span>
           <span className="text-[10px] text-indigo-400 font-mono">Live Interventions</span>
@@ -627,7 +627,7 @@ function ScenarioSimulatorCard({ card }: { card: MissionCard }) {
               : `${impact.baseline_who_exposed_pop.toLocaleString()} → ${impact.simulated_who_exposed_pop.toLocaleString()}`,
           ],
         ].map(([label, value]) => (
-          <div key={label} className="p-2 rounded-lg bg-[#141824] border border-zinc-800">
+          <div key={label} className="p-2 rounded-lg bg-surface border border-zinc-800">
             <dt className="text-[10px] text-zinc-400">{label}</dt>
             <dd className="text-xs font-bold font-mono text-zinc-100 mt-0.5">{value}</dd>
           </div>

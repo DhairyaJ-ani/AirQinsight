@@ -36,7 +36,7 @@ export default function PollutantSelector({ selected, onChange }: PollutantSelec
   return (
     <div
       id="pollutant-selector"
-      className="flex items-center gap-0.5 h-10 px-2 bg-[#141721]/95 border border-[#2e3547] rounded-md shadow-xl backdrop-blur-md shrink-0"
+      className="flex items-center gap-0.5 h-10 px-2 bg-surface/95 border border-line-strong rounded-md shadow-xl backdrop-blur-md shrink-0"
       role="group"
       aria-label="Pollutant selector"
     >
@@ -52,7 +52,7 @@ export default function PollutantSelector({ selected, onChange }: PollutantSelec
             aria-pressed={isActive}
             className={`relative px-2 py-1 rounded text-[11px] font-mono font-semibold transition-all duration-150 cursor-pointer select-none shrink-0 ${
               isActive
-                ? 'text-white shadow-sm'
+                ? 'text-fg shadow-sm'
                 : 'text-zinc-400 hover:text-zinc-200'
             }`}
             style={
@@ -60,7 +60,7 @@ export default function PollutantSelector({ selected, onChange }: PollutantSelec
                 ? {
                     backgroundColor: `${pol.color}22`,
                     border: `1px solid ${pol.color}88`,
-                    color: pol.color,
+                    color: `light-dark(color-mix(in srgb, ${pol.color} 55%, black), ${pol.color})`,
                   }
                 : { border: '1px solid transparent' }
             }

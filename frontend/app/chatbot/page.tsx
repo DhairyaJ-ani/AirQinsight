@@ -352,14 +352,14 @@ export default function ChatbotPage() {
             </div>
 
             {/* Title */}
-            <h1 className="text-3xl sm:text-4xl font-bold text-white mb-3 tracking-tight">
+            <h1 className="text-3xl sm:text-4xl font-bold text-fg mb-3 tracking-tight">
               Environmental Intelligence
               <span className="block text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-emerald-400">
                 Analysis Portal
               </span>
             </h1>
 
-            <p className="text-[#9da5b7] text-sm sm:text-base mb-10 max-w-lg mx-auto leading-relaxed">
+            <p className="text-fg-muted text-sm sm:text-base mb-10 max-w-lg mx-auto leading-relaxed">
               AI-powered satellite NO₂ analysis for researchers and government agencies.
               Downscale maps, forecast trends, generate reports, and identify pollution hotspots.
             </p>
@@ -385,7 +385,7 @@ export default function ChatbotPage() {
 
               <button
                 onClick={() => landingFileInputRef.current?.click()}
-                className="flex items-center gap-2.5 px-5 py-3 rounded-xl border border-[#2e3547] bg-[#141721] hover:bg-[#1b202e] hover:border-[#3b4257] text-zinc-300 font-semibold text-sm transition-all"
+                className="flex items-center gap-2.5 px-5 py-3 rounded-xl border border-line-strong bg-surface hover:bg-raised hover:border-line-strong text-zinc-300 font-semibold text-sm transition-all"
               >
                 <Upload className="w-4 h-4 text-blue-400" />
                 Browse File
@@ -393,7 +393,7 @@ export default function ChatbotPage() {
 
               <button
                 onClick={() => { setShowForm(true); setHasStarted(true); }}
-                className="flex items-center gap-2.5 px-5 py-3 rounded-xl border border-[#2e3547] bg-[#141721] hover:bg-[#1b202e] hover:border-[#3b4257] text-zinc-300 font-semibold text-sm transition-all"
+                className="flex items-center gap-2.5 px-5 py-3 rounded-xl border border-line-strong bg-surface hover:bg-raised hover:border-line-strong text-zinc-300 font-semibold text-sm transition-all"
               >
                 <FileText className="w-4 h-4" />
                 Use Request Form
@@ -419,7 +419,7 @@ export default function ChatbotPage() {
             <SuggestedPrompts onSelect={(text) => { setHasStarted(true); sendMessage(text); }} />
 
             {/* Trust badge */}
-            <div className="mt-10 flex items-center justify-center gap-2 text-xs text-[#5e6678]">
+            <div className="mt-10 flex items-center justify-center gap-2 text-xs text-fg-subtle">
               <Shield className="w-3.5 h-3.5" />
               <span>Government-grade environmental analysis • Session data not stored</span>
             </div>
@@ -436,7 +436,7 @@ export default function ChatbotPage() {
       <div className="flex-1 min-h-0 flex">
         {/* Form sidebar */}
         {showForm && (
-          <div className="w-[420px] shrink-0 border-r border-[#242938] bg-[#11141d] overflow-y-auto">
+          <div className="w-[420px] shrink-0 border-r border-line bg-panel overflow-y-auto">
             <RequestForm
               onSubmit={handleFormSubmit}
               onClose={() => setShowForm(false)}

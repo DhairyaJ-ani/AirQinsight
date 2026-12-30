@@ -34,7 +34,8 @@ import {
   Eye,
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
-import { loadGoogleMaps, DARK_MAP_STYLES } from '@/lib/googleMaps';
+import { loadGoogleMaps, mapThemeOptions } from '@/lib/googleMaps';
+import { currentTheme, useTheme } from '@/lib/theme';
 import { createNO2HeatmapOverlay, INO2HeatmapOverlay } from '../components/NO2HeatmapOverlay';
 import DatePicker from '../visualization/_components/DatePicker';
 import DriversPanel, { type MapDrivers } from './_components/DriversPanel';
@@ -78,9 +79,9 @@ interface SimulationImpactData {
   policy_recommendation: string;
 }
 
-/** "+1,234" / "-1,234"; undefined (no chip) when there is no population map. */
+/** "+1.2K" / "-2.3M"; undefined (no chip) when there is no population map. */
 const signedCount = (n: number | null) =>
-  n === null ? undefined : `${n > 0 ? '+' : ''}${n.toLocaleString()}`;
+  n === null ? undefined : n.toLocaleString('en', { notation: 'compact', maximumFractionDigits: 1, signDisplay: 'exceptZero' });
 
 /** One KPI of the bottom bar: small label, then the value with its unit, and a change chip that never wraps. */
 function KpiCard({
@@ -110,7 +111,7 @@ function KpiCard({
         : 'text-rose-300 bg-rose-500/10 border-rose-500/30';
   const StatusIcon = status === 'ok' ? CheckCircle2 : status === 'warn' ? AlertTriangle : XCircle;
   return (
-    <div className="flex-1 basis-[9.5rem] min-w-[9.5rem] px-2.5 py-1.5 rounded-lg bg-[#0d1017]/70 border border-[#242938] space-y-1">
+    <div className="flex-1 basis-[9.5rem] min-w-[9.5rem] px-2.5 py-1.5 rounded-lg bg-core/70 border border-line space-y-1">
       <div className="text-[10px] uppercase font-mono text-zinc-400 truncate">{label}</div>
       {status ? (
         <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[11px] font-mono font-bold whitespace-nowrap ${statusStyle}`}>
@@ -119,7 +120,7 @@ function KpiCard({
         </span>
       ) : (
         <div className="flex items-baseline gap-1.5 min-w-0">
-          <span className="text-base font-bold font-mono text-white whitespace-nowrap">{value}</span>
+          <span className="text-base font-bold font-mono text-fg whitespace-nowrap">{value}</span>
           {unit && <span className="text-[10px] text-zinc-400 shrink-0">{unit}</span>}
           {change && (
             <span
@@ -288,6 +289,11 @@ export default function SimulatorPage() {
     return () => document.removeEventListener('mousedown', handleDocumentClick);
   }, []);
 
+  const theme = useTheme();
+  useEffect(() => {
+    mapInstance?.setOptions(mapThemeOptions(theme));
+  }, [theme, mapInstance]);
+
   // Initialize Google Maps
   useEffect(() => {
     let isCancelled = false;
@@ -298,9 +304,8 @@ export default function SimulatorPage() {
           const map = new googleMaps.Map(mapContainerRef.current, {
             center: { lat: currentRegion.center[0], lng: currentRegion.center[1] },
             zoom: currentRegion.zoom,
-            styles: DARK_MAP_STYLES,
+            ...mapThemeOptions(currentTheme()),
             mapTypeId: 'roadmap',
-            backgroundColor: '#0d0f15',
             disableDefaultUI: false,
             zoomControl: true,
             mapTypeControl: false,
@@ -684,15 +689,15 @@ export default function SimulatorPage() {
   };
 
   return (
-    <div className="flex flex-col h-screen w-full bg-[#0d0f15] text-zinc-100 overflow-hidden font-sans select-none">
+    <div className="flex flex-col h-screen w-full bg-core text-zinc-100 overflow-hidden font-sans select-none">
       <Navbar />
 
       {/* Top Bar: Sub-header and Quick Region & Date Selectors */}
-      <header className="h-12 w-full bg-[#11141d] border-b border-[#242938] px-4 flex items-center justify-between shrink-0 z-30">
+      <header className="h-12 w-full bg-panel border-b border-line px-4 flex items-center justify-between shrink-0 z-30">
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-blue-400 animate-pulse" />
-            <h1 className="text-xs sm:text-sm font-bold tracking-wide uppercase text-white flex items-center gap-2 font-mono">
+            <h1 className="text-xs sm:text-sm font-bold tracking-wide uppercase text-fg flex items-center gap-2 font-mono">
               WHAT-IF POLICY SIMULATOR
               <span className="hidden md:inline px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/30 text-[10px] font-sans font-semibold">
                 COMMAND CENTER MODE
@@ -706,7 +711,7 @@ export default function SimulatorPage() {
             <select
               value={selectedRegionIndex}
               onChange={(e) => setSelectedRegionIndex(Number(e.target.value))}
-              className="bg-[#181d2a] border border-[#2e374c] rounded px-2 py-0.5 text-xs text-white outline-none focus:border-blue-500"
+              className="bg-raised border border-line-strong rounded px-2 py-0.5 text-xs text-fg outline-none focus:border-blue-500"
             >
               {PRESET_REGIONS.map((reg, idx) => (
                 <option key={reg.name} value={idx}>
@@ -733,12 +738,12 @@ export default function SimulatorPage() {
         {/* Quick Action Buttons */}
         <div className="flex items-center gap-2">
           {/* Baseline vs Simulated View Toggle */}
-          <div className="flex items-center bg-[#161a26] border border-[#2b3347] rounded-lg p-0.5 text-[11px] font-medium">
+          <div className="flex items-center bg-surface border border-line-strong rounded-lg p-0.5 text-[11px] font-medium">
             <button
               onClick={() => setViewMode('baseline')}
               className={`px-2.5 py-1 rounded-md transition-all ${
                 viewMode === 'baseline'
-                  ? 'bg-zinc-800 text-white shadow-sm'
+                  ? 'bg-zinc-800 text-fg shadow-sm'
                   : 'text-zinc-400 hover:text-zinc-200'
               }`}
             >
@@ -760,7 +765,7 @@ export default function SimulatorPage() {
           <button
             onClick={resetControls}
             title="Reset All Controls to Default Baseline"
-            className="p-1.5 rounded-lg border border-[#242938] bg-[#141721] text-zinc-400 hover:text-zinc-200 hover:bg-[#1c2233] transition-colors"
+            className="p-1.5 rounded-lg border border-line bg-surface text-zinc-400 hover:text-zinc-200 hover:bg-raised transition-colors"
           >
             <RotateCcw className="w-3.5 h-3.5" />
           </button>
@@ -783,7 +788,7 @@ export default function SimulatorPage() {
       {/* Main Command Center Grid: 3-column Layout */}
       <div className="flex-1 w-full flex overflow-hidden relative">
         {/* LEFT COLUMN: Scenario Controls & Levers */}
-        <aside className="w-80 h-full bg-[#11141d] border-r border-[#242938] flex flex-col shrink-0 overflow-y-auto p-3 space-y-4 z-20">
+        <aside className="w-80 h-full bg-panel border-r border-line flex flex-col shrink-0 overflow-y-auto p-3 space-y-4 z-20">
           {/* Presets Header */}
           <div>
             <div className="flex items-center justify-between text-[11px] font-semibold text-zinc-400 uppercase tracking-wider mb-2">
@@ -796,25 +801,25 @@ export default function SimulatorPage() {
             <div className="grid grid-cols-2 gap-1.5">
               <button
                 onClick={() => applyPreset('odd_even')}
-                className="px-2.5 py-1.5 text-left text-[11px] rounded bg-[#181d2a] hover:bg-[#202738] border border-[#2b3347] text-zinc-300 font-medium transition-colors"
+                className="px-2.5 py-1.5 text-left text-[11px] rounded bg-raised hover:bg-hover border border-line-strong text-zinc-300 font-medium transition-colors"
               >
                 Odd-Even Traffic
               </button>
               <button
                 onClick={() => applyPreset('industrial_shutdown')}
-                className="px-2.5 py-1.5 text-left text-[11px] rounded bg-[#181d2a] hover:bg-[#202738] border border-[#2b3347] text-zinc-300 font-medium transition-colors"
+                className="px-2.5 py-1.5 text-left text-[11px] rounded bg-raised hover:bg-hover border border-line-strong text-zinc-300 font-medium transition-colors"
               >
                 Industrial Shutdown
               </button>
               <button
                 onClick={() => applyPreset('monsoon_washout')}
-                className="px-2.5 py-1.5 text-left text-[11px] rounded bg-[#181d2a] hover:bg-[#202738] border border-[#2b3347] text-zinc-300 font-medium transition-colors"
+                className="px-2.5 py-1.5 text-left text-[11px] rounded bg-raised hover:bg-hover border border-line-strong text-zinc-300 font-medium transition-colors"
               >
                 Monsoon Washout
               </button>
               <button
                 onClick={() => applyPreset('wind_stagnation')}
-                className="px-2.5 py-1.5 text-left text-[11px] rounded bg-[#181d2a] hover:bg-[#202738] border border-[#2b3347] text-zinc-300 font-medium transition-colors"
+                className="px-2.5 py-1.5 text-left text-[11px] rounded bg-raised hover:bg-hover border border-line-strong text-zinc-300 font-medium transition-colors"
               >
                 Wind Stagnation
               </button>
@@ -828,7 +833,7 @@ export default function SimulatorPage() {
           </div>
 
           {/* Meteorological Controls */}
-          <div className="space-y-3 pt-3 border-t border-[#242938]">
+          <div className="space-y-3 pt-3 border-t border-line">
             <div className="flex items-center justify-between text-[11px] font-semibold text-zinc-400 uppercase tracking-wider">
               <span className="flex items-center gap-1.5">
                 <Wind className="w-3.5 h-3.5 text-cyan-400" />
@@ -841,7 +846,7 @@ export default function SimulatorPage() {
               <div className="flex justify-between text-xs">
                 <span className="text-zinc-300">Wind Velocity</span>
                 <span className="font-mono text-cyan-400 font-semibold">
-                  {(windSpeed * 3.2).toFixed(1)} m/s ({windSpeed.toFixed(1)}x)
+                  {windSpeed.toFixed(1)}x
                 </span>
               </div>
               <input
@@ -926,7 +931,7 @@ export default function SimulatorPage() {
           </div>
 
           {/* Sectoral Emissions Levers */}
-          <div className="space-y-3 pt-3 border-t border-[#242938]">
+          <div className="space-y-3 pt-3 border-t border-line">
             <div className="flex items-center justify-between text-[11px] font-semibold text-zinc-400 uppercase tracking-wider">
               <span className="flex items-center gap-1.5">
                 <Factory className="w-3.5 h-3.5 text-amber-400" />
@@ -1027,7 +1032,7 @@ export default function SimulatorPage() {
             </div>
 
             {/* Individual Industrial Stacks & Facility Nodes */}
-            <div className="space-y-2 pt-2 border-t border-[#242938]/60">
+            <div className="space-y-2 pt-2 border-t border-line/60">
               <div className="flex items-center justify-between text-[11px] font-semibold text-zinc-300">
                 <span className="flex items-center gap-1.5">
                   <Flame className="w-3.5 h-3.5 text-rose-400" />
@@ -1037,7 +1042,7 @@ export default function SimulatorPage() {
               </div>
               <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
                 {facilities.map((fac) => (
-                  <div key={fac.id} className="p-2 rounded bg-[#161a26]/80 border border-[#232a3d] space-y-1">
+                  <div key={fac.id} className="p-2 rounded bg-surface/80 border border-line space-y-1">
                     <div className="flex items-center justify-between text-[11px]">
                       <span className="text-zinc-200 font-medium truncate max-w-[170px]" title={fac.name}>
                         {fac.name}
@@ -1096,14 +1101,14 @@ export default function SimulatorPage() {
         </aside>
 
         {/* CENTER COLUMN: Interactive Map & Overlays */}
-        <main className="flex-1 h-full relative overflow-hidden flex flex-col bg-[#0b0d13]">
+        <main className="flex-1 h-full relative overflow-hidden flex flex-col bg-core">
           {/* Map Canvas */}
           <div ref={mapContainerRef} className="w-full h-full relative" />
 
           {/* Top Floating Controls Overlay */}
           <div className="absolute top-3 left-3 z-10 flex flex-col gap-2">
             {/* Legend Card with strict CPCB Hazard Scale */}
-            <div className="p-2.5 rounded-xl bg-[#11141d]/90 backdrop-blur-md border border-[#242938] shadow-2xl space-y-1.5">
+            <div className="p-2.5 rounded-xl bg-panel/90 backdrop-blur-md border border-line shadow-2xl space-y-1.5">
               <div className="flex items-center justify-between text-[11px] font-mono">
                 <span className="text-zinc-300 font-semibold">CPCB Hazard Scale</span>
                 <span
@@ -1131,11 +1136,11 @@ export default function SimulatorPage() {
               <div className="space-y-1">
                 <div className="w-56 h-2 rounded overflow-hidden bg-gradient-to-r from-[#10b981] via-[#facc15] via-[#f97316] via-[#ef4444] to-[#9333ea]" />
                 <div className="flex justify-between text-[9px] font-mono text-zinc-400">
-                  <span>0 (Good)</span>
-                  <span>40 (Mod)</span>
+                  <span>0</span>
+                  <span>40</span>
                   <span>80 (CPCB)</span>
-                  <span>180 (Crit)</span>
-                  <span>280+ (Sev)</span>
+                  <span>180</span>
+                  <span>280+</span>
                 </div>
               </div>
             </div>
@@ -1147,7 +1152,7 @@ export default function SimulatorPage() {
                 className={`px-2 py-1 rounded text-[11px] font-medium border transition-colors ${
                   showFacilities
                     ? 'bg-blue-600/30 text-blue-300 border-blue-500/50'
-                    : 'bg-[#141721] text-zinc-400 border-zinc-800'
+                    : 'bg-surface text-zinc-400 border-zinc-800'
                 }`}
               >
                 Facility Markers
@@ -1167,7 +1172,7 @@ export default function SimulatorPage() {
                   : `${Math.max(16, popupAnchor.y - 16)}px`,
                 transform: popupAnchor.y < 240 ? 'none' : 'translateY(-100%)',
               }}
-              className="z-50 w-84 p-4 rounded-xl bg-[#141824]/98 backdrop-blur-xl border border-[#2d364c] shadow-2xl space-y-2.5 animate-in fade-in zoom-in-95 duration-150"
+              className="z-50 w-84 p-4 rounded-xl bg-surface/98 backdrop-blur-xl border border-line-strong shadow-2xl space-y-2.5 animate-in fade-in zoom-in-95 duration-150"
             >
               {/* FACILITY EDITABLE NODE POPUP */}
               {selectedFacility && (
@@ -1176,7 +1181,7 @@ export default function SimulatorPage() {
                     <div className="space-y-0.5">
                       <div className="flex items-center gap-1.5">
                         <Factory className="w-3.5 h-3.5 text-blue-400" />
-                        <h4 className="text-xs font-bold text-white leading-tight">
+                        <h4 className="text-xs font-bold text-fg leading-tight">
                           {selectedFacility.name}
                         </h4>
                       </div>
@@ -1189,14 +1194,14 @@ export default function SimulatorPage() {
                         setSelectedFacility(null);
                         setPopupAnchor(null);
                       }}
-                      className="text-zinc-400 hover:text-white text-xs p-1"
+                      className="text-zinc-400 hover:text-fg text-xs p-1"
                     >
                       ✕
                     </button>
                   </div>
 
                   {/* Live Emission Slider */}
-                  <div className="space-y-1.5 bg-[#0e111a] p-2.5 rounded-lg border border-zinc-800">
+                  <div className="space-y-1.5 bg-panel p-2.5 rounded-lg border border-zinc-800">
                     <div className="flex justify-between text-xs">
                       <span className="text-zinc-300 font-medium">Stack Emission Output</span>
                       <span className="font-mono text-blue-400 font-bold">
@@ -1256,11 +1261,11 @@ export default function SimulatorPage() {
 
           {/* Bottom Live KPI Bar: one card per metric (label / value / change chip), never overlapping */}
           {noData ? (
-            <div role="status" className="absolute bottom-4 left-4 right-4 z-10 p-4 rounded-xl bg-[#11141d]/90 border border-amber-500/40 text-sm text-amber-200">
+            <div role="status" className="absolute bottom-4 left-4 right-4 z-10 p-4 rounded-xl bg-panel/90 border border-amber-500/40 text-sm text-amber-200">
               <span className="font-semibold">No data.</span> {noData}
             </div>
           ) : (
-          <div className="absolute bottom-4 left-4 right-4 z-10 p-2 rounded-xl bg-[#11141d]/90 backdrop-blur-md border border-[#242938] shadow-2xl flex flex-wrap gap-2">
+          <div className="absolute bottom-4 left-4 right-4 z-10 p-2 rounded-xl bg-panel/90 backdrop-blur-md border border-line shadow-2xl flex flex-wrap gap-2">
             <KpiCard
               label="Peak NO₂"
               value={impactData.simulated_peak_no2.toFixed(1)}
@@ -1309,11 +1314,11 @@ export default function SimulatorPage() {
 
         {/* RIGHT COLUMN: guideline check and recommendation */}
         {!noData && (
-        <aside className="w-92 h-full bg-[#11141d] border-l border-[#242938] flex flex-col shrink-0 overflow-y-auto p-3.5 space-y-4 z-20">
+        <aside className="w-92 h-full bg-panel border-l border-line flex flex-col shrink-0 overflow-y-auto p-3.5 space-y-4 z-20">
           <DriversPanel drivers={drivers} selected={selectedHotspot} onSelect={setSelectedHotspot} />
 
           {/* DYNAMIC MISSION CARDS & GUIDELINE VERIFICATION */}
-          <div className="p-3 rounded-lg bg-[#141824] border border-[#242938] space-y-2.5">
+          <div className="p-3 rounded-lg bg-surface border border-line space-y-2.5">
             <div className="text-[11px] font-semibold text-zinc-300 uppercase tracking-wider font-mono flex items-center justify-between">
               <span>Regulatory Verification</span>
               <ShieldCheck className="w-3.5 h-3.5 text-blue-400" />
@@ -1353,13 +1358,13 @@ export default function SimulatorPage() {
           </div>
 
           {/* Action Recommendations / Directives */}
-          <div className="space-y-1.5 pt-2 border-t border-[#242938]">
+          <div className="space-y-1.5 pt-2 border-t border-line">
             <div className="text-[11px] font-semibold text-zinc-300 uppercase tracking-wider font-mono">
               Mission Directives
             </div>
             <div className="p-3 rounded-lg bg-blue-950/30 border border-blue-500/30 text-xs text-blue-200 leading-relaxed space-y-1">
-              <div className="font-semibold text-white">Autonomous Policy Guidance:</div>
-              <div>{impactData.policy_recommendation}</div>
+              <div className="font-semibold text-fg">Autonomous Policy Guidance:</div>
+              <div>{impactData.policy_recommendation.replaceAll('**', '')}</div>
             </div>
           </div>
         </aside>

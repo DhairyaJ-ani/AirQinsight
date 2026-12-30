@@ -41,8 +41,8 @@ def build_facts(bbox=None, date=None, city=None, area_name=None, ee_project=None
         raise ValueError("Pass exactly one of bbox or city")
     bbox = city_bbox(city) if city else tuple(bbox)
     day = service._parse_date(date)
-    run_dir = service._run(bbox, day, ee_project or setting("EE_PROJECT"), source)
-    return analyse_run(run_dir, str(day.date()), area_name or city or "Selected area")
+    run_dir = service._run(service.run_area(bbox), day, ee_project or setting("EE_PROJECT"), source)
+    return analyse_run(run_dir, str(day.date()), area_name or city or "Selected area", bbox)
 
 
 _REASONS = (  # technical error text -> reason code, worded per language in texts.REASON (details stay in the log)
@@ -68,27 +68,29 @@ def gather_facts(bbox=None, date=None, city=None, area_name=None, ee_project=Non
                  source="gee") -> tuple[dict | None, dict | None]:
     """``(facts, notice)`` that degrade instead of failing: a fresh run for ``date``; if that fails or takes
     longer than ``RUN_WAIT_S`` (it then continues in the background and is cached for later requests), the
-    most recent stored model map of the area; if there is none, ``facts`` is None. ``notice`` says why."""
+    most recent stored model map of the area; if there is none, ``facts`` is None. ``notice`` says why.
+    The numbers are for the requested area only, also when the map covers more."""
     if (bbox is None) == (city is None):
         raise ValueError("Pass exactly one of bbox or city")
     bbox = city_bbox(city) if city else tuple(bbox)
+    run_bbox = service.run_area(bbox)
     day = service._parse_date(date)
     name = area_name or city or "Selected area"
     if offline() and source == "gee":  # no new runs: go straight to stored maps (no 5 s wait)
-        run_dir = service.stored_run(bbox, day, source)
+        run_dir = service.stored_run(run_bbox, day, source)
         if run_dir is not None:
-            return analyse_run(run_dir, str(day.date()), name), None
+            return analyse_run(run_dir, str(day.date()), name, bbox), None
         reason = "offline"
     else:
         try:
-            future = _executor.submit(service._run, bbox, day, ee_project or setting("EE_PROJECT"), source)
-            return analyse_run(future.result(timeout=RUN_WAIT_S), str(day.date()), name), None
+            future = _executor.submit(service._run, run_bbox, day, ee_project or setting("EE_PROJECT"), source)
+            return analyse_run(future.result(timeout=RUN_WAIT_S), str(day.date()), name, bbox), None
         except Exception as exc:  # noqa: BLE001 - Earth Engine quota/outage, missing data, timeouts
             log.warning("Fresh run for %s on %s failed (%s); looking for a stored map", bbox, day.date(), exc)
             reason = _short_reason(exc)
-    for run_dir, use_day in service.cached_runs(bbox, day):
+    for run_dir, use_day in service.cached_runs(bbox, day, 0.5 if run_bbox == bbox else 0.9):
         try:
-            facts = analyse_run(run_dir, use_day, name)
+            facts = analyse_run(run_dir, use_day, name, bbox)
         except Exception:  # noqa: BLE001
             log.exception("Stored run %s could not be analysed", run_dir)
             continue
@@ -99,10 +101,10 @@ def gather_facts(bbox=None, date=None, city=None, area_name=None, ee_project=Non
     return None, {"code": "unavailable", "reason": reason, "requested_date": str(day.date()), "used_date": None}
 
 
-def gather_upload_facts(input_dir, date=None, area_name=None, ee_project=None) -> tuple[dict | None, dict | None]:
+def gather_upload_facts(input_dir, date=None, area_name=None, ee_project=None, bbox=None) -> tuple[dict | None, dict | None]:
     """Like ``gather_facts`` for the uploaded daily GeoTIFFs in ``input_dir``: the model run on those files
     for ``date`` (one of the uploaded days); while that run is being made (first time: a few minutes) or if it
-    fails, the most recent stored model map of the uploaded area; else ``facts`` is None."""
+    fails, the most recent stored model map of the uploaded area; else ``facts`` is None. ``bbox`` limits the numbers to that part of the uploaded area."""
     from ..ingestion.files import load_no2_geotiffs
 
     dates, _, grid = load_no2_geotiffs(input_dir)
@@ -111,21 +113,21 @@ def gather_upload_facts(input_dir, date=None, area_name=None, ee_project=None) -
     name = area_name or "Uploaded area"
     run_dir = service._files_run_dir(input_dir)
     if (run_dir / "report.json").exists():
-        return analyse_run(run_dir, day, name), None
+        return analyse_run(run_dir, day, name, bbox), None
     if offline():
         reason = "offline"
     else:
         try:
             future = _executor.submit(service._run_files, input_dir, ee_project or setting("EE_PROJECT"))
-            return analyse_run(future.result(timeout=RUN_WAIT_S), day, name), None
+            return analyse_run(future.result(timeout=RUN_WAIT_S), day, name, bbox), None
         except Exception as exc:  # noqa: BLE001 - first run still going, Earth Engine quota/outage
             log.warning("Model run on uploaded files not ready (%s); looking for a stored map", exc)
             reason = _short_reason(exc)
     import pandas as pd
 
-    for stored_dir, use_day in service.cached_runs(grid.bbox, pd.Timestamp(day)):
+    for stored_dir, use_day in service.cached_runs(bbox or grid.bbox, pd.Timestamp(day)):
         try:
-            facts = analyse_run(stored_dir, use_day, name)
+            facts = analyse_run(stored_dir, use_day, name, bbox)
         except Exception:  # noqa: BLE001
             continue
         if use_day == day:
@@ -136,20 +138,22 @@ def gather_upload_facts(input_dir, date=None, area_name=None, ee_project=None) -
 
 
 def generate_upload_report(input_dir, date=None, area_name=None, language="en", use_ai=True, ee_project=None,
-                           gemini_api_key=None) -> tuple[bytes, dict]:
+                           gemini_api_key=None, bbox=None) -> tuple[bytes, dict]:
     """PDF for one of the uploaded days, with the same fallbacks as ``generate_report``."""
     if language not in LANGUAGES:
         raise ValueError(f"language must be one of {sorted(LANGUAGES)}")
     started = time.monotonic()
-    facts, notice = gather_upload_facts(input_dir, date=date, area_name=area_name, ee_project=ee_project)
+    facts, notice = gather_upload_facts(input_dir, date=date, area_name=area_name, ee_project=ee_project,
+                                        bbox=bbox)
     return _render(facts, notice, area_name or "Uploaded area", language, use_ai, gemini_api_key, started)
 
 
-def analyse_upload(input_dir, date=None, area_name=None, language="en", ee_project=None) -> dict:
+def analyse_upload(input_dir, date=None, area_name=None, language="en", ee_project=None, bbox=None) -> dict:
     """The upload report's analysis as JSON (no PDF, no Gemini call)."""
     if language not in LANGUAGES:
         raise ValueError(f"language must be one of {sorted(LANGUAGES)}")
-    facts, notice = gather_upload_facts(input_dir, date=date, area_name=area_name, ee_project=ee_project)
+    facts, notice = gather_upload_facts(input_dir, date=date, area_name=area_name, ee_project=ee_project,
+                                        bbox=bbox)
     if facts is None:
         raise RuntimeError(f"No model output for the uploaded data yet: {notice['reason']}")
     return public_facts(facts, language)

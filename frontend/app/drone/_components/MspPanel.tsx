@@ -48,7 +48,7 @@ export default function MspPanel({ isSimulating, manualOverride = false, onSimul
         {isFcActive ? <Plug className="w-8 h-8" /> : <Unplug className="w-8 h-8" />}
       </div>
       
-      <h3 className="text-lg font-medium text-white mb-1">
+      <h3 className="text-lg font-medium text-fg mb-1">
         {isFcActive ? 'FC Connected' : 'FC Disconnected'}
       </h3>
       

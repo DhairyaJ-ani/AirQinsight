@@ -3,6 +3,9 @@ import './globals.css';
 import { AuthProvider } from '@/lib/auth-context';
 import { UploadProvider } from '@/lib/upload-context';
 
+// Runs before the first paint, so a light page never flashes dark. Dark unless the user chose light (lib/theme.ts).
+const THEME_SCRIPT = `try{if(localStorage.getItem('airq-theme')==='light')document.documentElement.classList.add('light')}catch(e){}`;
+
 export const metadata: Metadata = {
   title: 'AirQ Insight | Satellite Air Quality Downscaling & Geospatial Intelligence',
   description:
@@ -16,9 +19,12 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className="h-full antialiased" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body
         suppressHydrationWarning
-        className="h-full bg-[#0d0f15] text-[#f1f3f7] flex flex-col overflow-hidden selection:bg-[#3b82f6]/30 selection:text-white font-sans"
+        className="h-full bg-core text-fg flex flex-col overflow-hidden selection:bg-[#3b82f6]/30 selection:text-fg font-sans"
       >
         <AuthProvider>
           <UploadProvider>

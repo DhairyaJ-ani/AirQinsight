@@ -16,7 +16,7 @@ export default function HazardLegend({ compact = false, pollutant = 'no2' }: Haz
 
   if (compact) {
     return (
-      <div className="flex flex-col gap-1.5 p-2 bg-[#141721]/90 border border-[#242938] rounded-md backdrop-blur-sm text-xs shadow-lg">
+      <div className="flex flex-col gap-1.5 p-2 bg-surface/90 border border-line rounded-md backdrop-blur-sm text-xs shadow-lg">
         <div className="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider mb-0.5">
           {pol.formula} Regulatory Index ({pol.units})
         </div>
@@ -41,8 +41,8 @@ export default function HazardLegend({ compact = false, pollutant = 'no2' }: Haz
   }
 
   return (
-    <div className="bg-[#141721] border border-[#242938] rounded-md p-3 text-xs shadow-md">
-      <div className="flex items-center justify-between pb-2 mb-2 border-b border-[#242938]">
+    <div className="bg-surface border border-line rounded-md p-3 text-xs shadow-md">
+      <div className="flex items-center justify-between pb-2 mb-2 border-b border-line">
         <span className="font-semibold text-zinc-200 tracking-wide">
           NAAQS / WHO {pol.formula} Thresholds
         </span>

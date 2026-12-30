@@ -284,6 +284,37 @@ def test_slow_run_falls_back_within_the_time_budget(runs_root, facts, monkeypatc
     assert pdf[:4] == b"%PDF" and meta["notice"] == "cached"
 
 
+def test_neighbourhood_numbers_cover_only_the_neighbourhood(runs_root, facts):
+    area = (72.85, 19.00, 72.90, 19.05)
+    run_dir = service.stored_run(SMALL_BBOX, pd.Timestamp("2025-11-20"), "synthetic")
+    part = analysis.analyse_run(run_dir, "2025-11-20", "Part", area)
+    grid = facts["grid"]
+    rows, cols = analysis.area_cells(grid, area)
+    expected = facts["surface_map"][rows, cols]
+    assert part["surface_map"].shape == expected.shape == part["grid"].shape and expected.size < facts["surface_map"].size / 5
+    assert part["current"]["mean"] == round(float(expected.mean()), 1)
+    assert part["current"]["max"] == round(float(expected.max()), 1)
+    assert part["current"]["mean"] != facts["current"]["mean"]
+    if facts["population"]:
+        assert part["population"]["total"] < facts["population"]["total"] / 2
+    west, south, east, north = area
+    for place in part["hotspots"] + part["anomalies"]:
+        assert west <= place["lon"] <= east and south <= place["lat"] <= north
+    assert part["hotspots"] and part["trend"]["days"] == 12
+    # the whole run keeps its own numbers, and an area outside the run is refused
+    whole = analysis.analyse_run(run_dir, "2025-11-20", "Whole", SMALL_BBOX)
+    assert whole["current"] == facts["current"]
+    with pytest.raises(ValueError):
+        analysis.analyse_run(run_dir, "2025-11-20", "Far", (77.0, 28.0, 77.1, 28.1))
+
+
+def test_neighbourhood_uses_the_map_of_its_city():
+    from ml_engine.cities import city_bbox
+
+    assert service.run_area((72.825, 19.015, 72.850, 19.038)) == city_bbox("Mumbai")
+    assert service.run_area(SMALL_BBOX) == SMALL_BBOX
+
+
 def test_facts_are_cached_per_run_and_date(runs_root, monkeypatch):
     build_facts(bbox=SMALL_BBOX, date="2025-11-20", area_name="First", source="synthetic")
     monkeypatch.setattr(analysis, "_compute_facts", _fail_run)  # must not be needed a second time

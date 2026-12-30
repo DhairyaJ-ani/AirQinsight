@@ -64,7 +64,7 @@ function Waterfall({ base, hotspot }: { base: number; hotspot: DriverHotspot }) 
           <span className="font-mono text-right text-zinc-200">{signed(s.shap)}</span>
         </div>
       ))}
-      <div className="flex justify-between border-t border-zinc-800 pt-1.5 font-semibold text-white">
+      <div className="flex justify-between border-t border-zinc-800 pt-1.5 font-semibold text-fg">
         <span>Estimate here</span>
         <span className="font-mono">{hotspot.value.toFixed(1)} µg/m³</span>
       </div>
@@ -82,7 +82,7 @@ function Beeswarm({ rows }: { rows: MapDrivers['beeswarm'] }) {
         <div key={r.key} className="grid grid-cols-[9rem_1fr] items-center gap-2">
           <span className="text-zinc-300 leading-tight">{r.label}</span>
           <svg viewBox="0 0 200 18" className="w-full" aria-hidden="true">
-            <line x1="100" x2="100" y1="0" y2="18" stroke="#52525b" strokeWidth="0.6" />
+            <line x1="100" x2="100" y1="0" y2="18" stroke="var(--color-zinc-600)" strokeWidth="0.6" />
             {r.points.map(([s, rank], i) => (
               <circle key={i} cx={x(s)} cy={3 + ((i * 7) % 13)} r="1.4" fill={`hsl(${220 + rank * 130} 85% 62%)`} opacity="0.8" />
             ))}
@@ -125,7 +125,7 @@ const VIEWS = [
 
 const tab = (on: boolean) =>
   `px-2 py-1 rounded text-[11px] font-medium transition-colors ${
-    on ? 'bg-blue-600 text-white' : 'text-zinc-300 hover:text-white bg-zinc-800/60'
+    on ? 'bg-blue-600 text-white' : 'text-zinc-300 hover:text-fg bg-zinc-800/60'
   }`;
 
 /** SHAP drivers of the day's map: `selected` is the index of the hotspot also picked on the map. */
@@ -141,8 +141,8 @@ export default function DriversPanel({
   const [view, setView] = useState<(typeof VIEWS)[number][0]>('waterfall');
   const spot = drivers?.hotspots[selected] ?? drivers?.hotspots[0];
   return (
-    <section className="p-3 rounded-lg bg-[#141824] border border-[#242938] space-y-3" aria-label="Model drivers">
-      <h2 className="text-xs font-bold text-white uppercase tracking-wider font-mono">Why NO₂ is high here (SHAP)</h2>
+    <section className="p-3 rounded-lg bg-surface border border-line space-y-3" aria-label="Model drivers">
+      <h2 className="text-xs font-bold text-fg uppercase tracking-wider font-mono">Why NO₂ is high here (SHAP)</h2>
       {!drivers || !spot ? (
         <p className="text-xs text-zinc-300">No explanation is available for this map.</p>
       ) : (
@@ -156,7 +156,7 @@ export default function DriversPanel({
           </div>
           <p className="text-xs text-zinc-200 leading-relaxed">{spot.summary}</p>
           <p className="text-[11px] text-zinc-300">
-            With your scenario: <strong className="font-mono text-white">{spot.simulated_value.toFixed(1)} µg/m³</strong>. Land
+            With your scenario: <strong className="font-mono text-fg">{spot.simulated_value.toFixed(1)} µg/m³</strong>. Land
             use here: {spot.source_labels.join(', ')}.
           </p>
           <div className="flex gap-1" role="group" aria-label="Chart">

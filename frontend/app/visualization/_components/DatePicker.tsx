@@ -175,12 +175,12 @@ export default function DatePicker({
         <button
           type="button"
           onClick={() => setIsOpen((prev) => !prev)}
-          className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#161a26] hover:bg-[#1f2538] text-zinc-200 hover:text-white border border-[#2b3247] hover:border-blue-500/60 text-xs font-mono font-medium shadow-sm transition-all cursor-pointer group"
+          className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-surface hover:bg-raised text-zinc-200 hover:text-fg border border-line-strong hover:border-blue-500/60 text-xs font-mono font-medium shadow-sm transition-all cursor-pointer group"
           aria-label="Change observation date"
           title="Click to change date from available satellite datasets"
         >
           <CalendarIcon className="w-3.5 h-3.5 text-blue-400 group-hover:text-blue-300 transition-colors shrink-0" />
-          <span className="font-semibold text-white tracking-wide">{formattedDisplay}</span>
+          <span className="font-semibold text-fg tracking-wide">{formattedDisplay}</span>
           {isLoading && (
             <span className="w-2 h-2 rounded-full border-2 border-blue-400/40 border-t-blue-400 animate-spin shrink-0" />
           )}
@@ -189,7 +189,7 @@ export default function DatePicker({
         <button
           type="button"
           onClick={() => setIsOpen((prev) => !prev)}
-          className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[#141824] hover:bg-[#1a2030] text-zinc-200 border border-[#242938] hover:border-blue-500/50 text-xs font-medium shadow-md transition-all cursor-pointer group"
+          className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-surface hover:bg-raised text-zinc-200 border border-line hover:border-blue-500/50 text-xs font-medium shadow-md transition-all cursor-pointer group"
           aria-label="Choose observation date"
           title="Choose date from available satellite datasets"
         >
@@ -204,16 +204,16 @@ export default function DatePicker({
       {/* Floating Small Calendar Modal */}
       {isOpen && (
         <div
-          className={`absolute ${positionClass} z-50 w-64 bg-[#11141d]/98 backdrop-blur-xl border border-[#2b3247] rounded-xl p-3 shadow-[0_12px_36px_rgba(0,0,0,0.85)] text-[#f1f3f7] animate-in fade-in zoom-in-95 duration-100`}
+          className={`absolute ${positionClass} z-50 w-64 bg-panel/98 backdrop-blur-xl border border-line-strong rounded-xl p-3 shadow-[0_12px_36px_rgba(0,0,0,0.85)] text-fg animate-in fade-in zoom-in-95 duration-100`}
         >
           {/* Calendar Header with Month/Year & Navigation */}
-          <div className="flex items-center justify-between pb-2 mb-2 border-b border-[#242938]">
+          <div className="flex items-center justify-between pb-2 mb-2 border-b border-line">
             <span className="text-xs font-semibold text-zinc-200">{viewMonthLabel}</span>
             <div className="flex items-center gap-1">
               <button
                 type="button"
                 onClick={handlePrevMonth}
-                className="p-1 rounded hover:bg-[#1f2538] text-zinc-400 hover:text-white transition-colors cursor-pointer"
+                className="p-1 rounded hover:bg-raised text-zinc-400 hover:text-fg transition-colors cursor-pointer"
                 title="Previous month"
               >
                 <ChevronLeft className="w-3.5 h-3.5" />
@@ -221,7 +221,7 @@ export default function DatePicker({
               <button
                 type="button"
                 onClick={handleNextMonth}
-                className="p-1 rounded hover:bg-[#1f2538] text-zinc-400 hover:text-white transition-colors cursor-pointer"
+                className="p-1 rounded hover:bg-raised text-zinc-400 hover:text-fg transition-colors cursor-pointer"
                 title="Next month"
               >
                 <ChevronRight className="w-3.5 h-3.5" />
@@ -278,7 +278,7 @@ export default function DatePicker({
           </div>
 
           {/* Legend / Info Footer */}
-          <div className="mt-2.5 pt-2 border-t border-[#242938] flex items-center justify-between text-[10px] text-zinc-400">
+          <div className="mt-2.5 pt-2 border-t border-line flex items-center justify-between text-[10px] text-zinc-400">
             <div className="flex items-center gap-1.5">
               <span className="w-2 h-2 rounded bg-blue-500/30 border border-blue-500/60" />
               <span>Available ({availableDates.length} days)</span>

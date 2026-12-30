@@ -124,6 +124,19 @@ async def get_point(
         raise HTTPException(status_code=404, detail=str(exc))
 
 
+@router.get("/wind", summary="ERA5 wind arrows of an uploaded day", tags=["trends"])
+async def get_wind(date: str, current_user: dict = Depends(get_current_user)) -> list[dict]:
+    """ERA5 10 m wind (`u` east, `v` north, m/s) at the satellite pass; an empty list when it is not stored."""
+    import asyncio
+
+    from app.services import upload_data
+
+    try:
+        return await asyncio.to_thread(upload_data.wind_arrows, date)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
 @router.get(
     "/station",
     summary="Live NO2 forecast (ConvLSTM) at the CPCB station nearest to a point",

@@ -39,9 +39,9 @@ export default function RcSliders({ isSimulating }: RcSlidersProps) {
     return (
       <div className="flex flex-col items-center gap-2">
         <div className="text-[10px] font-mono text-zinc-400 uppercase">{label}</div>
-        <div className="relative w-8 h-32 bg-black/40 rounded border border-white/10 overflow-hidden">
+        <div className="relative w-8 h-32 bg-well/40 rounded border border-fg/10 overflow-hidden">
           {/* Center line */}
-          {isCenter && <div className="absolute top-1/2 left-0 right-0 h-[1px] bg-white/20" />}
+          {isCenter && <div className="absolute top-1/2 left-0 right-0 h-[1px] bg-fg/20" />}
           
           {/* Bar */}
           <div 
@@ -57,7 +57,7 @@ export default function RcSliders({ isSimulating }: RcSlidersProps) {
   };
 
   return (
-    <div className="flex gap-4 p-4 bg-[#090c13] rounded-lg border border-white/5 shadow-inner">
+    <div className="flex gap-4 p-4 bg-core rounded-lg border border-fg/5 shadow-inner">
       {renderSlider('THR', channels.throttle, false)}
       {renderSlider('ROL', channels.roll)}
       {renderSlider('PIT', channels.pitch)}

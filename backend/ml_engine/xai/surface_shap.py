@@ -21,7 +21,7 @@ import xgboost as xgb
 
 from ..config import PRETRAINED_SURFACE_MODEL
 from ..grid import GridSpec
-from ..report.analysis import _hotspots, _stations
+from ..report.analysis import _hotspots, _stations, area_cells
 from ..report.texts import DRIVER
 from ..surface import SurfaceFeatureBuilder, SurfaceModel
 
@@ -51,8 +51,8 @@ def _load(run_dir: Path, name: str) -> xr.Dataset:
 
 
 @lru_cache(maxsize=32)
-def explain_hotspots(run_dir: Path, date: str) -> dict:
-    """Drivers of the map of ``date`` at its main hotspots, and over the whole map.
+def explain_hotspots(run_dir: Path, date: str, area: tuple[float, float, float, float] | None = None) -> dict:
+    """Drivers of the map of ``date`` at its main hotspots (those within ``area`` if given), and over the whole map.
 
     Raises LookupError when the stored map cannot be explained (other model kind, or a map this model did not make).
     The result is cached and shared: do not modify it."""
@@ -85,7 +85,7 @@ def explain_hotspots(run_dir: Path, date: str) -> dict:
 
     grid = GridSpec(**report["grids"]["fine"])
     hotspots = []
-    for h in _hotspots(surface, grid, static, _stations()):
+    for h in _hotspots(surface, grid, static, _stations(), cells=area_cells(grid, area)):
         rows, cols, _ = grid.index_of(np.array([h["lon"]]), np.array([h["lat"]]))
         cell = int(rows[0]) * grid.width + int(cols[0])
         total = sum(abs(v[cell]) for v in groups.values()) or 1.0

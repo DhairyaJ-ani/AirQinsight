@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
+import ThemeToggle from '@/app/components/ThemeToggle';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Compass, Eye, EyeOff, AlertCircle, Loader2, ShieldCheck } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -116,22 +117,22 @@ function LoginForm() {
         <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-blue-600/15 border border-blue-500/30 text-blue-400 mb-3 shadow-lg shadow-blue-900/20">
           <Compass className="w-6 h-6 animate-pulse" />
         </div>
-        <h1 className="text-2xl font-bold tracking-tight text-white flex items-center justify-center gap-2">
+        <h1 className="text-2xl font-bold tracking-tight text-fg flex items-center justify-center gap-2">
           AirQ Insight
           <span className="text-[10px] uppercase font-mono tracking-wider px-1.5 py-0.5 bg-blue-500/15 text-blue-400 border border-blue-500/30 rounded font-semibold">
             GEO-INTEL
           </span>
         </h1>
-        <p className="text-xs text-[#9da5b7] mt-1.5 font-medium tracking-wide">
+        <p className="text-xs text-fg-muted mt-1.5 font-medium tracking-wide">
           Satellite-Based Air Quality Intelligence Platform
         </p>
       </div>
 
       {/* Login Card */}
-      <div className="bg-[#141721] border border-[#242938] rounded-xl p-6 sm:p-8 shadow-2xl shadow-black/50 backdrop-blur-sm">
+      <div className="bg-surface border border-line rounded-xl p-6 sm:p-8 shadow-2xl shadow-black/50 backdrop-blur-sm">
         <div className="mb-6 text-center sm:text-left">
-          <h2 className="text-lg font-semibold text-white tracking-tight">Welcome Back</h2>
-          <p className="text-xs text-[#9da5b7] mt-1">
+          <h2 className="text-lg font-semibold text-fg tracking-tight">Welcome Back</h2>
+          <p className="text-xs text-fg-muted mt-1">
             Sign in with your verified credentials to access geospatial analytics.
           </p>
         </div>
@@ -153,7 +154,7 @@ function LoginForm() {
           <div>
             <label
               htmlFor="email"
-              className="block text-xs font-medium text-[#9da5b7] mb-1.5"
+              className="block text-xs font-medium text-fg-muted mb-1.5"
             >
               Email address
             </label>
@@ -170,7 +171,7 @@ function LoginForm() {
                 if (errorMessage) setErrorMessage(null);
               }}
               placeholder="name@organization.gov"
-              className="w-full px-3.5 py-2.5 rounded-lg bg-[#0d0f15] border border-[#242938] text-sm text-[#f1f3f7] placeholder-[#5e6678] focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/50 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full px-3.5 py-2.5 rounded-lg bg-core border border-line text-sm text-fg placeholder-fg-subtle focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/50 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
             />
           </div>
 
@@ -179,7 +180,7 @@ function LoginForm() {
             <div className="flex items-center justify-between mb-1.5">
               <label
                 htmlFor="password"
-                className="block text-xs font-medium text-[#9da5b7]"
+                className="block text-xs font-medium text-fg-muted"
               >
                 Password
               </label>
@@ -198,14 +199,14 @@ function LoginForm() {
                   if (errorMessage) setErrorMessage(null);
                 }}
                 placeholder="••••••••"
-                className="w-full pl-3.5 pr-10 py-2.5 rounded-lg bg-[#0d0f15] border border-[#242938] text-sm text-[#f1f3f7] placeholder-[#5e6678] focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/50 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full pl-3.5 pr-10 py-2.5 rounded-lg bg-core border border-line text-sm text-fg placeholder-fg-subtle focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/50 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
                 tabIndex={0}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#9da5b7] hover:text-[#f1f3f7] focus:outline-none focus:text-white rounded"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-fg-muted hover:text-fg focus:outline-none focus:text-fg rounded"
               >
                 {showPassword ? (
                   <EyeOff className="w-4 h-4" />
@@ -234,8 +235,8 @@ function LoginForm() {
         </form>
 
         {/* Navigation to Signup */}
-        <div className="mt-6 pt-5 border-t border-[#242938] text-center">
-          <p className="text-xs text-[#9da5b7]">
+        <div className="mt-6 pt-5 border-t border-line text-center">
+          <p className="text-xs text-fg-muted">
             Don&apos;t have an account?{' '}
             <Link
               href={redirectPath !== '/' ? `/signup?redirect=${encodeURIComponent(redirectPath)}` : '/signup'}
@@ -248,7 +249,7 @@ function LoginForm() {
       </div>
 
       {/* Security badge footer */}
-      <div className="mt-6 flex items-center justify-center gap-2 text-[11px] text-[#5e6678]">
+      <div className="mt-6 flex items-center justify-center gap-2 text-[11px] text-fg-subtle">
         <ShieldCheck className="w-3.5 h-3.5 text-blue-400" />
         <span>Secured via Supabase Auth & JWT Sessions</span>
       </div>
@@ -258,10 +259,11 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <div className="h-full w-full bg-[#0d0f15] text-[#f1f3f7] flex flex-col items-center justify-center px-4 py-8 overflow-y-auto relative selection:bg-blue-600/30 selection:text-white">
+    <div className="h-full w-full bg-core text-fg flex flex-col items-center justify-center px-4 py-8 overflow-y-auto relative selection:bg-blue-600/30 selection:text-fg">
+      <ThemeToggle className="absolute top-4 right-4 z-20" />
       {/* Background subtle grid pattern */}
       <div
-        className="absolute inset-0 opacity-15 pointer-events-none bg-[radial-gradient(#242938_1px,transparent_1px)] [background-size:24px_24px]"
+        className="absolute inset-0 opacity-30 pointer-events-none bg-[radial-gradient(var(--color-line-strong)_1px,transparent_1px)] [background-size:24px_24px]"
         aria-hidden="true"
       />
       <Suspense

@@ -135,7 +135,7 @@ export default function WebcamHaze({ isSimulating }: WebcamHazeProps) {
   }, [isSimulating]);
 
   return (
-    <div className="relative w-full aspect-video bg-black rounded-lg overflow-hidden border border-white/10 flex flex-col items-center justify-center">
+    <div className="dark relative w-full aspect-video bg-black rounded-lg overflow-hidden border border-fg/10 flex flex-col items-center justify-center">
       {error ? (
         <div className="text-zinc-500 flex flex-col items-center gap-2 text-sm h-full justify-center">
           <Camera className="w-8 h-8 mb-2 opacity-50" />
@@ -144,7 +144,7 @@ export default function WebcamHaze({ isSimulating }: WebcamHazeProps) {
       ) : !isSimulating ? (
         <div className="text-zinc-500 flex flex-col items-center gap-2 text-sm h-full justify-center">
           <Camera className="w-8 h-8 mb-2 opacity-30" />
-          <p className="text-zinc-600 uppercase tracking-widest text-xs">Awaiting Connection</p>
+          <p className="text-zinc-500 uppercase tracking-widest text-xs">Awaiting Connection</p>
         </div>
       ) : (
         <>
@@ -160,7 +160,7 @@ export default function WebcamHaze({ isSimulating }: WebcamHazeProps) {
           {/* Overlay */}
           {isActive && (
             <div className="absolute top-4 left-4 z-10 flex flex-col gap-2">
-              <div className="bg-black/60 backdrop-blur px-3 py-1.5 rounded text-xs font-mono border border-white/10 text-white flex items-center gap-2">
+              <div className="bg-black/60 backdrop-blur px-3 py-1.5 rounded text-xs font-mono border border-fg/10 text-fg flex items-center gap-2">
                 <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
                 LIVE
               </div>
@@ -169,7 +169,7 @@ export default function WebcamHaze({ isSimulating }: WebcamHazeProps) {
 
           {isActive && (
             <div className="absolute bottom-4 left-4 right-4 z-10 flex items-center justify-between">
-              <div className="bg-black/80 backdrop-blur px-4 py-2 rounded-lg text-sm font-mono border border-white/20 text-white flex-1 mr-4 shadow-xl">
+              <div className="bg-black/80 backdrop-blur px-4 py-2 rounded-lg text-sm font-mono border border-fg/20 text-fg flex-1 mr-4 shadow-xl">
                 <div className="text-[10px] text-zinc-400 uppercase tracking-widest mb-1">DCP Haze Index</div>
                 <div className="text-2xl font-bold flex items-center gap-3">
                   {hazeIndex.toFixed(3)}
@@ -177,7 +177,7 @@ export default function WebcamHaze({ isSimulating }: WebcamHazeProps) {
                 </div>
                 
                 {/* Visual meter */}
-                <div className="w-full h-1.5 bg-white/10 rounded-full mt-2 overflow-hidden">
+                <div className="w-full h-1.5 bg-fg/10 rounded-full mt-2 overflow-hidden">
                   <div 
                     className={`h-full transition-all duration-300 ${
                       hazeIndex > 0.6 ? 'bg-amber-500' : 'bg-emerald-500'

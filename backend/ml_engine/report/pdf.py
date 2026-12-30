@@ -152,15 +152,16 @@ def map_image(surface: np.ndarray, hotspots: list[dict], grid, scale: int = 4,
     rgb = _colourise(surface).astype(np.float64)
     if water is not None:  # mute open water so the coastline and land shape read at a glance
         rgb[water] = 0.3 * rgb[water] + 0.7 * np.array([214, 224, 234])
-    img = Image.fromarray(rgb.astype(np.uint8)).resize((surface.shape[1] * scale, surface.shape[0] * scale), Image.NEAREST)
+    cell = max(scale, round(140 * scale / surface.shape[1]))  # small areas: larger cells, same marker size
+    img = Image.fromarray(rgb.astype(np.uint8)).resize((surface.shape[1] * cell, surface.shape[0] * cell), Image.NEAREST)
     draw = ImageDraw.Draw(img)
     try:
         font = ImageFont.load_default(size=int(9 * scale / 2))
     except TypeError:  # older Pillow
         font = ImageFont.load_default()
     for h in hotspots:
-        col = int((h["lon"] - grid.west) / grid.res) * scale + scale // 2
-        row = int((grid.north - h["lat"]) / grid.res) * scale + scale // 2
+        col = int((h["lon"] - grid.west) / grid.res) * cell + cell // 2
+        row = int((grid.north - h["lat"]) / grid.res) * cell + cell // 2
         r = 9 * scale // 2
         draw.ellipse((col - r, row - r, col + r, row + r), fill=(255, 255, 255), outline=(20, 20, 20), width=2)
         draw.text((col, row), str(h["rank"]), fill=(20, 20, 20), font=font, anchor="mm")

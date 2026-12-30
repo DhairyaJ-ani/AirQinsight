@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useRef, useEffect, useState, useCallback, useMemo } from 'react';
+import { currentTheme, useTheme, type Theme } from '@/lib/theme';
+import ThemeToggle from '@/app/components/ThemeToggle';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Map, setWorkerUrl } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -98,6 +100,11 @@ const POLLUTANTS: PollutantDef[] = [
     sourceDesc: 'CAMS European/Global NRT Analysis (Surface O3)',
   },
 ];
+
+const BASE_STYLE: Record<Theme, string> = {
+  light: 'https://tiles.openfreemap.org/styles/liberty',
+  dark: 'https://tiles.openfreemap.org/styles/dark',
+};
 
 export default function VisualizationMap() {
   const router = useRouter();
@@ -223,7 +230,7 @@ export default function VisualizationMap() {
 
     const map = new Map({
       container: mapContainerRef.current,
-      style: 'https://tiles.openfreemap.org/styles/liberty',
+      style: BASE_STYLE[currentTheme()],
       center: MUMBAI_CENTER,
       zoom: INITIAL_ZOOM,
       pitch: 0,
@@ -238,6 +245,14 @@ export default function VisualizationMap() {
       mapRef.current = null;
     };
   }, []);
+
+  // The heatmap is a canvas above the map, so changing the base map keeps it
+  const theme = useTheme();
+  const shownTheme = useRef<Theme>(null);
+  useEffect(() => {
+    if (shownTheme.current && shownTheme.current !== theme) mapRef.current?.setStyle(BASE_STYLE[theme]);
+    shownTheme.current = theme;
+  }, [theme]);
 
   // 5. Data loader hook for GeoTIFF frame acquisition & caching
   const { frames, loadFrame } = useGeoTiffLoader(timestamps, datasetId, selectedPollutant);
@@ -292,7 +307,7 @@ export default function VisualizationMap() {
   };
 
   return (
-    <div className="relative w-full h-full overflow-hidden bg-[#0d0f15] select-none">
+    <div className="relative w-full h-full overflow-hidden bg-core select-none">
       {/* Layer 0: MapLibre GL Canvas Container */}
       <div ref={mapContainerRef} className="absolute inset-0 z-0 w-full h-full" />
 
@@ -313,16 +328,17 @@ export default function VisualizationMap() {
         <div className="flex items-center gap-2 pointer-events-auto">
           <button
             onClick={() => router.back()}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#11141d]/95 hover:bg-[#1c2233] text-zinc-300 hover:text-white border border-[#242938] shadow-2xl backdrop-blur-md text-xs font-medium transition-colors cursor-pointer group"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-panel/95 hover:bg-raised text-zinc-300 hover:text-fg border border-line shadow-2xl backdrop-blur-md text-xs font-medium transition-colors cursor-pointer group"
             aria-label="Go back to previous page"
           >
             <ArrowLeft className="w-4 h-4 text-zinc-400 group-hover:text-blue-400 group-hover:-translate-x-0.5 transition-transform" />
             <span>Back</span>
           </button>
+          <ThemeToggle className="shadow-2xl" />
 
           {/* Dataset Switcher (NO₂ only) */}
           {selectedPollutant === 'no2' && (
-            <div className="flex items-center bg-[#11141d]/95 border border-[#242938] rounded-xl p-1 shadow-2xl backdrop-blur-md">
+            <div className="flex items-center bg-panel/95 border border-line rounded-xl p-1 shadow-2xl backdrop-blur-md">
               <button
                 onClick={() => handleSelectDataset('no2_61day_2025')}
                 className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-all ${
@@ -350,7 +366,7 @@ export default function VisualizationMap() {
         </div>
 
         {/* Center: Multi-Pollutant Selector Bar */}
-        <div className="flex items-center gap-1 bg-[#11141d]/95 border border-[#242938] rounded-xl p-1 shadow-2xl backdrop-blur-md pointer-events-auto">
+        <div className="flex items-center gap-1 bg-panel/95 border border-line rounded-xl p-1 shadow-2xl backdrop-blur-md pointer-events-auto">
           {POLLUTANTS.map((pol) => {
             const isSelected = selectedPollutant === pol.key;
             return (
@@ -361,8 +377,8 @@ export default function VisualizationMap() {
                   isSelected
                     ? 'bg-blue-600 text-white shadow-md'
                     : pol.hasRasters
-                    ? 'text-zinc-200 hover:bg-[#1a2030]'
-                    : 'text-zinc-500 hover:text-zinc-300 hover:bg-[#161a26]'
+                    ? 'text-zinc-200 hover:bg-raised'
+                    : 'text-zinc-500 hover:text-zinc-300 hover:bg-surface'
                 }`}
                 title={pol.hasRasters ? `${pol.name} (Satellite Ready)` : `${pol.name} (Rasters Unavailable)`}
               >
@@ -383,7 +399,7 @@ export default function VisualizationMap() {
           <div className="relative">
             <button
               onClick={() => setShowScienceTooltip((prev) => !prev)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#11141d]/95 border border-amber-500/30 text-amber-300 shadow-2xl backdrop-blur-md text-xs font-mono font-medium hover:bg-amber-500/10 transition-colors"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-panel/95 border border-amber-500/30 text-amber-300 shadow-2xl backdrop-blur-md text-xs font-mono font-medium hover:bg-amber-500/10 transition-colors"
             >
               <Info className="w-3.5 h-3.5 text-amber-400" />
               <span className="hidden md:inline">
@@ -398,7 +414,7 @@ export default function VisualizationMap() {
 
             {/* Scientific Explanation Popover */}
             {showScienceTooltip && (
-              <div className="absolute right-0 top-10 w-72 p-3.5 bg-[#141721] border border-amber-500/40 rounded-xl shadow-2xl text-xs text-zinc-300 space-y-2 z-50">
+              <div className="absolute right-0 top-10 w-72 p-3.5 bg-surface border border-amber-500/40 rounded-xl shadow-2xl text-xs text-zinc-300 space-y-2 z-50">
                 <div className="flex items-center justify-between text-amber-300 font-semibold text-[11px]">
                   <span>Scientific Measurement Notice</span>
                   <button onClick={() => setShowScienceTooltip(false)} className="text-zinc-400 hover:text-zinc-200">
@@ -429,7 +445,7 @@ export default function VisualizationMap() {
           </div>
 
           {/* Heatmap Opacity Control */}
-          <div className="bg-[#11141d]/95 backdrop-blur-md border border-[#242938] rounded-xl p-2.5 shadow-2xl text-[#f1f3f7] flex items-center gap-2">
+          <div className="bg-panel/95 backdrop-blur-md border border-line rounded-xl p-2.5 shadow-2xl text-fg flex items-center gap-2">
             <Layers className="w-3.5 h-3.5 text-blue-400" />
             <input
               type="range"
@@ -437,7 +453,7 @@ export default function VisualizationMap() {
               max="100"
               value={Math.round(opacity * 100)}
               onChange={(e) => setOpacity(Number(e.target.value) / 100)}
-              className="w-20 sm:w-24 h-1.5 bg-[#1b202e] rounded-lg appearance-none cursor-pointer accent-blue-500"
+              className="w-20 sm:w-24 h-1.5 bg-raised rounded-lg appearance-none cursor-pointer accent-blue-500"
             />
             <span className="text-xs font-mono font-bold text-blue-400 w-8 text-right">
               {Math.round(opacity * 100)}%
@@ -495,7 +511,7 @@ export default function VisualizationMap() {
       {/* Unsupported Pollutant Modal */}
       {unsupportedModalOpen && unsupportedPol && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-          <div className="w-full max-w-md bg-[#141721] border border-amber-500/40 rounded-2xl p-6 shadow-2xl text-zinc-100 space-y-4">
+          <div className="w-full max-w-md bg-surface border border-amber-500/40 rounded-2xl p-6 shadow-2xl text-zinc-100 space-y-4">
             <div className="flex items-start justify-between">
               <div className="flex items-center gap-3">
                 <span className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-400">
@@ -516,14 +532,14 @@ export default function VisualizationMap() {
               </button>
             </div>
 
-            <div className="space-y-3 text-xs text-zinc-300 leading-relaxed bg-[#0d0f15] p-3.5 rounded-xl border border-[#242938]">
+            <div className="space-y-3 text-xs text-zinc-300 leading-relaxed bg-core p-3.5 rounded-xl border border-line">
               <p>
                 <strong className="text-amber-300">Scientific Integrity Notice:</strong> For the period 1 November–31 December 2025, this repository only contains validated <strong className="text-zinc-100">Sentinel-5P NO₂ tropospheric column rasters</strong> over Mumbai.
               </p>
               <p className="text-zinc-400">
                 Rasters for {unsupportedPol.name} ({unsupportedPol.formula}) are not bundled in this repo and cannot be fabricated.
               </p>
-              <div className="pt-2 border-t border-[#242938] space-y-1 font-mono text-[11px] text-blue-400">
+              <div className="pt-2 border-t border-line space-y-1 font-mono text-[11px] text-blue-400">
                 <div className="flex items-center gap-1.5">
                   <FileCode className="w-3.5 h-3.5" />
                   <span>Acquisition Workflow: <code>backend/scripts/acquire_historical_pollutants.py</code></span>

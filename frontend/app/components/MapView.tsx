@@ -50,7 +50,7 @@ export default function MapView(props: MapViewProps) {
 
   if (loadError) {
     return (
-      <div className="w-full h-full bg-[#0d0f15] flex flex-col items-center justify-center text-rose-400 gap-3 p-6 text-center">
+      <div className="w-full h-full bg-core flex flex-col items-center justify-center text-rose-400 gap-3 p-6 text-center">
         <AlertTriangle className="w-8 h-8 text-rose-500 mb-1" />
         <div className="text-xs font-mono tracking-wider uppercase text-rose-400 font-semibold">
           Google Maps Engine Failed to Load
@@ -64,7 +64,7 @@ export default function MapView(props: MapViewProps) {
 
   if (!MapInnerComponent) {
     return (
-      <div className="w-full h-full bg-[#0d0f15] flex flex-col items-center justify-center text-zinc-400 gap-3">
+      <div className="w-full h-full bg-core flex flex-col items-center justify-center text-zinc-400 gap-3">
         <Loader2 className="w-8 h-8 text-blue-500 animate-spin" />
         <div className="text-xs font-mono tracking-wider uppercase text-zinc-400">
           Initializing Google Maps Geospatial Engine...
@@ -74,7 +74,7 @@ export default function MapView(props: MapViewProps) {
   }
 
   return (
-    <div className="w-full h-full relative overflow-hidden bg-[#0d0f15]">
+    <div className="w-full h-full relative overflow-hidden bg-core">
       <MapInnerComponent {...props} />
     </div>
   );

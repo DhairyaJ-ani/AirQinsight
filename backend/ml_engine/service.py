@@ -37,6 +37,7 @@ RUNS_ROOT = Path(os.environ.get("ML_ENGINE_RUNS_DIR", "outputs/runs"))
 WINDOW_DAYS = 30  # history the gap-filler and downscaler learn from for each requested date
 OFFL_LAG_DAYS = 12  # reprocessed S5P lags ~10 days; newer dates use the near-real-time product
 POINT_HALF_SIZE_DEG = 0.12  # forecast area around a point that falls outside every known city
+MIN_RUN_SIZE_DEG = 0.15  # smaller areas hold too few satellite pixels to fit the models on
 RUN_FORMAT = 3  # bump when run outputs change (2: static_fine.nc for reports; 3: fixed Sentinel-2 layers)
 WEATHER_LAG_DAYS = 6  # ERA5-Land weather reaches Earth Engine ~5-6 days late; newer dates cannot be mapped
 _locks: dict[str, threading.Lock] = {}
@@ -244,6 +245,14 @@ def _area_for_point(lat: float, lon: float) -> tuple[float, float, float, float]
             return west, south, east, north
     h = POINT_HALF_SIZE_DEG
     return (lon - h, lat - h, lon + h, lat + h)
+
+
+def run_area(bbox: tuple[float, float, float, float]) -> tuple[float, float, float, float]:
+    """The area to map for ``bbox``: itself, or for a neighbourhood the city (or box) around it."""
+    west, south, east, north = bbox
+    if min(east - west, north - south) >= MIN_RUN_SIZE_DEG:
+        return bbox
+    return _area_for_point((south + north) / 2, (west + east) / 2)
 
 
 PHYSICS_SOLVERS = ("legacy", "improved")

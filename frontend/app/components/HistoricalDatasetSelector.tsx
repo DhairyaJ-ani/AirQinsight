@@ -153,8 +153,8 @@ export default function HistoricalDatasetSelector() {
                 onClick={() => setSelectedDatasetId(ds.id)}
                 className={`relative flex flex-col justify-between p-5 rounded-xl border transition-all cursor-pointer ${
                   isSelected
-                    ? 'border-blue-500 bg-[#161b2b] shadow-lg shadow-blue-500/10'
-                    : 'border-[#242938] bg-[#141721] hover:border-zinc-600'
+                    ? 'border-blue-500 bg-surface shadow-lg shadow-blue-500/10'
+                    : 'border-line bg-surface hover:border-zinc-600'
                 }`}
               >
                 <div>
@@ -180,7 +180,7 @@ export default function HistoricalDatasetSelector() {
                   </p>
 
                   {/* Metadata Specs Grid */}
-                  <div className="grid grid-cols-2 gap-2 mt-4 text-[11px] font-mono bg-[#0d0f15]/70 p-3 rounded-lg border border-[#242938]">
+                  <div className="grid grid-cols-2 gap-2 mt-4 text-[11px] font-mono bg-core/70 p-3 rounded-lg border border-line">
                     <div>
                       <span className="text-zinc-500 block">Pollutant:</span>
                       <span className="text-zinc-200 uppercase font-semibold">{ds.pollutant}</span>
@@ -212,7 +212,7 @@ export default function HistoricalDatasetSelector() {
                   </div>
                 </div>
 
-                <div className="mt-5 pt-3 border-t border-[#242938] flex items-center justify-between gap-3">
+                <div className="mt-5 pt-3 border-t border-line flex items-center justify-between gap-3">
                   <span className="text-[11px] text-zinc-400">
                     {ds.id === 'no2_61day_2025' ? '61 daily composites' : '8 weekly validation scenes'}
                   </span>
@@ -234,7 +234,7 @@ export default function HistoricalDatasetSelector() {
       </div>
 
       {/* Multi-Pollutant Readiness & Acquisition Status */}
-      <div className="p-5 rounded-xl border border-[#242938] bg-[#141721] space-y-4">
+      <div className="p-5 rounded-xl border border-line bg-surface space-y-4">
         <div className="flex items-start justify-between">
           <div className="flex items-center gap-2">
             <Layers className="w-4 h-4 text-emerald-400" />
@@ -268,7 +268,7 @@ export default function HistoricalDatasetSelector() {
                 className={`p-3 rounded-lg border text-left cursor-pointer transition-all ${
                   isAvail
                     ? 'border-emerald-500/30 bg-emerald-500/5 hover:border-emerald-500/60'
-                    : 'border-zinc-800 bg-[#0d0f15] hover:border-zinc-700'
+                    : 'border-zinc-800 bg-core hover:border-zinc-700'
                 }`}
               >
                 <div className="flex items-center justify-between">
@@ -300,7 +300,7 @@ export default function HistoricalDatasetSelector() {
 
         {/* Selected Pollutant Reason Card or Helper */}
         {selectedPollutantInfo && !selectedPollutantInfo.has_raster_data_nov_dec_2025 && (
-          <div className="p-4 rounded-lg bg-[#0d0f15] border border-zinc-800 text-xs text-zinc-300 space-y-2">
+          <div className="p-4 rounded-lg bg-core border border-zinc-800 text-xs text-zinc-300 space-y-2">
             <div className="flex items-center justify-between text-amber-400 font-semibold">
               <span className="flex items-center gap-1.5">
                 <AlertTriangle className="w-4 h-4" />

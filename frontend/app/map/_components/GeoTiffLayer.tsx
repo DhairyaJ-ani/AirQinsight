@@ -663,10 +663,10 @@ export default function GeoTiffLayer({
 
   return (
     <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
-      <div className="bg-black/60 backdrop-blur rounded-xl px-5 py-3 flex items-center gap-3 border border-white/10">
+      <div className="dark bg-black/60 backdrop-blur rounded-xl px-5 py-3 flex items-center gap-3 border border-fg/10">
         <div className="w-5 h-5 rounded-full border-2 border-sky-400/30 border-t-sky-400 animate-spin" />
 
-        <span className="text-sm text-white/80 font-medium">
+        <span className="text-sm text-fg/80 font-medium">
           Loading raster data…
         </span>
       </div>

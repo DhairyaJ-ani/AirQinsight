@@ -495,17 +495,6 @@ export const KNOWN_POIS: POISource[] = [
   },
 ];
 
-// Representative wind vectors across regions
-export const SAMPLE_WIND_VECTORS: WindVector[] = [
-  { id: 'w-1', lat: 19.01, lng: 72.82, uComponent: 3.2, vComponent: 1.8, magnitude: 3.68, angleDeg: 60 },
-  { id: 'w-2', lat: 19.03, lng: 72.84, uComponent: 2.8, vComponent: 2.1, magnitude: 3.5, angleDeg: 53 },
-  { id: 'w-3', lat: 19.05, lng: 72.86, uComponent: 3.5, vComponent: 1.5, magnitude: 3.81, angleDeg: 67 },
-  { id: 'w-4', lat: 19.02, lng: 72.87, uComponent: 2.9, vComponent: 2.4, magnitude: 3.76, angleDeg: 50 },
-  { id: 'w-5', lat: 19.06, lng: 72.83, uComponent: 3.1, vComponent: 1.9, magnitude: 3.64, angleDeg: 58 },
-  { id: 'w-6', lat: 28.63, lng: 77.29, uComponent: -1.2, vComponent: 2.8, magnitude: 3.04, angleDeg: 337 },
-  { id: 'w-7', lat: 28.65, lng: 77.31, uComponent: -1.5, vComponent: 2.5, magnitude: 2.92, angleDeg: 329 },
-];
-
 // Distance calculation using Haversine formula
 export function calculateDistanceKm(
   lat1: number,
@@ -535,7 +524,14 @@ const POLLUTANT_NAMES: Record<string, { formula: string; units: string; naaqs24h
   co: { formula: 'CO', units: 'µg/m³', naaqs24h: 2000, isColumn: false },
 };
 
-// Compute Source Attribution Weight Index (SAWI) based on proximity, emission factor, and wind alignment
+/** A 24-hour value against the CPCB limit of the pollutant. */
+export function complianceOf(value: number, pollutant: string): PinpointAttributionResult['regulatoryCompliance'] {
+  const limit = (POLLUTANT_NAMES[pollutant.toLowerCase()] || POLLUTANT_NAMES.no2).naaqs24h;
+  return value > limit * 1.8 ? 'CRITICAL_VIOLATION' : value > limit ? 'EXCEEDANCE_WARNING' : 'COMPLIANT';
+}
+
+// Source Attribution Weight Index (SAWI) from proximity and emission factor. The value, forecast and wind stay
+// empty (dataStatus 'loading'): the page fills them from GET /api/v1/trends/point.
 export function calculateAttribution(
   centerLat: number,
   centerLng: number,
@@ -554,36 +550,6 @@ export function calculateAttribution(
     };
   }).filter((poi) => poi.distanceKm <= 15);
 
-  const candidatePOIs = nearby.length > 0 ? nearby : [
-    {
-      id: 'local-1',
-      name: 'Local Commercial / Arterial Transit Route',
-      category: 'TRAFFIC_CORRIDOR' as const,
-      coordinates: [centerLat + 0.005, centerLng + 0.004] as [number, number],
-      emissionFactor: 0.74,
-      distanceKm: 0.8,
-      details: 'Dense urban traffic and feeder road emissions within 1km buffer.',
-    },
-    {
-      id: 'local-2',
-      name: 'Localized Commercial Generator / Boiler Hub',
-      category: 'FACTORY' as const,
-      coordinates: [centerLat - 0.008, centerLng + 0.006] as [number, number],
-      emissionFactor: 0.58,
-      distanceKm: 1.4,
-      details: 'Light industrial workshops and stationary diesel power generator sets.',
-    },
-    {
-      id: 'local-3',
-      name: 'Urban Construction & Earthworks Pocket',
-      category: 'CONSTRUCTION_SITE' as const,
-      coordinates: [centerLat + 0.012, centerLng - 0.009] as [number, number],
-      emissionFactor: 0.45,
-      distanceKm: 2.1,
-      details: 'Infra development and aggregate handling dust suspension.',
-    },
-  ];
-
   // Quantitative source attribution logic:
   // ONLY directly primary-emitted combustion species (NO2) have the calibrated SAWI model.
   // Secondary species (O3) or uncalibrated species return attributionAvailable = false.
@@ -591,88 +557,62 @@ export function calculateAttribution(
 
   let attributedSources: POISource[] = [];
   if (isQuantitativeAttributionSupported) {
-    const weights = candidatePOIs.map((poi) => {
+    const weights = nearby.map((poi) => {
       const d = poi.distanceKm ?? 1;
       const w = poi.emissionFactor / (Math.pow(d, 1.2) + 0.2);
       return Math.max(0.05, w);
     });
     const totalWeight = weights.reduce((acc, val) => acc + val, 0);
-    attributedSources = candidatePOIs.map((poi, idx) => ({
+    attributedSources = nearby.map((poi, idx) => ({
       ...poi,
       attributionPercentage: Math.round((weights[idx] / totalWeight) * 100),
     })).sort((a, b) => (b.attributionPercentage ?? 0) - (a.attributionPercentage ?? 0));
   } else {
     // For non-NO2, candidate sources are listed with proximity and context, but NO synthetic/invented percentages.
-    attributedSources = candidatePOIs.map((poi) => ({
+    attributedSources = nearby.map((poi) => ({
       ...poi,
       attributionPercentage: undefined,
     })).sort((a, b) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0));
   }
 
-  // Base estimate per pollutant
-  const baseNoise = (Math.abs(Math.sin(centerLat * 100) * Math.cos(centerLng * 100)));
-  let baseVal = 40;
-  if (polKey === 'no2') baseVal = Math.round(45 + baseNoise * 40);
-  else if (polKey === 'pm25') baseVal = Math.round(35 + baseNoise * 25);
-  else if (polKey === 'pm10') baseVal = Math.round(75 + baseNoise * 50);
-  else if (polKey === 'so2') baseVal = Math.round(20 + baseNoise * 35);
-  else if (polKey === 'o3') baseVal = Math.round(65 + baseNoise * 45);
-  else if (polKey === 'co') baseVal = Math.round(600 + baseNoise * 600);
-
-  const hazard = getHazardCategory(baseVal, polKey);
-
-  const forecast: PinpointAttributionResult['forecast'] = [
-    { timeOffsetHours: 0, label: 'Current', no2Value: baseVal, value: baseVal, dispersionFactor: 1.0, projectedAQI: baseVal },
-    { timeOffsetHours: 3, label: '+3 Hours', no2Value: Math.round(baseVal * 1.08), value: Math.round(baseVal * 1.08), dispersionFactor: 1.08, projectedAQI: Math.round(baseVal * 1.08) },
-    { timeOffsetHours: 6, label: '+6 Hours', no2Value: Math.round(baseVal * 1.22), value: Math.round(baseVal * 1.22), dispersionFactor: 1.22, projectedAQI: Math.round(baseVal * 1.22) },
-    { timeOffsetHours: 12, label: '+12 Hours', no2Value: Math.round(baseVal * 0.91), value: Math.round(baseVal * 0.91), dispersionFactor: 0.91, projectedAQI: Math.round(baseVal * 0.91) },
-    { timeOffsetHours: 24, label: '+24 Hours', no2Value: Math.round(baseVal * 0.85), value: Math.round(baseVal * 0.85), dispersionFactor: 0.85, projectedAQI: Math.round(baseVal * 0.85) },
-  ];
-
   let summary = '';
   let attributionNote: string | undefined = undefined;
 
   if (isQuantitativeAttributionSupported) {
-    const top1 = attributedSources[0];
-    const top2 = attributedSources[1];
-    summary = `Observed ${polInfo.formula} (${baseVal} ${polInfo.units}) attributed predominantly (${top1?.attributionPercentage || 55}%) to ${top1?.name || 'vehicular emissions'}`;
-    if (top2) {
-      summary += ` and ${top2.attributionPercentage}% to ${top2.name}.`;
-    } else {
-      summary += '.';
-    }
+    const [top1, top2] = attributedSources;
+    summary = top1
+      ? `Listed sources near this point, weighted by type and distance: ${top1.name} (${top1.attributionPercentage}%)${
+          top2 ? `, then ${top2.name} (${top2.attributionPercentage}%)` : ''
+        }. This is an indication, not a measured share.`
+      : 'No listed pollution sources within 15 km of this point.';
   } else if (polKey === 'o3') {
-    summary = `Ground-level ${polInfo.formula} (${baseVal} ${polInfo.units}) detected. Ground-level ozone is secondary photochemical smog formed from precursor reactions under solar radiation. Proximity to nearby facilities does not establish direct emission causality.`;
+    summary = `Ground-level ozone is secondary photochemical smog formed from precursor reactions under solar radiation. Proximity to nearby facilities does not establish direct emission causality.`;
     attributionNote = 'Source attribution unavailable for this dataset. Secondary photochemical formation requires photochemical dispersion modeling.';
   } else {
-    summary = `Observed ${polInfo.formula} (${baseVal} ${polInfo.units}). Candidate nearby sources are identified by spatial proximity. Quantitative receptor contribution modeling is currently unavailable for this dataset.`;
+    summary = `Candidate nearby sources are identified by spatial proximity. Quantitative receptor contribution modeling is currently unavailable for this dataset.`;
     attributionNote = 'Quantitative source attribution unavailable for this dataset.';
   }
-
-  let compliance: PinpointAttributionResult['regulatoryCompliance'] = 'COMPLIANT';
-  if (baseVal > polInfo.naaqs24h * 1.8) compliance = 'CRITICAL_VIOLATION';
-  else if (baseVal > polInfo.naaqs24h) compliance = 'EXCEEDANCE_WARNING';
 
   return {
     locationName,
     coordinates: [centerLat, centerLng],
-    currentNO2: baseVal,
-    currentValue: baseVal,
+    currentNO2: 0,
     pollutant: polKey,
     pollutantName: polInfo.formula,
     units: polInfo.units,
     measurementType: polInfo.isColumn ? 'satellite_column' : 'surface_concentration',
     datasetId: polKey === 'no2' ? 'no2_61day_2025' : `${polKey}_cams_61day_2025`,
-    hazardBand: hazard.category,
-    forecast,
+    hazardBand: 'NORMAL',
+    forecast: [],
     sources: attributedSources,
     windVector: {
-      speed: 3.6,
-      direction: 'ENE (60°)',
-      deg: 60,
+      speed: 0,
+      direction: '',
+      deg: 0,
     },
     summary,
-    regulatoryCompliance: compliance,
+    regulatoryCompliance: 'COMPLIANT',
+    dataStatus: 'loading',
     attributionAvailable: isQuantitativeAttributionSupported,
     attributionNote,
   };

@@ -18,7 +18,7 @@ MIN_HALF_SIZE_DEG = 0.15
 MAX_HALF_SIZE_DEG = 0.45
 ALIASES = {
     "bombay": "mumbai", "bangalore": "bengaluru", "gurgaon": "gurugram", "calcutta": "kolkata",
-    "madras": "chennai", "poona": "pune", "trivandrum": "thiruvananthapuram", "new delhi": "delhi",
+    "madras": "chennai", "poona": "pune", "trivandrum": "thiruvananthapuram", "new delhi": "delhi", "delhi ncr": "delhi",
     "navimumbai": "navi mumbai", "mysore": "mysuru", "baroda": "vadodara", "benares": "varanasi",
 }
 

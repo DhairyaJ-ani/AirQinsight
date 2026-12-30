@@ -91,11 +91,11 @@ function CategoryIcon({ category, color }: { category: string; color: string }) 
 
 function ConfidenceChip({ level }: { level: string }) {
   const map: Record<string, { color: string; bg: string; border: string }> = {
-    high: { color: '#4ade80', bg: '#14532d22', border: '#4ade8044' },
-    'low-moderate': { color: '#fbbf24', bg: '#78350f22', border: '#fbbf2444' },
-    moderate: { color: '#fbbf24', bg: '#78350f22', border: '#fbbf2444' },
-    low: { color: '#94a3b8', bg: '#1e293b', border: '#334155' },
-    insufficient: { color: '#f87171', bg: '#7f1d1d22', border: '#f8717144' },
+    high: { color: 'var(--color-emerald-400)', bg: '#14532d22', border: '#4ade8044' },
+    'low-moderate': { color: 'var(--color-amber-400)', bg: '#78350f22', border: '#fbbf2444' },
+    moderate: { color: 'var(--color-amber-400)', bg: '#78350f22', border: '#fbbf2444' },
+    low: { color: 'var(--color-fg-muted)', bg: 'var(--color-raised)', border: 'var(--color-line-strong)' },
+    insufficient: { color: 'var(--color-red-400)', bg: '#7f1d1d22', border: '#f8717144' },
   };
   const style = map[level.toLowerCase()] ?? map.low;
   return (
@@ -191,13 +191,13 @@ export default function SourcePopup({
     <div
       id="source-popup-panel"
       className="absolute right-4 top-16 z-40 w-[360px] max-h-[calc(100vh-96px)] overflow-y-auto
-        bg-[#0c0f17]/98 border border-[#1e2638] rounded-xl shadow-2xl backdrop-blur-md
+        bg-core/98 border border-line rounded-xl shadow-2xl backdrop-blur-md
         flex flex-col text-xs text-zinc-200 animate-fade-in"
       style={{ scrollbarWidth: 'thin' }}
     >
       {/* Header */}
       <div
-        className="flex items-start justify-between px-4 pt-4 pb-3 border-b border-[#1e2638]"
+        className="flex items-start justify-between px-4 pt-4 pb-3 border-b border-line"
         style={{ borderLeftColor: accentColor, borderLeftWidth: 3 }}
       >
         <div className="flex items-start gap-2 min-w-0 flex-1">
@@ -228,14 +228,14 @@ export default function SourcePopup({
         <button
           onClick={onClose}
           aria-label="Close panel"
-          className="ml-2 p-1 text-zinc-500 hover:text-zinc-200 hover:bg-[#1e2638] rounded transition-colors cursor-pointer shrink-0"
+          className="ml-2 p-1 text-zinc-500 hover:text-zinc-200 hover:bg-raised rounded transition-colors cursor-pointer shrink-0"
         >
           <X className="w-4 h-4" />
         </button>
       </div>
 
       {/* Source details */}
-      <div className="px-4 py-3 border-b border-[#1e2638] space-y-1">
+      <div className="px-4 py-3 border-b border-line space-y-1">
         <div className="text-zinc-400 text-[11px] leading-relaxed">{sourceDetails}</div>
         <div className="flex gap-3 mt-1 text-[10px] font-mono text-zinc-500">
           <span>
@@ -252,7 +252,7 @@ export default function SourcePopup({
       </div>
 
       {/* Pollutant value section */}
-      <div className="px-4 py-3 border-b border-[#1e2638]">
+      <div className="px-4 py-3 border-b border-line">
         <div className="flex items-center justify-between mb-1.5">
           <span className="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider">
             Observed {pol.formula}
@@ -296,7 +296,7 @@ export default function SourcePopup({
 
             {/* Surrounding stats grid */}
             {assessment.surrounding_statistics.mean !== undefined && (
-              <div className="grid grid-cols-4 gap-1 bg-[#111827] rounded-lg p-2 mb-2">
+              <div className="grid grid-cols-4 gap-1 bg-surface rounded-lg p-2 mb-2">
                 {([
                   { label: 'Mean', v: assessment.surrounding_statistics.mean },
                   { label: 'Median', v: assessment.surrounding_statistics.median },
@@ -332,7 +332,7 @@ export default function SourcePopup({
 
       {/* Analysis Agent interpretation */}
       {assessment?.agent_interpretation && (
-        <div className="px-4 py-3 border-b border-[#1e2638] space-y-2">
+        <div className="px-4 py-3 border-b border-line space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider flex items-center gap-1">
               <Info className="w-3.5 h-3.5 text-blue-400" />
@@ -393,7 +393,7 @@ export default function SourcePopup({
 
       {/* Limitations — collapsible */}
       {assessment?.agent_interpretation.limitations && (
-        <div className="px-4 py-3 border-b border-[#1e2638]">
+        <div className="px-4 py-3 border-b border-line">
           <button
             onClick={() => setLimitationsExpanded((v) => !v)}
             className="flex items-center gap-1 text-[10px] text-amber-400 hover:text-amber-300 transition-colors cursor-pointer"
