@@ -4,6 +4,7 @@ from app.services.drone_service import (
     check_msp_connection,
     get_cloud_covered_zones,
     get_drone_attitude,
+    get_drone_telemetry,
     calibrate_drone_acc,
     calibrate_drone_mag,
 )
@@ -24,6 +25,20 @@ def get_attitude():
     Get live gyro / accelerometer attitude (roll, pitch, yaw) and mag heading directly from the flight controller.
     """
     return get_drone_attitude()
+
+
+@router.get("/telemetry", summary="Full iNav telemetry: attitude + GPS + battery + nav status")
+def get_telemetry():
+    """
+    Returns the complete iNav MSP telemetry snapshot including:
+    - Attitude (roll, pitch, yaw, heading, cardinal)
+    - GPS (fix, num_sat, lat, lon, altitude_m, speed_ms, ground_course_deg)
+    - Analog (vbat_v, rssi, amperage_a)
+    - Status (armed, flight_mode_flags)
+    - iNav Nav Status (nav_state, nav_state_label, nav_error, target_bearing_deg)
+    - Connection metadata (connected, port, timestamp)
+    """
+    return get_drone_telemetry()
 
 @router.post("/calibrate_acc")
 def calibrate_acc():
