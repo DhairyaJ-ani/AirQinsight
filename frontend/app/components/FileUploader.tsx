@@ -25,20 +25,14 @@ export default function FileUploader({ onFilesSelected, disabled = false, folder
   const { getRootProps, getInputProps, isDragActive, isDragReject } = useDropzone({
     onDrop,
     disabled,
-    accept: {
-      'image/tiff': ['.tif', '.tiff'],
-      'application/x-netcdf': ['.nc'],
-      'application/x-hdf': ['.hdf5', '.h5', '.he5'],
-      'image/png': ['.png'],
-      'image/jpeg': ['.jpg', '.jpeg'],
-    },
-    maxSize: 500 * 1024 * 1024, // 500MB
+    accept: { 'image/tiff': ['.tif', '.tiff'] },
+    maxSize: 32 * 1024 * 1024, // the server's limit
   });
 
   const handleFolderUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
       const filesArray = Array.from(e.target.files);
-      onFilesSelected(filesArray);
+      onFilesSelected(filesArray.filter((f) => /\.tiff?$/i.test(f.name)));
     }
   };
 
@@ -97,11 +91,7 @@ export default function FileUploader({ onFilesSelected, disabled = false, folder
               </div>
             ) : (
               <div className="text-xs text-zinc-400 mt-1 max-w-md mx-auto">
-                Supported scientific & raster formats: <span className="font-mono text-zinc-300">GeoTIFF (.tif)</span>,{' '}
-                <span className="font-mono text-zinc-300">NetCDF (.nc)</span>,{' '}
-                <span className="font-mono text-zinc-300">HDF5 (.h5)</span>,{' '}
-                <span className="font-mono text-zinc-300">PNG</span>, or{' '}
-                <span className="font-mono text-zinc-300">JPEG</span>
+                Daily rasters as <span className="font-mono text-zinc-300">GeoTIFF (.tif)</span>, up to 32 MB each
               </div>
             )}
           </div>

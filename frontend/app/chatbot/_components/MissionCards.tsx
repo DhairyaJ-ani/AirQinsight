@@ -139,28 +139,33 @@ function AnalysisAgentCard({ card }: { card: MissionCard }) {
           <div className="p-1.5 rounded-lg bg-amber-500/10 text-amber-400">
             <AlertTriangle className="w-4 h-4" />
           </div>
-          <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">{t('Anomaly Intelligence')}</span>
+          <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">{t(card.station_day ? 'CPCB station readings' : 'Anomaly Intelligence')}</span>
         </div>
-        <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase ${sevConfig.bg} ${sevConfig.text}`}>
-          {t(card.severity || 'normal')}
-        </span>
+        {!card.station_day && (
+          <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase ${sevConfig.bg} ${sevConfig.text}`}>
+            {t(card.severity || 'normal')}
+          </span>
+        )}
       </div>
 
       <div className="grid grid-cols-3 gap-3 mt-3">
-        <div className="text-center">
-          <div className="text-lg font-bold text-zinc-100">{card.anomaly_count || 0}</div>
-          <div className="text-[10px] text-zinc-500 uppercase">{t('Anomalies')}</div>
-        </div>
-        <div className="text-center">
-          <div className="text-lg font-bold text-zinc-100">{card.hotspot_count || 0}</div>
-          <div className="text-[10px] text-zinc-500 uppercase">{t('Hotspots')}</div>
-        </div>
-        <div className="text-center">
-          <div className="text-lg font-bold text-zinc-100">
-            {card.affected_area_km2 ? `${card.affected_area_km2}` : '—'}
+        {(card.station_day
+          ? [
+              [Math.round(card.station_day.mean), '24 h average (µg/m³)'],
+              [card.station_day.worst, 'Worst hour (µg/m³)'],
+              [card.station_day.stations, 'Stations'],
+            ]
+          : [
+              [card.anomaly_count || 0, 'Anomalies'],
+              [card.hotspot_count || 0, 'Hotspots'],
+              [card.affected_area_km2 || '—', 'km² affected'],
+            ]
+        ).map(([value, label]) => (
+          <div key={label} className="text-center">
+            <div className="text-lg font-bold text-zinc-100">{value}</div>
+            <div className="text-[10px] text-zinc-500">{t(label as string)}</div>
           </div>
-          <div className="text-[10px] text-zinc-500 uppercase">{t('km² affected')}</div>
-        </div>
+        ))}
       </div>
 
       {card.population_exposed != null && (
@@ -294,6 +299,7 @@ function ComplianceCard({ card }: { card: MissionCard }) {
 
 function DroneCard({ card }: { card: MissionCard }) {
   const t = useCardText();
+  const checked = [card.vlos_ok, card.airspace_ok, card.battery_ok, card.weather_ok].some((ok) => ok !== null);
   const StatusDot = ({ ok }: { ok: boolean | null }) =>
     ok === null ? <span className="w-3 text-center text-zinc-500" title={t('Not checked')}>–</span> : ok ? <CheckCircle2 className="w-3 h-3 text-emerald-400" /> : <XCircle className="w-3 h-3 text-rose-400" />;
 
@@ -306,8 +312,8 @@ function DroneCard({ card }: { card: MissionCard }) {
           </div>
           <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">{t('Drone Reconnaissance')}</span>
         </div>
-        <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${card.deploy ? 'text-emerald-400 bg-emerald-500/15' : 'text-rose-400 bg-rose-500/15'}`}>
-          {card.deploy ? 'GO' : 'NO-GO'}
+        <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${card.deploy ? 'text-emerald-400 bg-emerald-500/15' : checked ? 'text-rose-400 bg-rose-500/15' : 'text-zinc-400 bg-zinc-500/15'}`}>
+          {card.deploy ? 'GO' : checked ? 'NO-GO' : t('Not checked')}
         </span>
       </div>
       <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 mt-3">

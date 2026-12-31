@@ -408,6 +408,8 @@ def _flight_plan_sections(facts: dict, lang: str, st: dict, page_w: float) -> li
     """One pre-inspection flight plan per place needing inspection, each on its own page."""
     D = tx.DRONE_TXT[lang]
     out = []
+    if checks := tx.station_check_lines(facts, lang):
+        out += [Paragraph(tx.STATION_TXT[lang]["h"], st["h2"]), *(Paragraph(escape(line), st["body"]) for line in checks)]
     for n, fp in enumerate(facts.get("flight_plans") or [], start=1):
         out += [PageBreak(), Paragraph(D["h_plan"].format(n=n, place=escape(fp["target"]["near"])), st["h2"]),
                 Paragraph(D["plan_intro"], st["small"]), Spacer(1, 6)]

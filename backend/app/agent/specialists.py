@@ -24,6 +24,7 @@ import logging
 import math
 from typing import Any
 
+from app.agent.parser import detect_pollutant
 from app.agent.state import (
     AgentState,
     AnomalyResult,
@@ -120,6 +121,43 @@ def _explain_anomaly(a: dict) -> str:
     )
 
 
+DAY_LIMITS = ("no2", "pm25", "pm10", "so2")  # the CPCB limits for O3 and CO are for 8 hours
+
+
+async def _station_day(state: AgentState) -> dict | None:
+    """The last 24 h at the CPCB stations when the user asks about now or the coming hours."""
+    import asyncio
+
+    from app.agent.tools import _bbox_parts
+    from app.agent.validators import live_city
+    from app.services.station_forecast_service import last_day
+
+    if "forecast" not in state.get("requested_tasks", []) or not live_city(state):
+        return None
+    try:
+        return await asyncio.to_thread(last_day, _bbox_parts(state["bbox"]), detect_pollutant(state.get("user_query", "")))
+    except Exception as exc:  # noqa: BLE001 - CPCB feed outage: the forecast agent says so
+        log.warning("No station readings of the last day: %s", exc)
+        return None
+
+
+def _station_day_result(day: dict) -> AnomalyResult:
+    """What the stations measured in the last 24 h, in words."""
+    from app.services.station_forecast_service import NAMES
+
+    name, stations = NAMES[day["pollutant"]], day["stations"]
+    where = f"{len(stations)} CPCB stations in {day['city']}" if day["whole_city"] else f"{stations[0]['name']} CPCB station"
+    lines = [f"{name} measured in the 24 hours to {day['until']}, {where}:", f"• Average: {day['mean']:.0f} µg/m³"]
+    if day["whole_city"]:
+        lines.append("• Highest daily averages: " + ", ".join(f"{s['name']} ({s['mean']:.0f})" for s in stations[:3]))
+    lines.append(f"• Worst hour: {day['worst'][0]} ({day['worst'][1]} µg/m³), cleanest hour: {day['best'][0]} ({day['best'][1]} µg/m³)")
+    limit = _get_naaqs_24h(day["pollutant"]) if day["pollutant"] in DAY_LIMITS else None
+    return AnomalyResult(
+        hotspots=[], anomalies=[], summary="\n".join(lines), severity=_severity_label(day["mean"], limit) if limit else "normal",
+        affected_area_km2=0, population_exposed=None, sources=[],
+        evidence=[f"analysis_agent: {len(stations)} CPCB station(s), 24 h to {day['until']}, mean={day['mean']} µg/m³"])
+
+
 async def analysis_agent(state: AgentState) -> AgentState:
     """Interpret analysis.py results into structured explanations."""
     tool_results = state.get("tool_results", {})
@@ -132,6 +170,8 @@ async def analysis_agent(state: AgentState) -> AgentState:
     measurement_type = state.get("measurement_type", "surface_concentration")
 
     if not data or raw.get("status") != "success":
+        if day := await _station_day(state):
+            return {**state, "station_day": day, "analysis_result": _station_day_result(day)}
         return {
             **state,
             "analysis_result": AnomalyResult(
@@ -252,10 +292,10 @@ async def _live_forecast(state: AgentState) -> tuple[str, str] | None:
         return None
     now = datetime.now(ZoneInfo("Asia/Kolkata")).replace(tzinfo=None)
     try:
-        return await asyncio.to_thread(forecast_text, _bbox_parts(state["bbox"]), now)
+        return await asyncio.to_thread(forecast_text, _bbox_parts(state["bbox"]), now, detect_pollutant(state.get("user_query", "")))
     except Exception as exc:  # noqa: BLE001 - CPCB feed outage: the rest of the answer still stands
         log.warning("Live station forecast unavailable: %s", exc)
-        return "The live CPCB station forecast is not available right now.", "unknown"
+        return "The CPCB station forecast is not available right now.", "unknown"
 
 
 def _map_forecast_text(fc: dict) -> str:
@@ -303,11 +343,12 @@ async def forecast_agent(state: AgentState) -> AgentState:
                                    if making else "No forecast data available."), "unknown")
         return {
             **state,
+            **({"pollutant": detect_pollutant(state.get("user_query", ""))} if live else {}),
             "forecast_result": ForecastResult(
                 horizons=[], alerts=[], wind_speed=None, wind_from_deg=None,
                 movement_summary=summary,
                 trend_direction=trend,
-                evidence=["forecast_agent: live CPCB station forecast" if live else "forecast_agent: no forecast data in tool results"],
+                evidence=["forecast_agent: CPCB station forecast" if live else "forecast_agent: no forecast data in tool results"],
             ),
         }
 
@@ -383,7 +424,8 @@ async def compliance_agent(state: AgentState) -> AgentState:
     """
     analysis = state.get("analysis_result") or {}
     forecast = state.get("forecast_result") or {}
-    pollutant = state.get("pollutant", "no2")
+    day = state.get("station_day")
+    pollutant = day["pollutant"] if day else state.get("pollutant", "no2")
     measurement_type = state.get("measurement_type", "surface_concentration")
 
     # Resolve pollutant-specific thresholds
@@ -445,6 +487,18 @@ async def compliance_agent(state: AgentState) -> AgentState:
         above_who = mean is not None and pol_who_24h is not None and mean > pol_who_24h
         who_status = "EXCEEDED" if above_who or severity in ("elevated", "critical", "hazardous") else "WITHIN LIMITS"
 
+    # Live question: each station's own average of the last 24 hours against the limits
+    day_line = None
+    if day and pollutant in DAY_LIMITS:
+        means = [s["mean"] for s in day["stations"]]
+        over_cpcb, over_who = (sum(m > limit for m in means) for limit in (pol_naaqs_24h, pol_who_24h))
+        cpcb_status, who_status = ("EXCEEDED" if n else "WITHIN LIMITS" for n in (over_cpcb, over_who))
+        assessed, classification = True, "investigation" if over_cpcb else "advisory"
+        day_line = (f"Average of the 24 hours to {day['until']}: {over_cpcb} of {len(means)} station(s) above the CPCB limit, "
+                    f"{over_who} of {len(means)} above the WHO guideline.")
+    elif day:
+        day_line = f"The CPCB limit for {pollutant.upper()} is for 8 hours, so the daily average is not held against it."
+
     # Exceedance percentage from analysis data
     current = ar.get("data", {}).get("current", {}) if isinstance(ar, dict) else {}
     exceedance_pct = current.get("pct_vs_naaqs") if measurement_type == "surface_concentration" else None
@@ -462,6 +516,12 @@ async def compliance_agent(state: AgentState) -> AgentState:
             f"📋 Notify CPCB/SPCB regional office of sustained {pollutant.upper()} exceedance.",
             "🚫 Consider temporary emission restrictions (construction, traffic diversions).",
             "🏥 Alert healthcare facilities for increased respiratory cases.",
+        ])
+    elif day and classification == "investigation":
+        worst = [s["name"] for s in day["stations"] if s["mean"] > pol_naaqs_24h][:3]
+        actions.extend([
+            f"🔍 Look for sources first around: {', '.join(worst)}.",
+            f"📋 Notify CPCB/SPCB regional office of the {pollutant.upper()} exceedance.",
         ])
     elif classification == "investigation":
         actions.extend([
@@ -497,6 +557,8 @@ async def compliance_agent(state: AgentState) -> AgentState:
         f"CPCB NAAQS 24-h ({naaqs_str}): **{cpcb_status}**",
         f"WHO 24-h ({who_str}): **{who_status}**",
     ]
+    if day_line:
+        summary_parts.append(day_line)
     if measurement_type_warning:
         summary_parts.insert(0, f"⚠️ {measurement_type_warning}")
     if exceedance_pct is not None:
@@ -534,6 +596,19 @@ async def compliance_agent(state: AgentState) -> AgentState:
 # 4. DRONE MISSION AGENT
 # ─────────────────────────────────────────────────────────────────────────────
 
+def _station_day_drone(day: dict) -> str:
+    """Whether a flight would add anything to what the CPCB stations measure."""
+    from ml_engine.report.station_check import VERIFY_KM
+
+    if day["whole_city"]:
+        return (f"{len(day['stations'])} CPCB stations measure {day['city']}. A drone adds most more than {VERIFY_KM:.0f} km from a "
+                "station: ask about one neighbourhood to see whether it has one.")
+    station, km = day["stations"][0]["name"], day["nearest_km"]
+    if km <= VERIFY_KM:
+        return f"No drone needed: {station} CPCB station is {km} km away and measures this area."
+    return f"The nearest CPCB station, {station}, is {km} km away. A drone flight here would add new information."
+
+
 async def drone_agent(state: AgentState) -> AgentState:
     """Determine whether drone deployment is warranted and summarise flight plans."""
     compliance = state.get("compliance_result") or {}
@@ -548,6 +623,7 @@ async def drone_agent(state: AgentState) -> AgentState:
     # Check if drone deployment is warranted
     needs_drone = classification in ("investigation", "hazardous") and len(anomalies) > 0
     if not needs_drone:
+        day = state.get("station_day")
         return {
             **state,
             "drone_result": DroneResult(
@@ -555,7 +631,8 @@ async def drone_agent(state: AgentState) -> AgentState:
                 flight_plans=[],
                 haze_summary=None,
                 vlos_ok=None, airspace_ok=None, battery_ok=None, weather_ok=None,  # not checked without a target
-                decision_reason=("No area analysis in this request, so no inspection targets were looked for."
+                decision_reason=(_station_day_drone(day) if day else
+                                 "No area analysis in this request, so no inspection targets were looked for."
                                  if compliance.get("cpcb_status") == "NOT ASSESSED" else
                                  "No anomalies requiring physical inspection detected."),
                 evidence=["drone_agent: classification=advisory, no anomalies warrant deployment"],
@@ -566,6 +643,20 @@ async def drone_agent(state: AgentState) -> AgentState:
     ar = tool_results.get("analysis", tool_results.get("report", {}))
     data = ar.get("data", {}) if isinstance(ar, dict) else {}
     flight_plans = data.get("flight_plans", [])
+    checks = data.get("station_checks") or []
+    check_lines = [f"{c['near']}: {c['station']} CPCB station is {c['km']} km away, "
+                   + (f"measured {c['reading']:.0f} µg/m³ that day (our map: {c['model']:.0f})." if c["reading"] is not None else "check its reading first.")
+                   for c in checks]
+    if checks and not flight_plans:
+        return {
+            **state,
+            "drone_result": DroneResult(
+                deploy=False, flight_plans=[], haze_summary=None,
+                vlos_ok=None, airspace_ok=None, battery_ok=None, weather_ok=None,
+                decision_reason="\n".join(["No drone needed: a CPCB station is close enough to check.", *check_lines]),
+                evidence=[f"drone_agent: {len(checks)} site(s) verified at CPCB stations"],
+            ),
+        }
 
     # Haze data
     haze = data.get("haze")
@@ -607,7 +698,7 @@ async def drone_agent(state: AgentState) -> AgentState:
     if deploy:
         decision_reason = (
             f"Drone deployment **RECOMMENDED** ({decision}). "
-            f"{len(flight_plans)} flight plan(s) generated for {len(anomalies)} anomalous site(s). "
+            f"{len(flight_plans)} flight plan(s) generated for {len(flight_plans) or len(anomalies)} anomalous site(s). "
             f"Wind {wind_speed:.1f} m/s (below 10 m/s limit), visibility suitable for VLOS."
         )
     else:
@@ -615,6 +706,7 @@ async def drone_agent(state: AgentState) -> AgentState:
             f"Drone deployment **NOT RECOMMENDED** ({decision}): {'; '.join(reasons)}. "
             f"Resolve conditions before dispatch."
         )
+    decision_reason = "\n".join([decision_reason, *check_lines])
 
     evidence = [
         f"drone_agent: deploy={deploy}, decision={decision}",

@@ -662,6 +662,24 @@ def haze_texts(facts: dict, lang: str) -> list[str]:
     return [D["haze_none"]] if key is None else [D["combo"][key]]
 
 
+STATION_TXT = {
+    "en": {"h": "Checked at a CPCB Station (no drone needed)",
+           "read": "{near}: no drone needed. {station} CPCB station is {km} km away and measured {reading:.0f} µg/m³ on average that day (our map says {model:.0f}).",
+           "none": "{near}: no drone needed. {station} CPCB station is {km} km away; its reading for that day could not be loaded, so check it there first."},
+    "hi": {"h": "CPCB स्टेशन से जाँच (ड्रोन की ज़रूरत नहीं)",
+           "read": "{near}: ड्रोन की ज़रूरत नहीं। {station} CPCB स्टेशन {km} km दूर है और उस दिन उसका औसत {reading:.0f} µg/m³ था (हमारे नक्शे में {model:.0f})।",
+           "none": "{near}: ड्रोन की ज़रूरत नहीं। {station} CPCB स्टेशन {km} km दूर है; उस दिन की रीडिंग नहीं मिल सकी, इसलिए पहले वहाँ जाँचें।"},
+    "mr": {"h": "CPCB केंद्रावरून तपासणी (ड्रोनची गरज नाही)",
+           "read": "{near}: ड्रोनची गरज नाही. {station} CPCB केंद्र {km} km अंतरावर आहे आणि त्या दिवशी त्याची सरासरी {reading:.0f} µg/m³ होती (आमच्या नकाशात {model:.0f}).",
+           "none": "{near}: ड्रोनची गरज नाही. {station} CPCB केंद्र {km} km अंतरावर आहे; त्या दिवसाची नोंद मिळाली नाही, म्हणून आधी तिथे तपासा."},
+}
+
+
+def station_check_lines(facts: dict, lang: str) -> list[str]:
+    """One line per place that a nearby CPCB station already measures, so no drone is planned."""
+    return [STATION_TXT[lang]["none" if c["reading"] is None else "read"].format(**c) for c in facts.get("station_checks") or []]
+
+
 def flight_plan_lines(facts: dict, lang: str) -> list[str]:
     """One line per plan for the web page: site, decision, distance, time, battery."""
     D = DRONE_TXT[lang]

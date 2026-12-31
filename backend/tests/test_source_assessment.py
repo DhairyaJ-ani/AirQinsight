@@ -1,0 +1,55 @@
+import numpy as np
+import pytest
+
+from app.services import site_evidence
+
+URL = "/api/v1/analyze/source-assessment"
+SION = {"lat": 19.0492, "lon": 72.8831, "source_name": "Plant", "source_category": "POWER_PLANT"}
+
+
+async def _ask(client, **params):
+    response = await client.get(URL, params={**SION, "date": "2025-11-01", **params})
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+@pytest.mark.asyncio
+async def test_a_cloudy_cell_shows_the_maps_estimate_and_its_error(auth_client):
+    out = await _ask(auth_client)
+    assert out["data_availability"] == "estimated" and out["local_value"] > 0 and out["typical_error"] == 27
+    assert "estimated" in out["agent_interpretation"]["checks"][0]["text"]
+    assert (await _ask(auth_client, date="2025-11-23"))["typical_error"] is None
+
+
+@pytest.mark.asyncio
+async def test_the_answer_rests_on_two_months_and_names_what_it_measured(auth_client):
+    agent = (await _ask(auth_client, lat=19.0365, lon=72.8954, date="2025-11-23"))["agent_interpretation"]
+    names = [c["name"] for c in agent["checks"]]
+    assert {"Pattern over two months", "That day against its usual level", "CPCB station that day"} <= set(names)
+    assert "62 µg/m³" in agent["checks"][-1]["text"] and "column" in agent["measures"]
+    assert agent["confidence_level"] in ("high", "moderate") and "December" in agent["confidence_reason"]
+
+
+def test_pattern_needs_enough_clear_days_and_counts_them(monkeypatch):
+    stack = np.full((30, 5, 5), 100.0)
+    stack[:24, 2, 2], stack[24:, 2, 2], stack[:, 0, 0] = 150, 50, np.nan
+    monkeypatch.setattr(site_evidence, "_days", lambda pollutant: ([], stack, None))
+    assert site_evidence.pattern(2, 2) == ("above", 24, 30)
+    assert site_evidence.pattern(0, 0)[0] is None
+    stack[:24, 2, 2], stack[24:, 2, 2] = 50, 150
+    assert site_evidence.pattern(2, 2) == ("below", 6, 30)
+
+
+@pytest.mark.asyncio
+async def test_other_pollutants_outside_places_and_unknown_days(auth_client):
+    pm = (await _ask(auth_client, pollutant="pm25"))["agent_interpretation"]
+    assert pm["confidence_level"] == "city-level" and "too coarse" in pm["attribution_statement"]
+    outside = await _ask(auth_client, lat=28.6, lon=77.2)
+    assert outside["data_availability"] == "out_of_extent" and outside["agent_interpretation"]["confidence_level"] == "insufficient"
+    assert (await auth_client.get(URL, params={**SION, "date": "2024-01-01"})).status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_a_station_silent_that_day_is_skipped(auth_client):
+    sewri = (await _ask(auth_client, lat=18.9871, lon=72.8580))["ground_station"]
+    assert sewri["reading"] is not None and sewri["station"] != "Sewri"

@@ -9,7 +9,7 @@
 [![LangGraph](https://img.shields.io/badge/LangGraph-Multi--Agent-orange.svg)](https://langchain-ai.github.io/langgraph/)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-> **AirQ Insight** bridges the gap between coarse satellite Earth observations (~2.5–3.5 km Sentinel-5P TROPOMI & CAMS reanalysis), atmospheric physics, and municipal regulatory enforcement. It transforms macro-scale atmospheric columns into high-resolution spatial heatmaps (~250 m), physical plume forward trajectories, explainable source attributions (SHAP), regulatory compliance audits (CPCB/NAAQS), and automated UAV/drone inspection flight plans.
+> **AirQ Insight** bridges the gap between coarse satellite Earth observations (~3.9 km Sentinel-5P TROPOMI cells and the ~40 km CAMS model), atmospheric physics, and municipal regulatory enforcement. It transforms macro-scale atmospheric columns into high-resolution spatial heatmaps (~250 m), physical plume forward trajectories, explainable source attributions (SHAP), regulatory compliance audits (CPCB/NAAQS), and automated UAV/drone inspection flight plans.
 
 ---
 
@@ -35,7 +35,7 @@
 ## 1. Problem Statement & Mission
 
 Satellite-borne spectrometers like **Sentinel-5P (TROPOMI)** provide daily global observations of atmospheric pollutants such as Nitrogen Dioxide ($\text{NO}_2$), Sulfur Dioxide ($\text{SO}_2$), and Carbon Monoxide ($\text{CO}$). However, utilizing this data for municipal air quality enforcement faces severe operational challenges:
-1. **Resolution Mismatch:** Native satellite pixels are coarse (~2.5 km to ~4.0 km), blurring individual industrial stacks, construction sites, and highway corridors into general regional haze.
+1. **Resolution Mismatch:** Native satellite pixels are coarse (~3.9 km as we use them), blurring individual industrial stacks, construction sites, and highway corridors into general regional haze.
 2. **Column vs. Surface Disparity:** Satellites measure tropospheric vertical column density ($\mu\text{mol/m}^2$), whereas citizen health and Central Pollution Control Board (CPCB) standards govern ground-level breathing mass concentration ($\mu\text{g/m}^3$).
 3. **Actionability Gap:** Regulators and State Pollution Control Boards (SPCBs) need actionable evidence: *Which specific source is driving this hotspot? Where will the plume drift in the next 2 hours? Where should a drone fly to collect legal air samples?*
 
@@ -50,7 +50,7 @@ Satellite-borne spectrometers like **Sentinel-5P (TROPOMI)** provide daily globa
 │                             AirQ Insight Platform                           │
 ├──────────────────────┬──────────────────────┬───────────────────────────────┤
 │ 🛰️ ML Downscaling    │ 💨 Plume Dispersion  │ 🎯 Explainable AI (SHAP)      │
-│  2.5 km → 250 m      │  2D Advection-Diff   │  Game-theoretic drivers       │
+│  3.9 km → 250 m      │  2D Advection-Diff   │  Game-theoretic drivers       │
 │  Mass conservation   │  ERA5 wind coupling  │  Entropy-scaled confidence    │
 ├──────────────────────┼──────────────────────┼───────────────────────────────┤
 │ 🧪 Multi-Pollutant   │ 🎮 What-If Simulator │ 🤖 Autonomous Swarm           │
@@ -63,9 +63,9 @@ Satellite-borne spectrometers like **Sentinel-5P (TROPOMI)** provide daily globa
 └──────────────────────┴──────────────────────┴───────────────────────────────┘
 ```
 
-- **Physics-Ensemble Satellite Downscaling:** Downscales regional satellite rasters from coarse resolution (~2.5 km) to street-level granularity (~250 m) using a blended ensemble of **XGBoost (50%)**, **Random Forest (30%)**, and **LightGBM (20%)** calibrated against CPCB ground monitoring networks. Enforces **iterative backprojection** to strictly preserve atmospheric column mass.
+- **Physics-Ensemble Satellite Downscaling:** Downscales regional satellite rasters from coarse resolution (~3.9 km) to a ~250 m grid using a blended ensemble of **XGBoost (50%)**, **Random Forest (30%)**, and **LightGBM (20%)** calibrated against CPCB ground monitoring networks. Enforces **iterative backprojection** to strictly preserve atmospheric column mass.
 - **Unified Multi-Pollutant Framework:** Complete support for 6 key pollutants ($\text{NO}_2$, $\text{PM}_{2.5}$, $\text{PM}_{10}$, $\text{SO}_2$, $\text{O}_3$, $\text{CO}$) while maintaining strict scientific separation between satellite column densities and breathing-level mass concentrations.
-- **Physical Plume Advection & Spatiotemporal Forecasting:** Physics engine solving the 2D Advection-Diffusion Equation with real-time ERA5 wind vector fields, predicting short-term plume dispersion over 30- to 120-minute lead horizons. An XGBoost + LightGBM ensemble forecasts NO₂ 1–6 hours ahead at CPCB stations in Mumbai and Delhi from their live readings, with a ConvLSTM as backup.
+- **Physical Plume Advection & Spatiotemporal Forecasting:** Physics engine solving the 2D Advection-Diffusion Equation with real-time ERA5 wind vector fields, predicting short-term plume dispersion over 30- to 120-minute lead horizons. An XGBoost + LightGBM ensemble forecasts NO₂ and PM2.5 up to 24 hours ahead at CPCB stations in Mumbai and Delhi from their live readings, with a ConvLSTM (NO₂, 6 hours) as backup. Plume Flow shows it as a live map, next to the live readings of PM10, SO₂, CO and O₃. Places within 2 km of a CPCB station are checked there; drones are planned only for the rest.
 - **Explainable AI (XAI) & Dynamic Attribution:** Employs SHAP TreeExplainers to decompose observed concentrations into feature-level drivers (road traffic density, boundary layer height, industrial proximity, wind stagnation) accompanied by entropy-grounded confidence scores.
 - **Interactive Policy "What-If" Counterfactual Simulator:** Digital twin workbench allowing municipal authorities to simulate hypothetical interventions (e.g., 30% odd-even traffic reduction, 50% industrial stack abatement, construction bans) and project local concentration decreases.
 - **Autonomous Multi-Agent Taskforce (LangGraph):** Orchestrates 8 specialist agents (Analysis, XAI, Forecast, Simulator, Compliance, Drone, Report, and Ensemble) that autonomously triage environmental hazards and synthesize PDF compliance briefs.

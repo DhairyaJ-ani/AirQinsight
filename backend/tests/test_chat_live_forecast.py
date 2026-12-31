@@ -42,7 +42,7 @@ def test_city_average_or_nearest_station_and_only_future_hours():
 @pytest.mark.asyncio
 async def test_forecast_question_needs_no_date_and_claims_no_compliance():
     out = await run_agent("Forecast air quality in Mumbai for 6 hours", "live-1")
-    assert "Live NO₂ forecast" in out["response"]
+    assert "NO₂ forecast (XGBoost" in out["response"]
     assert "WITHIN LIMITS" not in out["response"] and "NOT ASSESSED" in out["response"]
     assert next(c for c in out["mission_cards"] if c["type"] == "forecast")["trend"] == "rising"
     assert next(c for c in out["mission_cards"] if c["type"] == "drone")["weather_ok"] is None  # never checked
@@ -52,7 +52,7 @@ async def test_forecast_question_needs_no_date_and_claims_no_compliance():
 async def test_past_day_and_other_cities_get_no_live_forecast(live):
     with patch("app.agent.tools.TOOL_MAP", {}):
         past = await run_agent("Forecast Mumbai on 2025-11-20", "live-2")
-    assert "Live NO₂ forecast" not in past["response"]
+    assert "NO₂ forecast (XGBoost" not in past["response"]
     assert "observation date" in (await run_agent("Forecast Pune", "live-3"))["response"]
     live.assert_not_called()
 
@@ -71,7 +71,7 @@ async def test_today_and_follow_up_skip_the_slow_map_run():
         with patch("app.agent.tools.TOOL_MAP", {}):
             await run_agent("Forecast Mumbai on 2025-11-20", "live-6")
         after = await run_agent("Forecast Mumbai", "live-6")
-    assert "Live NO₂ forecast" in today["response"] and "Live NO₂ forecast" in after["response"]
+    assert "NO₂ forecast (XGBoost" in today["response"] and "NO₂ forecast (XGBoost" in after["response"]
     map_run.assert_not_called()
 
 
@@ -117,3 +117,60 @@ async def test_place_without_any_map_says_it_is_being_made():
                side_effect=RuntimeError("No model output for this area yet: processing")):
         out = await run_agent("Forecast Jaipur on 2025-11-20", "live-10")
     assert "is being made now" in out["response"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("question, pollutant, name", [
+    ("What will pm 2.5 be in Mumbai tomorrow?", "pm25", "PM2.5"), ("कल दिल्ली में पीएम २.५ कैसा रहेगा?", "pm25", "PM2.5"),
+    ("Forecast SO2 in Mumbai", "so2", "SO₂"), ("Forecast Mumbai", "no2", "NO₂")])
+async def test_the_answer_is_about_the_pollutant_asked_for(live, question, pollutant, name):
+    out = await run_agent(question, f"live-{pollutant}-{len(question)}")
+    assert live.call_args.args[1] == pollutant
+    assert name in out["response"] and (pollutant == "no2" or "NO₂" not in out["response"])
+
+
+@pytest.mark.asyncio
+async def test_readings_without_a_forecast_and_no2_analysis_say_so(live):
+    live.return_value = {**CITY, "stations": [{**s, "horizons": []} for s in CITY["stations"]]}
+    out = await run_agent("Forecast ozone in Mumbai", "live-o3")
+    assert "no forecast for O₃ yet" in out["response"] and "20 µg/m³ (latest" in out["response"]
+    with patch("app.agent.tools.TOOL_MAP", {}):
+        out = await run_agent("Analyse PM10 in Mumbai on 2025-11-20", "live-o3")
+    assert "This analysis is about NO₂: there are no PM10 maps" in out["response"]
+
+
+DAY = {**CITY, "stations": [{**s, "recent": [mean - 10] * 12 + [mean + 10] * 12} for s, mean in zip(CITY["stations"], (90.0, 20.0))]}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("language, question", [
+    ("en", "Forecast Mumbai"), ("hi", "कल मुंबई में हवा कैसी रहेगी?"), ("mr", "उद्या मुंबईत हवा कशी असेल?")])
+async def test_a_live_question_gets_the_measured_day_and_the_limits(live, language, question):
+    from tests.test_chat_translations import _english
+
+    live.return_value = DAY
+    out = await run_agent(question, f"day-{language}")
+    card = next(c for c in out["mission_cards"] if c["type"] == "compliance")
+    assert card["cpcb_status"] == card["who_status"] == "EXCEEDED"  # Dadar's 90 is above 80 and 25, Borivali's 20 is not
+    assert "Dadar (90)" in out["response"]
+    if language == "en":
+        assert "Average: 55 µg/m³" in out["response"] and "1 of 2 station(s) above the CPCB limit" in out["response"]
+    else:
+        assert not _english(out["response"])
+
+
+def test_a_day_needs_enough_hours_and_ozone_has_no_daily_limit(live):
+    live.return_value = {**CITY, "stations": [{**s, "recent": [None] * 10 + [50.0] * 14} for s in CITY["stations"]]}
+    assert service.last_day(MUMBAI) is None
+    live.return_value = DAY
+    near = service.last_day(SHIVAJI_PARK, "o3")
+    assert [s["name"] for s in near["stations"]] == ["Dadar"] and not near["whole_city"] and near["worst"][1] == 100
+
+
+def test_station_answer_shows_readings_not_empty_map_counts():
+    from app.agent.mission_controller import _analysis_card
+
+    day = {"mean": 75.4, "stations": [{}, {}], "worst": ("04:00", 93)}
+    analysis = {"severity": "critical", "anomalies": [], "hotspots": []}
+    assert _analysis_card(analysis, day)["station_day"] == {"mean": 75.4, "stations": 2, "worst": 93, "worst_at": "04:00"}
+    assert _analysis_card(analysis)["station_day"] is None  # a map was searched: its counts are real

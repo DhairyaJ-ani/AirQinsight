@@ -18,6 +18,7 @@ import { PinpointAttributionResult } from '@/lib/types';
 import StatusBadge from './StatusBadge';
 import DatePicker from '../visualization/_components/DatePicker';
 import { REGULATORY_SCALES, getHazardCategory } from '@/lib/constants';
+import LiveStationCheck from './LiveStationCheck';
 
 interface TrendPanelProps {
   data: PinpointAttributionResult | null;
@@ -86,12 +87,10 @@ export default function TrendPanel({
           (f) => `+${f.timeOffsetHours}h,${f.value ?? f.no2Value},${f.dispersionFactor}`
         ),
         '',
-        'Source_Name,Category,Distance_km,Attribution_Status',
+        'Source_Name,Category,Distance_km',
         ...data.sources.map(
           (s) =>
-            `"${s.name}",${s.category},${s.distanceKm || 0},${
-              s.attributionPercentage !== undefined ? `${s.attributionPercentage}%` : 'Candidate nearby source'
-            }`
+            `"${s.name}",${s.category},${s.distanceKm || 0}`
         ),
       ].join('\n');
 
@@ -150,7 +149,7 @@ export default function TrendPanel({
         <div className="p-3 rounded-md bg-surface border border-line">
           <div className="flex items-center justify-between mb-1.5">
             <span className="text-[11px] text-zinc-400 font-medium flex items-center gap-1.5">
-              <span>Current {polName}</span>
+              <span>{polName} that day</span>
               <span className="text-[9px] font-mono text-zinc-500">
                 ({isColumn ? 'Tropospheric Column' : 'Surface Concentration'})
               </span>
@@ -193,6 +192,8 @@ export default function TrendPanel({
             </p>
           )}
         </div>
+
+        <LiveStationCheck lat={data.coordinates[0]} lon={data.coordinates[1]} pollutant={polKey} name={data.locationName} />
 
         {/* Temporal Trends & Wind Dispersion Scrubber */}
         {hasData && <div className="space-y-2">
@@ -263,11 +264,7 @@ export default function TrendPanel({
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5 font-semibold text-zinc-200">
               <Factory className="w-3.5 h-3.5 text-rose-400" />
-              <span>
-                {data.attributionAvailable
-                  ? 'Likely Nearby Sources (SAWI)'
-                  : 'Candidate Nearby Sources'}
-              </span>
+              <span>Listed Nearby Sources</span>
             </div>
             <span className="text-[10px] font-mono text-zinc-400">15KM RADIUS</span>
           </div>
@@ -277,13 +274,6 @@ export default function TrendPanel({
             <Info className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
             <p>{data.summary}</p>
           </div>
-
-          {data.attributionNote && (
-            <div className="p-2 rounded bg-amber-950/20 border border-amber-900/40 text-[10px] text-amber-300 font-mono flex items-center gap-1.5">
-              <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-amber-400" />
-              <span>{data.attributionNote}</span>
-            </div>
-          )}
 
           <div className="space-y-1.5">
             {data.sources.map((src) => (
@@ -296,30 +286,7 @@ export default function TrendPanel({
                     {getSourceIcon(src.category)}
                     <span className="truncate">{src.name}</span>
                   </div>
-                  {data.attributionAvailable && src.attributionPercentage !== undefined ? (
-                    <span className="font-mono font-semibold text-blue-400 text-xs shrink-0">
-                      {src.attributionPercentage}%
-                    </span>
-                  ) : (
-                    <span className="font-mono text-[10px] text-zinc-500 shrink-0">
-                      Nearby Facility
-                    </span>
-                  )}
                 </div>
-
-                {/* Progress bar showing attribution contribution (only if calibrated quantitative attribution is supported) */}
-                {data.attributionAvailable && src.attributionPercentage !== undefined ? (
-                  <div className="w-full h-1.5 bg-hover rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-blue-500 rounded-full"
-                      style={{ width: `${src.attributionPercentage}%` }}
-                    />
-                  </div>
-                ) : (
-                  <div className="text-[10px] text-zinc-500 italic">
-                    Proximity alone does not establish emission causality
-                  </div>
-                )}
 
                 <div className="flex items-center justify-between text-[10px] text-zinc-400 font-mono">
                   <span>Proximity: {src.distanceKm || 0} km</span>

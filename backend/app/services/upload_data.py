@@ -12,6 +12,10 @@ import numpy as np
 import rasterio
 
 
+CLOUDY_ERROR = 27  # umol/m2, mean error of filled cells, real cloud shapes laid over clear days (28 partly cloudy, 27 overcast)
+MAX_CELLS = 1_000_000  # of an uploaded raster; a day of a city has a few hundred
+
+
 def data_dir(pollutant: str = "no2") -> Path:
     pol_key = (pollutant or "no2").lower()
     folder_map = {"pm25": "PM25", "pm10": "PM10", "so2": "SO2", "o3": "O3", "co": "CO"}
@@ -80,6 +84,86 @@ def fill_clouds(arr: np.ndarray, t: rasterio.Affine, date: str, pollutant: str =
     if np.isnan(arr).any() and not np.isnan(arr).all():
         arr = np.nan_to_num(arr, nan=float(np.nanmean(arr)))
     return arr
+
+
+def fine_day(date: str) -> tuple[np.ndarray, rasterio.Affine] | None:
+    """The day's NO2 column (umol/m2) on the ~250 m grid, made by the three-model ensemble; None without a stored run."""
+    import xarray as xr
+
+    from ml_engine.service import _files_run_dir
+
+    path = _files_run_dir(data_dir()) / "no2_column_fine.nc"
+    if not path.exists():
+        return None
+    with xr.open_dataset(path, engine="h5netcdf") as ds:
+        day = ds["no2_column_fine"].sel(time=date).load() if date in ds.time.dt.strftime("%Y-%m-%d").values else None
+    if day is None:
+        return None
+    x, y = day.x.values, day.y.values
+    dx, dy = (x[-1] - x[0]) / (len(x) - 1), (y[-1] - y[0]) / (len(y) - 1)
+    return day.values.astype(np.float32), rasterio.Affine(dx, 0, x[0] - dx / 2, 0, dy, y[0] - dy / 2)
+
+
+def as_tif(arr: np.ndarray, t: rasterio.Affine) -> bytes:
+    with rasterio.MemoryFile() as mem:
+        with mem.open(driver="GTiff", height=arr.shape[0], width=arr.shape[1], count=1, dtype="float32", crs="EPSG:4326",
+                      transform=t, nodata=math.nan) as dst:
+            dst.write(arr.astype(np.float32), 1)
+        return mem.read()
+
+
+def layer(date: str, pollutant: str, kind: str) -> tuple[np.ndarray, rasterio.Affine]:
+    """A layer of the home map: "raw" (as observed, clouds are NaN), "filled" (clouds estimated) or "fine" (NO2 at
+    ~250 m). LookupError when the day has none."""
+    if date not in available_dates(pollutant):
+        raise LookupError(f"No {pollutant} map for {date}")
+    if kind == "fine":
+        fine = fine_day(date) if pollutant == "no2" else None
+        if fine is None:
+            raise LookupError(f"No fine {pollutant} map for {date}")
+        return fine
+    arr, t, _ = read_day(date, pollutant)
+    return (np.where(cloudy(pollutant, date), np.nan, arr) if kind == "raw" else arr), t
+
+
+def process(content: bytes, name: str) -> dict:
+    """What the page shows for an uploaded daily GeoTIFF: the raster as it is, its clouds filled, and the ~250 m map.
+    The stored model run answers for the bundled NO2 days; for other files there is only a simple neighbour fill,
+    because the fine map needs that day's weather and land use. ValueError for a file that is no such raster."""
+    from ml_engine.grid import fill_nan_nearest
+
+    try:
+        with rasterio.MemoryFile(content) as mem, mem.open() as src:
+            if src.width * src.height > MAX_CELLS:
+                raise ValueError(f"The raster is too large (more than {MAX_CELLS:,} cells).")
+            raw, t = src.read(1, masked=True).astype(np.float32).filled(np.nan), src.transform
+    except rasterio.errors.RasterioError as exc:
+        raise ValueError("This file could not be read as a GeoTIFF.") from exc
+    raw = np.where(np.isfinite(raw), raw, np.nan)
+    gaps = np.isnan(raw)
+    match = re.search(r"\d{4}-\d{2}-\d{2}", name)
+    date = match.group() if match else None
+    known = False
+    if date in available_dates():
+        observed = np.where(cloudy("no2", date), np.nan, read_day(date)[0])
+        known = observed.shape == raw.shape and np.array_equal(observed, raw, equal_nan=True)
+    fine = fine_day(date) if known else None
+    if fine is not None:
+        filled, method = read_day(date)[0], "model"
+    elif gaps.all():
+        filled, method = None, "none"
+    else:
+        filled, method = (fill_nan_nearest(raw) if gaps.any() else raw), "neighbours" if gaps.any() else "clear"
+    return {"raw": raw, "filled": filled, "fine": fine[0] if fine else None, "transform": t,
+            "fine_transform": fine[1] if fine else None, "method": method, "date": date, "is_no2": known,
+            "cloud_percent": round(float(gaps.mean()) * 100, 1)}
+
+
+def cloudy(pollutant: str, date: str) -> np.ndarray:
+    """Cells without a satellite value that day, which ``read_day`` fills."""
+    d = data_dir(pollutant)
+    with rasterio.open(next(d.glob(f"*{date}.tif"))) as src:
+        return np.isnan(src.read(1))
 
 
 def era5_wind(date: str, y: np.ndarray, x: np.ndarray) -> tuple[np.ndarray, np.ndarray] | None:

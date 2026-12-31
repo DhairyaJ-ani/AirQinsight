@@ -11,10 +11,13 @@ import {
   AlertTriangle,
   Info,
   CheckCircle,
+  MinusCircle,
+  XCircle,
   ChevronDown,
   ChevronUp,
   Loader2,
 } from 'lucide-react';
+import LiveStationCheck from './LiveStationCheck';
 import { POLLUTANT_DEFS } from './PollutantSelector';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
@@ -35,6 +38,8 @@ interface SourceAssessment {
   source_provenance: string;
   local_value: number | null;
   local_units: string;
+  /** Tested error of a model estimate; null for a satellite observation. */
+  typical_error: number | null;
   measurement_type: string;
   in_raster_extent: boolean;
   surrounding_statistics: {
@@ -51,10 +56,12 @@ interface SourceAssessment {
   agent_interpretation: {
     attribution_statement: string;
     confidence_level: string;
-    evidence: string[];
+    confidence_reason: string;
+    /** What the value is, in plain words. */
+    measures: string;
+    checks: { name: string; result: 'supports' | 'against' | 'unclear'; text: string }[];
     alternative_explanations: string[];
     limitations: string[];
-    recommended_follow_up: string[];
     measurement_metadata: {
       measurement_type: string;
       units: string;
@@ -63,6 +70,8 @@ interface SourceAssessment {
       coarse_cell_note: string;
     };
   };
+  /** Nearest CPCB station and its average on the map's day (NO2 in Mumbai and Delhi). */
+  ground_station?: { station: string; km: number; reading: number | null } | null;
   data_availability: string;
   data_availability_note?: string;
 }
@@ -73,12 +82,18 @@ interface SourcePopupProps {
   sourceCategory: string;
   sourceLat: number;
   sourceLon: number;
-  emissionFactor: number;
   sourceDetails: string;
   selectedPollutant: string;
   selectedDate: string;
   onClose: () => void;
 }
+
+/** How a check bears on "there is a local source here". */
+const CHECK_RESULT = {
+  supports: { Icon: CheckCircle, color: 'text-emerald-400', label: 'points to a local source' },
+  against: { Icon: XCircle, color: 'text-red-400', label: 'speaks against pointing at this site' },
+  unclear: { Icon: MinusCircle, color: 'text-zinc-500', label: 'neutral' },
+};
 
 function CategoryIcon({ category, color }: { category: string; color: string }) {
   const cls = `w-4 h-4`;
@@ -94,6 +109,7 @@ function ConfidenceChip({ level }: { level: string }) {
     high: { color: 'var(--color-emerald-400)', bg: '#14532d22', border: '#4ade8044' },
     'low-moderate': { color: 'var(--color-amber-400)', bg: '#78350f22', border: '#fbbf2444' },
     moderate: { color: 'var(--color-amber-400)', bg: '#78350f22', border: '#fbbf2444' },
+    'city-level': { color: 'var(--color-blue-400)', bg: '#1e3a8a22', border: '#60a5fa44' },
     low: { color: 'var(--color-fg-muted)', bg: 'var(--color-raised)', border: 'var(--color-line-strong)' },
     insufficient: { color: 'var(--color-red-400)', bg: '#7f1d1d22', border: '#f8717144' },
   };
@@ -103,7 +119,7 @@ function ConfidenceChip({ level }: { level: string }) {
       className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded border"
       style={{ color: style.color, backgroundColor: style.bg, borderColor: style.border }}
     >
-      {level.toUpperCase()} CONFIDENCE
+      {level === 'city-level' ? 'CITY LEVEL ONLY' : `${level.toUpperCase()} CONFIDENCE`}
     </span>
   );
 }
@@ -111,6 +127,9 @@ function ConfidenceChip({ level }: { level: string }) {
 function DataBadge({ availability, note }: { availability: string; note?: string }) {
   if (availability === 'available')
     return <span className="text-[10px] font-mono text-emerald-400">● DATA AVAILABLE</span>;
+  if (availability === 'pending') return null;
+  if (availability === 'estimated')
+    return <span className="text-[10px] font-mono text-amber-400">● MODEL ESTIMATE (cloudy day)</span>;
   if (availability === 'nodata')
     return (
       <span className="text-[10px] font-mono text-amber-400" title={note}>
@@ -139,7 +158,6 @@ export default function SourcePopup({
   sourceCategory,
   sourceLat,
   sourceLon,
-  emissionFactor,
   sourceDetails,
   selectedPollutant,
   selectedDate,
@@ -148,7 +166,7 @@ export default function SourcePopup({
   const [assessment, setAssessment] = useState<SourceAssessment | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [evidenceExpanded, setEvidenceExpanded] = useState(false);
+  const [checksOpen, setChecksOpen] = useState(true);
   const [limitationsExpanded, setLimitationsExpanded] = useState(false);
 
   const pol = POLLUTANT_DEFS.find((p) => p.key === selectedPollutant) ?? POLLUTANT_DEFS[0];
@@ -239,10 +257,6 @@ export default function SourcePopup({
         <div className="text-zinc-400 text-[11px] leading-relaxed">{sourceDetails}</div>
         <div className="flex gap-3 mt-1 text-[10px] font-mono text-zinc-500">
           <span>
-            Emission Factor:{' '}
-            <span className="text-zinc-300 font-semibold">{(emissionFactor * 100).toFixed(0)}%</span>
-          </span>
-          <span>
             Coords:{' '}
             <span className="text-zinc-300">
               {sourceLat.toFixed(4)}°N, {sourceLon.toFixed(4)}°E
@@ -255,7 +269,7 @@ export default function SourcePopup({
       <div className="px-4 py-3 border-b border-line">
         <div className="flex items-center justify-between mb-1.5">
           <span className="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider">
-            Observed {pol.formula}
+            {assessment?.data_availability === 'estimated' ? 'Estimated' : 'Observed'} {pol.formula}
           </span>
           {loading && <Loader2 className="w-3.5 h-3.5 text-blue-400 animate-spin" />}
         </div>
@@ -282,7 +296,12 @@ export default function SourcePopup({
                   <span className="text-zinc-400 text-[11px] mb-1 font-mono">
                     {assessment.local_units}
                   </span>
-                  <span className="text-zinc-500 text-[10px] mb-1">at source cell (~3.9 km)</span>
+                  {assessment.typical_error !== null && (
+                    <span className="text-amber-400 text-[11px] mb-1 font-mono">± {assessment.typical_error}</span>
+                  )}
+                  <span className="text-zinc-500 text-[10px] mb-1">
+                    in this ~{assessment.agent_interpretation.measurement_metadata.spatial_resolution_km} km cell
+                  </span>
                 </>
               ) : (
                 <span className="text-zinc-500 text-[11px] italic">
@@ -318,7 +337,7 @@ export default function SourcePopup({
                 <span className="text-zinc-300">
                   {(assessment.surrounding_statistics.valid_pixel_fraction * 100).toFixed(0)}%
                 </span>{' '}
-                valid pixels within {assessment.analysis_radius_km} km radius ·{' '}
+                of the map within {assessment.analysis_radius_km} km radius ·{' '}
                 <span className="text-zinc-400">{assessment.measurement_type.replace(/_/g, ' ')}</span>
               </div>
             )}
@@ -329,6 +348,16 @@ export default function SourcePopup({
           <div className="text-zinc-500 text-[11px] italic">Awaiting date selection…</div>
         )}
       </div>
+
+      {assessment?.ground_station?.reading != null && (
+        <div className="px-4 py-3 border-b border-line flex items-baseline gap-2">
+          <span className="text-lg font-bold font-mono text-fg">{Math.round(assessment.ground_station.reading)}</span>
+          <span className="text-[11px] text-zinc-400 font-mono">µg/m³</span>
+          <span className="text-[11px] text-zinc-400 ml-auto text-right">
+            measured that day at {assessment.ground_station.station} CPCB station, {assessment.ground_station.km} km away
+          </span>
+        </div>
+      )}
 
       {/* Analysis Agent interpretation */}
       {assessment?.agent_interpretation && (
@@ -345,28 +374,41 @@ export default function SourcePopup({
             {assessment.agent_interpretation.attribution_statement}
           </p>
 
-          {/* Evidence chain — collapsible */}
-          {assessment.agent_interpretation.evidence.length > 0 && (
+          <p className="text-[10px] text-zinc-500 leading-snug">
+            {assessment.agent_interpretation.confidence_reason}
+          </p>
+
+          <p className="text-[10px] text-zinc-400 leading-snug">
+            <span className="font-semibold text-zinc-300">What is measured: </span>
+            {assessment.agent_interpretation.measures}
+          </p>
+
+          {assessment.agent_interpretation.checks.length > 0 && (
             <div>
               <button
-                onClick={() => setEvidenceExpanded((v) => !v)}
+                onClick={() => setChecksOpen((v) => !v)}
+                aria-expanded={checksOpen}
                 className="flex items-center gap-1 text-[10px] text-blue-400 hover:text-blue-300 transition-colors cursor-pointer"
               >
-                {evidenceExpanded ? (
-                  <ChevronUp className="w-3 h-3" />
-                ) : (
-                  <ChevronDown className="w-3 h-3" />
-                )}
-                Evidence chain ({assessment.agent_interpretation.evidence.length} items)
+                {checksOpen ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                Why this answer ({assessment.agent_interpretation.checks.length} checks)
               </button>
-              {evidenceExpanded && (
-                <ul className="mt-1 space-y-0.5">
-                  {assessment.agent_interpretation.evidence.map((e, i) => (
-                    <li key={i} className="flex items-start gap-1 text-[10px] text-zinc-400">
-                      <CheckCircle className="w-3 h-3 text-emerald-500 mt-0.5 shrink-0" />
-                      {e}
-                    </li>
-                  ))}
+              {checksOpen && (
+                <ul className="mt-1.5 space-y-1.5">
+                  {assessment.agent_interpretation.checks.map((check) => {
+                    const { Icon, color, label } = CHECK_RESULT[check.result];
+                    return (
+                      <li key={check.name} className="flex items-start gap-1.5 text-[10px] text-zinc-400 leading-snug">
+                        <Icon className={`w-3 h-3 mt-0.5 shrink-0 ${color}`} />
+                        <span>
+                          <span className="font-semibold text-zinc-300">{check.name}</span> ·{' '}
+                          <span className={color}>{label}</span>
+                          <br />
+                          {check.text}
+                        </span>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </div>
@@ -390,6 +432,10 @@ export default function SourcePopup({
           )}
         </div>
       )}
+
+      <div className="px-4 py-3 border-b border-line">
+        <LiveStationCheck lat={sourceLat} lon={sourceLon} pollutant={selectedPollutant} name={sourceName} />
+      </div>
 
       {/* Limitations — collapsible */}
       {assessment?.agent_interpretation.limitations && (

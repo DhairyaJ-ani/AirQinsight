@@ -231,14 +231,17 @@ def plan(target: dict, wind_ms: float, wind_from_deg: float, static=None, grid=N
 
 def plans_for(facts: dict, static=None, grid=None, haze: dict | None = None) -> list[dict]:
     """Flight plans for the report's places that need inspection (anomalies first, then hotspots above the
-    CPCB limit), up to ``MAX_PLANS``."""
+    CPCB limit), up to ``MAX_PLANS``. A place next to a CPCB station is checked there instead (``station_checks``)."""
+    from .station_check import split
+
     targets = [a for a in facts.get("anomalies") or []]
     if not targets:
         targets = [h for h in facts.get("hotspots") or [] if h.get("value", 0) > 80]
+    targets, facts["station_checks"] = split(targets[:MAX_PLANS], facts["date"])
     fc = facts.get("forecast") or {}
     wind_ms = fc.get("wind_speed") or 0.0
     wind_from = fc.get("wind_from_deg") or 0.0
-    return [plan(t, wind_ms, wind_from, static, grid, haze) for t in targets[:MAX_PLANS]]
+    return [plan(t, wind_ms, wind_from, static, grid, haze) for t in targets]
 
 
 def route_map(fp: dict, surface: np.ndarray | None, grid, colourise, scale: int = 4,

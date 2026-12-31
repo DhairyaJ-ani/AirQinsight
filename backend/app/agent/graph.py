@@ -318,6 +318,7 @@ async def run_agent(user_query: str, session_id: str, extra_state: dict[str, Any
         "autonomous_triggers": [],
         "active_specialists": [],
         "mission_cards": [],
+        "station_day": None,
         "analysis_result": None,
         "forecast_result": None,
         "compliance_result": None,

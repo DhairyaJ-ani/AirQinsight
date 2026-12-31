@@ -86,7 +86,7 @@ export default function HomePage() {
       .then((data) => {
         if (!cancelled && Array.isArray(data?.dates) && data.dates.length > 0) {
           setAvailableDates(data.dates);
-          setSelectedDate((current) => (current && data.dates.includes(current) ? current : data.dates[0]));
+          setSelectedDate((current) => (current && data.dates.includes(current) ? current : data.default_date));
         }
       })
       .catch((err) => console.warn('Could not load uploaded dates:', err))
@@ -355,7 +355,6 @@ export default function HomePage() {
             sourceCategory={activeSource.category}
             sourceLat={activeSource.coordinates[0]}
             sourceLon={activeSource.coordinates[1]}
-            emissionFactor={activeSource.emissionFactor}
             sourceDetails={activeSource.details}
             selectedPollutant={selectedPollutant}
             selectedDate={selectedDate || '2025-11-05'}

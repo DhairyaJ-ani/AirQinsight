@@ -63,3 +63,22 @@ def test_numbers_and_placeholders_survive():
 def test_place_names_and_unknown_lines_stay():
     assert translate("Something new the code says", "hi") == "Something new the code says"
     assert "Navi Mumbai" in translate("**Location:** Navi Mumbai", "mr")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("language", ["en", "hi", "mr"])
+async def test_no_drone_where_a_station_can_check(language):
+    checks = [{"near": "Sion", "station": "Kurla", "km": 1.2, "model": 130.0, "reading": 90.0}]
+    state = await _answer(language, {**SEVERE, "flight_plans": [], "station_checks": checks})
+    assert state["drone_result"]["deploy"] is False
+    assert "Kurla" in state["response"] and "90 µg/m³" in state["response"]
+    if language != "en":
+        assert not _english(state["response"])
+
+
+@pytest.mark.parametrize("language", ["hi", "mr"])
+def test_station_forecast_lines_leave_no_english(language):
+    for line in ("PM2.5 forecast (XGBoost + LightGBM on CPCB readings), average of 17 CPCB stations in Mumbai:",
+                 "• 30 Dec 21:00: 71 µg/m³ (latest reading, 12 h old)"):
+        out = translate(line, language)
+        assert not any(word in out for word in ("forecast", "average", "stations", "latest", "old")), out

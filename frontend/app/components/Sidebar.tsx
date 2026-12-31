@@ -243,12 +243,12 @@ export default function Sidebar({
                     <Grid3x3 className={`w-3.5 h-3.5 shrink-0 ${activeLayers.downscaled ? 'text-blue-400' : 'text-zinc-500'}`} />
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
-                        <span className="font-medium text-zinc-200 truncate">AI Fine Grid (1km)</span>
+                        <span className="font-medium text-zinc-200 truncate">AI Fine Grid</span>
                         <span className="text-[9px] font-mono font-medium px-1.5 py-0.2 rounded bg-blue-500/10 text-blue-400 border border-blue-500/20 shrink-0">
-                          1km RES
+                          ~250 m GRID
                         </span>
                       </div>
-                      <div className="text-[10px] text-zinc-400 truncate">XGBoost ML Downscaled</div>
+                      <div className="text-[10px] text-zinc-400 truncate">XGBoost + Random Forest + LightGBM, NO₂</div>
                     </div>
                   </div>
                   <div className="relative inline-flex items-center cursor-pointer shrink-0 ml-2">
@@ -287,7 +287,7 @@ export default function Sidebar({
                           GAP-FILL
                         </span>
                       </div>
-                      <div className="text-[10px] text-zinc-400 truncate">Kriging / Autoencoder</div>
+                      <div className="text-[10px] text-zinc-400 truncate">Random Forest estimate for cloudy cells</div>
                     </div>
                   </div>
                   <div className="relative inline-flex items-center cursor-pointer shrink-0 ml-2">
@@ -323,10 +323,10 @@ export default function Sidebar({
                       <div className="flex items-center gap-1.5">
                         <span className="font-medium text-zinc-200 truncate">Raw Sentinel-5P</span>
                         <span className="text-[9px] font-mono font-medium px-1.5 py-0.2 rounded bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 shrink-0">
-                          7km SWATH
+                          ~3.9 km CELLS
                         </span>
                       </div>
-                      <div className="text-[10px] text-zinc-400 truncate">Coarse Satellite Swath</div>
+                      <div className="text-[10px] text-zinc-400 truncate">As observed: clouds stay empty</div>
                     </div>
                   </div>
                   <div className="relative inline-flex items-center cursor-pointer shrink-0 ml-2">
@@ -441,12 +441,12 @@ export default function Sidebar({
               Pipeline Specifications
             </div>
             <p className="text-[11px] text-zinc-400 leading-relaxed">
-              Accepts Level-2 / Level-3 TROPOMI products in NetCDF (.nc), GeoTIFF (.tif), HDF5, or imagery bands (.png, .jpg).
+              Accepts daily rasters as GeoTIFF (.tif).
             </p>
             <ul className="text-[11px] text-zinc-400 space-y-1 list-disc list-inside">
-              <li>Cloud Gap Imputation: R² &gt; 0.85</li>
-              <li>Spatial Resolution: 7km → 1km</li>
-              <li>Auxiliary inputs: ERA5, DEM</li>
+              <li>Cloudy cells: typically ±27 µmol/m² (tested)</li>
+              <li>Grid: ~3.9 km → ~250 m</li>
+              <li>Also uses: ERA5 weather, elevation, roads, land use</li>
             </ul>
           </div>
         )}

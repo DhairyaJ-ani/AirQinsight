@@ -192,6 +192,7 @@ class AgentState(TypedDict, total=False):
     current_tool: str                     # which tool is executing right now
 
     # ── Multi-agent specialist results ─────────────────────────────────────
+    station_day: dict[str, Any] | None    # last 24 h at the CPCB stations (live questions), see station_forecast_service.last_day
     analysis_result: AnomalyResult | None
     forecast_result: ForecastResult | None
     compliance_result: ComplianceResult | None

@@ -1,3 +1,4 @@
+import os
 import pytest
 from unittest.mock import MagicMock, patch
 
@@ -136,7 +137,8 @@ async def test_station_forecast_picks_the_nearest_station(auth_client):
 
 
 @pytest.mark.asyncio
-async def test_station_forecast_errors_are_clear(auth_client):
+async def test_station_forecast_errors_are_clear(auth_client, monkeypatch, tmp_path):
+    monkeypatch.setattr("app.services.station_forecast_service.LIVE_DIR", tmp_path)
     outside = await auth_client.get("/api/v1/trends/station", params={"lat": 13.0, "lon": 77.6})
     assert outside.status_code == 404
     failed = MagicMock(returncode=1, stderr="boom")
@@ -146,7 +148,7 @@ async def test_station_forecast_errors_are_clear(auth_client):
     assert "boom" not in response.text
 
 
-def test_convlstm_takes_over_when_the_best_model_fails(monkeypatch):
+def test_convlstm_takes_over_when_the_best_model_fails(monkeypatch, tmp_path):
     from app.services import station_forecast_service as service
 
     used = []
@@ -155,7 +157,37 @@ def test_convlstm_takes_over_when_the_best_model_fails(monkeypatch):
         used.append(command[2].rsplit(".", 1)[1])
         return MagicMock(returncode=int(used[-1] == "station_trees"), stderr="", stdout='{"model": "ConvLSTM"}')
 
-    monkeypatch.setattr(service, "_cache", {})
+    monkeypatch.setattr(service, "LIVE_DIR", tmp_path)
+    monkeypatch.setattr(service, "_failed", {})
     monkeypatch.setattr(service.subprocess, "run", run)
     assert service._city_forecast("mumbai") == {"model": "ConvLSTM"}
     assert used == ["station_trees", "station_convlstm"]
+    service._city_forecast("mumbai")
+    assert len(used) == 2  # answered from the stored copy
+
+    os.utime(tmp_path / "mumbai_no2.json", (0, 0))
+    monkeypatch.setattr(service.subprocess, "run", lambda *_, **__: used.append("down") or MagicMock(returncode=1, stderr=""))
+    assert service._city_forecast("mumbai") == {"model": "ConvLSTM"}  # feed down: the older readings
+    assert service._city_forecast("mumbai") and used[2:] == ["down", "down"]  # and no new attempt at once
+
+
+@pytest.mark.asyncio
+async def test_live_map_joins_readings_and_forecast(auth_client):
+    def station(lat, lon, value, later):
+        return {"name": "S", "lat": lat, "lon": lon, "value": value, "recent": [None, value, value],
+                "horizons": [{"hours": h, "value": later} for h in (1, 3)]}
+
+    result = {"model": "M", "units": "µg/m³", "accuracy": {}, "latest_reading": "2026-12-30T21:00:00",
+              "stations": [station(18.9, 72.8, 10.0, 40.0), station(19.3, 73.1, 50.0, 80.0), station(19.3, 72.8, 30.0, 60.0)]}
+    with patch("app.services.station_forecast_service._city_forecast", return_value=result):
+        response = await auth_client.get("/api/v1/trends/live-map", params={"city": "mumbai"})
+        unknown = await auth_client.get("/api/v1/trends/live-map", params={"city": "pune"})
+    assert unknown.status_code == 422
+    out = response.json()
+    assert [f["time"][11:13] for f in out["frames"]] == ["20", "21", "22", "23", "00"]  # the hour nobody reported is left out
+    assert [f["forecast"] for f in out["frames"]] == [False, False, True, True, True]
+    assert out["frames"][3]["stations"] == [40.0, 80.0, 60.0]
+    now = out["frames"][1]["values"]
+    assert len(now) == out["width"] * out["height"] and 10 < min(now) and max(now) < 50
+    south_west, north_east = now[-out["width"]], now[out["width"] - 1]
+    assert south_west < now[0] < north_east  # rows run from north to south

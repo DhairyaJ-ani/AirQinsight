@@ -22,7 +22,7 @@ from .analysis import analyse_run
 from .llm import generate_narrative
 from .pdf import build_pdf, build_unavailable_pdf, resolve_fonts
 from .texts import (ANOMALY, BAND, LANGUAGES, SOURCE, STATUS, forecast_texts, notice_text, recommendations, summary_text,
-                    trend_texts, anomaly_lines, flight_plan_lines, haze_texts)
+                    trend_texts, anomaly_lines, flight_plan_lines, haze_texts, station_check_lines)
 
 log = logging.getLogger(__name__)
 
@@ -236,6 +236,7 @@ def public_facts(facts: dict, language: str = "en") -> dict:
         "recommendations": [_plain(t) for t in recommendations(facts, language)],
         "anomalies": [_plain(t) for t in anomaly_lines(facts, language)],
         "haze": _plain(haze_texts(facts, language)[0]),
+        "station_checks": station_check_lines(facts, language),
         "flight_plans": [_plain(t) for t in flight_plan_lines(facts, language)],
         "notice": notice_text(facts["notice"], language) if facts.get("notice") else None,
     }

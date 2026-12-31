@@ -33,19 +33,19 @@ function authHeaders(): Record<string, string> {
 /**
  * Loads a pollutant GeoTIFF grid for the home map.
  *
- * - For ``no2``: loads from ``/api/v1/downscale/geotiff?timestamp=<date>T00:00:00Z``
- * - For other pollutants: loads from ``/api/v1/downscale/geotiff?timestamp=<date>T00:00:00Z&pollutant=<key>``
+ * - From ``/api/v1/downscale/layer``: ``raw`` (clouds empty), ``filled`` (clouds estimated) or ``fine`` (NO2, ~250 m).
+ * - An empty ``date`` loads nothing (the layer is switched off).
  * - ``data`` is null on an HTTP error.
  *
  * The returned object includes both ``values`` (canonical) and ``no2`` (backward-compat alias
  * so existing ``NO2HeatmapOverlay`` calls that pass ``no2:`` continue to work).
  */
-export function useHomeGeoTiffLoader(date?: string, pollutant = 'no2'): UseHomeGeoTiffLoaderReturn {
+export function useHomeGeoTiffLoader(date: string, pollutant: string, kind: 'raw' | 'filled' | 'fine'): UseHomeGeoTiffLoaderReturn {
   const [data, setData] = useState<LegacyHomeGeoTiffData | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const cacheRef = useRef<Map<string, LegacyHomeGeoTiffData>>(new Map());
-  const cacheKey = `${pollutant}__${date ?? 'latest'}`;
+  const cacheKey = `${pollutant}__${date}__${kind}`;
 
   const load = useCallback(async (): Promise<LegacyHomeGeoTiffData | null> => {
     const cached = cacheRef.current.get(cacheKey);
@@ -59,14 +59,7 @@ export function useHomeGeoTiffLoader(date?: string, pollutant = 'no2'): UseHomeG
 
     try {
       const pol = (pollutant || 'no2').toLowerCase();
-      let url: string;
-      if (date) {
-        url = `${API_BASE}/api/v1/downscale/geotiff?timestamp=${encodeURIComponent(`${date}T00:00:00Z`)}`;
-        if (pol !== 'no2') url += `&pollutant=${encodeURIComponent(pol)}`;
-      } else {
-        url = `${API_BASE}/api/v1/downscale/geotiff`;
-        if (pol !== 'no2') url += `?pollutant=${encodeURIComponent(pol)}`;
-      }
+      const url = `${API_BASE}/api/v1/downscale/layer?date=${date}&kind=${kind}&pollutant=${encodeURIComponent(pol)}`;
 
       const response = await fetch(url, { headers: authHeaders() });
 
@@ -113,10 +106,10 @@ export function useHomeGeoTiffLoader(date?: string, pollutant = 'no2'): UseHomeG
     } finally {
       setIsLoading(false);
     }
-  }, [date, pollutant, cacheKey]);
+  }, [date, pollutant, kind, cacheKey]);
 
   useEffect(() => {
-    if (date === '') return; // uploaded dates are still loading
+    if (!date) return; // switched off, or the dates are still loading
     load();
   }, [load, date, pollutant]);
 

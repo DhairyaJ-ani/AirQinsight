@@ -54,6 +54,7 @@ function coarseCells(data: { values: Float32Array; width: number; height: number
       bounds: { south: n - dLat, west: w, north: n, east: w + dLng },
       center: [n - dLat / 2, w + dLng / 2] as [number, number],
       value,
+      index: k,
     };
   }).filter((c) => Number.isFinite(c.value));
 }
@@ -94,7 +95,14 @@ export default function MapInner({
   const selectedPulseCircleRef = useRef<any>(null);
 
   // Load pollutant GeoTIFF data for smooth heatmap
-  const { data: geoTiffData } = useHomeGeoTiffLoader(selectedDate, selectedPollutant);
+  const dateIf = (on: boolean) => (on && selectedDate ? selectedDate : '');
+  const { data: geoTiffData } = useHomeGeoTiffLoader(
+    dateIf(activeLayers.downscaled),
+    selectedPollutant,
+    selectedPollutant === 'no2' ? 'fine' : 'filled', // only NO2 has a ~250 m map
+  );
+  const { data: rawData } = useHomeGeoTiffLoader(dateIf(activeLayers.rawCoarse || activeLayers.cloudFilled), selectedPollutant, 'raw');
+  const { data: filledData } = useHomeGeoTiffLoader(dateIf(activeLayers.cloudFilled), selectedPollutant, 'filled');
 
   // Keep callback fresh in ref
   const onMapClickRef = useRef(onMapClick);
@@ -102,7 +110,13 @@ export default function MapInner({
     onMapClickRef.current = onMapClick;
   }, [onMapClick]);
 
-  const coarseGrid = useMemo(() => (geoTiffData ? coarseCells(geoTiffData) : []), [geoTiffData]);
+  // The satellite's cells; with cloud filling on, every cell, the estimated ones marked
+  const coarseGrid = useMemo(() => {
+    if (activeLayers.cloudFilled && filledData && rawData && filledData.values.length === rawData.values.length) {
+      return coarseCells(filledData).map((c) => ({ ...c, estimated: !Number.isFinite(rawData.values[c.index]) }));
+    }
+    return activeLayers.rawCoarse && rawData ? coarseCells(rawData).map((c) => ({ ...c, estimated: false })) : [];
+  }, [activeLayers.cloudFilled, activeLayers.rawCoarse, filledData, rawData]);
 
   // ERA5 wind of the selected day, loaded when its layer is switched on
   const [windArrows, setWindArrows] = useState<WindArrow[]>([]);
@@ -310,7 +324,7 @@ export default function MapInner({
     }
   }, [mapTypeId, mapInstance]);
 
-  // 4. Render LAYER 1: Raw Coarse Satellite Footprint (7km x 3.5km)
+  // 4. Render LAYER 1: the satellite's cells (~3.9 km), as observed or with clouds filled
   useEffect(() => {
     const map = mapInstance;
     const google = (window as any).google;
@@ -319,15 +333,14 @@ export default function MapInner({
     coarseOverlaysRef.current.forEach((rect) => rect.setMap(null));
     coarseOverlaysRef.current = [];
 
-    if (activeLayers.rawCoarse) {
-      coarseGrid.forEach((c) => {
+    coarseGrid.forEach((c) => {
         const rect = new google.maps.Rectangle({
           bounds: c.bounds,
-          strokeColor: '#818cf8',
+          strokeColor: c.estimated ? '#f59e0b' : '#818cf8',
           strokeOpacity: 0.45,
           strokeWeight: 0.75,
-          fillColor: '#6366f1',
-          fillOpacity: 0.04,
+          fillColor: c.estimated ? '#f59e0b' : '#6366f1',
+          fillOpacity: c.estimated ? 0.25 : 0.04,
           map: map,
           clickable: true,
         });
@@ -348,7 +361,7 @@ export default function MapInner({
                   ${c.value.toFixed(1)} <span style="font-size: 10px; color: var(--color-fg-muted); font-weight: normal;">${selectedPollutant === 'no2' ? 'µmol/m²' : 'µg/m³'}</span>
                 </div>
                 <div style="font-size: 10px; color: var(--color-fg-muted); font-family: ui-monospace, monospace; line-height: 1.4;">
-                  Cloudy cells are filled with an estimate<br />
+                  ${c.estimated ? 'Estimate: this cell was cloudy (typically ± 27)' : selectedPollutant === 'no2' ? 'Observed by the satellite' : 'From the ~40 km CAMS model'}<br />
                   Center: ${c.center[0].toFixed(3)}°N, ${c.center[1].toFixed(3)}°E
                 </div>
               </div>
@@ -361,13 +374,12 @@ export default function MapInner({
 
         coarseOverlaysRef.current.push(rect);
       });
-    }
 
     return () => {
       coarseOverlaysRef.current.forEach((rect) => rect.setMap(null));
       coarseOverlaysRef.current = [];
     };
-  }, [activeLayers.rawCoarse, coarseGrid, mapInstance, selectedDate, selectedPollutant]);
+  }, [coarseGrid, mapInstance, selectedDate, selectedPollutant]);
 
   // 5. Render LAYER 2: Fine Resolution AI/ML Cleaned Heatmap Overlay
   useEffect(() => {
@@ -515,7 +527,6 @@ export default function MapInner({
                 ${poi.details}
               </p>
               <div style="display: flex; align-items: center; justify-content: space-between; font-size: 9px; font-family: ui-monospace, monospace; color: var(--color-fg-muted); padding-top: 4px; border-top: 1px solid var(--color-line);">
-                <span>Emission Factor: ${(poi.emissionFactor * 100).toFixed(0)}%</span>
                 <span style="color: var(--color-blue-400);">Click for AI Source Assessment</span>
               </div>
             </div>

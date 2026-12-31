@@ -49,6 +49,8 @@ def _network(device: str):
 class StationForecaster:
     """``stations``: lat, lon, mean (training-period mean, ug/m3), indexed by sensor id."""
 
+    horizons = HORIZONS_H
+
     def __init__(self, stations: pd.DataFrame, device: str = "cpu"):
         import torch
 
@@ -130,18 +132,19 @@ class StationForecaster:
 
 
 # ---------------------------------------------------------------------------------------------------- training
-def load_history(city_dir: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
+def load_history(city_dir: Path, pollutant: str = "no2", highest: float = 500) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Hourly readings (local hour ending x sensor) and the stations; sensors that look faulty in training are dropped."""
-    sensors = pd.read_csv(city_dir / "live_sensors.csv").drop_duplicates("sensor_id").set_index("sensor_id")
+    folder, listed = ("openaq", "live_sensors.csv") if pollutant == "no2" else (f"openaq_{pollutant}", f"openaq_{pollutant}/sensors.csv")
+    sensors = pd.read_csv(city_dir / listed).drop_duplicates("sensor_id").set_index("sensor_id")
     files, series = {}, {}
-    for path in sorted((city_dir / "openaq").glob("sensor_*.csv.gz")):
+    for path in sorted((city_dir / folder).glob("sensor_*.csv.gz")):
         files.setdefault(int(path.name.split("_")[1]), []).append(path)
     for sid, paths in files.items():
         hours = pd.concat([pd.read_csv(p) for p in paths])
-        hours = hours[(hours["no2"] > 0) & (hours["no2"] <= 500)]
+        hours = hours[(hours[pollutant] > 0) & (hours[pollutant] <= highest)]
         if sid in sensors.index and len(hours) >= 2000:
             start = pd.to_datetime(hours["date"])
-            series[sid] = pd.Series(hours["no2"].to_numpy(), index=start + pd.Timedelta(hours=1)).groupby(level=0).first()
+            series[sid] = pd.Series(hours[pollutant].to_numpy(float), index=start + pd.Timedelta(hours=1)).groupby(level=0).first()
     readings = pd.DataFrame(series).asfreq("h")
     train = readings[readings.index < TRAIN_UNTIL]
     daily = train.resample("D").mean()
@@ -225,7 +228,7 @@ def train(city: str) -> None:
 
 
 # ---------------------------------------------------------------------------------------------------- live
-def fetch_recent(sensor_ids, now: pd.Timestamp) -> pd.DataFrame:
+def fetch_recent(sensor_ids, now: pd.Timestamp, highest: float = 500) -> pd.DataFrame:
     """Readings of the last two days: local hour ending x sensor."""
     from concurrent.futures import ThreadPoolExecutor
 
@@ -236,7 +239,7 @@ def fetch_recent(sensor_ids, now: pd.Timestamp) -> pd.DataFrame:
     with ThreadPoolExecutor(client.parallel) as pool:  # one by one, Delhi's 50 stations take 25 s
         fetched = list(pool.map(lambda sid: _fetch_hours_range(client, int(sid), since, until), sensor_ids))
     for sid, rows in zip(sensor_ids, fetched):
-        rows = rows[(rows["no2"] > 0) & (rows["no2"] <= 500)]
+        rows = rows[(rows["no2"] > 0) & (rows["no2"] <= highest)]
         series[sid] = pd.Series(rows["no2"].to_numpy(float), index=pd.to_datetime(rows["date"]) + pd.Timedelta(hours=1)).groupby(level=0).first()
     return pd.DataFrame(series, columns=list(sensor_ids))
 
@@ -253,7 +256,8 @@ def forecast(model: StationForecaster, info: dict, readings: pd.DataFrame) -> di
     return {"model": info.get("model", "ConvLSTM"), "latest_reading": issued.isoformat(), "units": "µg/m³", "accuracy": info, "stations": [
         {"sensor_id": int(sid), "name": s["name"], "lat": s["lat"], "lon": s["lon"], "value": round(float(values[-1, j]), 1),
          "horizons": [{"hours": h, "valid_at": (issued + pd.Timedelta(hours=h)).isoformat(), "value": round(float(pred[k, j]), 1)}
-                      for k, h in enumerate(HORIZONS_H)]}
+                      for k, h in enumerate(model.horizons)],
+         "recent": [None if np.isnan(v) else round(float(v), 1) for v in values[:, j]]}  # hourly, the last one is ``value``
         for j, (sid, s) in enumerate(model.stations.iterrows()) if np.isfinite(values[-1, j])]}
 
 

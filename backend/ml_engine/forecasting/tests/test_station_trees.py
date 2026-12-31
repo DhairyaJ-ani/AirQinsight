@@ -1,8 +1,8 @@
 import numpy as np
 import pandas as pd
 
-from ml_engine.forecasting.station_convlstm import HISTORY_H, HORIZONS_H, forecast
-from ml_engine.forecasting.station_trees import StationTrees
+from ml_engine.forecasting.station_convlstm import HISTORY_H, forecast, load_history
+from ml_engine.forecasting.station_trees import HORIZONS_H, ReadingsOnly, StationTrees
 
 LATEST = pd.Timestamp("2026-12-30 16:00")
 STATIONS = pd.DataFrame({"name": [f"S{i}" for i in range(12)], "lat": 19 + np.arange(12) / 60, "lon": 72.8 + np.arange(12) / 60,
@@ -28,7 +28,9 @@ def test_forecast_adds_the_change_and_skips_silent_stations():
     out = forecast(StationTrees(STATIONS, [(Rise(), Rise())] * len(HORIZONS_H)), {"model": "XGBoost + LightGBM"}, data)
     assert out["model"] == "XGBoost + LightGBM"
     assert [s["sensor_id"] for s in out["stations"]] == list(range(1, 12))
+    assert out["stations"][0]["recent"][-1] == out["stations"][0]["value"] and len(out["stations"][0]["recent"]) == HISTORY_H
     for s in out["stations"]:
+        assert [h["hours"] for h in s["horizons"]] == list(HORIZONS_H)
         assert all(abs(h["value"] - s["value"] - 4) < 0.11 for h in s["horizons"])
 
 
@@ -41,3 +43,20 @@ def test_only_the_last_24_hours_reach_the_features():
         np.testing.assert_array_equal(model._features(data, hours, at, h), model._features(changed, hours, at, h))
         row = data[1:HISTORY_H + 1]  # the live window gives the same features as the training history
         np.testing.assert_allclose(model._features(data, hours, at, h), model._features(row, hours[1:HISTORY_H + 1], np.array([HISTORY_H - 1]), h))
+
+
+def test_a_pollutant_without_a_model_has_readings_only():
+    out = forecast(ReadingsOnly(STATIONS), {"model": "CPCB readings"}, readings(48))
+    assert len(out["stations"]) == 12 and out["stations"][0]["horizons"] == []
+
+
+def test_history_of_another_pollutant_drops_stuck_monitor_values(tmp_path):
+    folder = tmp_path / "openaq_pm25"
+    folder.mkdir()
+    pd.DataFrame({"sensor_id": [1, 2], "name": ["A", "B"], "lat": 19.0, "lon": 72.8}).to_csv(folder / "sensors.csv", index=False)
+    values = 60 + 30 * np.sin(np.arange(2400) / 40) + np.random.default_rng(0).normal(0, 3, 2400)
+    values[100] = 985
+    for sid in (1, 2):
+        pd.DataFrame({"date": pd.date_range("2026-01-01", periods=2400, freq="h"), "pm25": values + sid}).to_csv(folder / f"sensor_{sid}_a.csv.gz", index=False)
+    data, stations = load_history(tmp_path, "pm25", 984)
+    assert list(stations.index) == [1, 2] and np.isnan(data.iloc[100]).all() and 40 < stations["mean"].min() < 80

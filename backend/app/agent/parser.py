@@ -183,6 +183,18 @@ def _detect_date(text: str) -> str | None:
     return None
 
 
+_POLLUTANTS = {"pm25": r"(?i:pm|पीएम)[ ._]*2[. ]?5", "pm10": r"(?i:pm|पीएम)[ ._]*10\b", "so2": r"(?i:\bso[2₂]|sul(ph|f)ur|सल्फर)",
+               "o3": r"(?i:\bo[3₃]\b|\bozone|ओज़ोन|ओज़ोन|ओझोन)", "co": r"\bCO\b|(?i:carbon monoxide|कार्बन मोनो)"}
+
+
+def detect_pollutant(text: str) -> str:
+    """The pollutant a question names; NO2, which all maps and analyses are about, when it names none."""
+    text = indic.to_english(text)
+    if re.search(r"(?i:\bno[2₂]|nitrogen)", text):
+        return "no2"
+    return next((key for key, words in _POLLUTANTS.items() if re.search(words, text)), "no2")
+
+
 def _detect_language(text: str) -> str:
     lower = text.lower()
     if any(w in lower for w in ("hindi", "हिन्दी", "हिंदी")):
@@ -341,6 +353,7 @@ async def parse_intent(state: AgentState) -> AgentState:
     elif parsed.get("intent") not in CONVERSATIONAL:
         updates["requested_tasks"] = [parsed["intent"]]
 
+    updates["pollutant"] = "no2"  # what the maps hold; only a live forecast can be about another one (forecast_agent)
     updates["status"] = "thinking"
 
     return {**state, **updates}

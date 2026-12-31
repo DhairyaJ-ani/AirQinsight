@@ -14,8 +14,10 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from app.agent.parser import detect_pollutant
 from app.agent.state import AgentState, MissionBrief
 from app.agent.translations import translate, translate_card
+from app.services.station_forecast_service import NAMES
 
 log = logging.getLogger("agent.mission_controller")
 
@@ -71,7 +73,7 @@ def _status_card(risk_level: str, headline: str, location: str) -> dict:
     }
 
 
-def _analysis_card(analysis: dict) -> dict | None:
+def _analysis_card(analysis: dict, day: dict | None = None) -> dict | None:
     if not analysis or analysis.get("severity") == "normal" and not analysis.get("anomalies"):
         return None
     return {
@@ -85,6 +87,8 @@ def _analysis_card(analysis: dict) -> dict | None:
         "population_exposed": analysis.get("population_exposed"),
         "sources": analysis.get("sources", []),
         "summary": analysis.get("summary", ""),
+        # Answered from CPCB stations: no map was searched, so there are no anomaly or hotspot counts to show
+        "station_day": day and {"mean": day["mean"], "stations": len(day["stations"]), "worst": day["worst"][1], "worst_at": day["worst"][0]},
     }
 
 
@@ -250,6 +254,10 @@ async def mission_controller(state: AgentState) -> AgentState:
     response_parts = []
     response_parts.append(f"## {status_label} — {headline}\n")
     response_parts.append(f"**Location:** {location}\n")
+    asked = detect_pollutant(state.get("user_query", ""))
+    if asked != state.get("pollutant", "no2"):
+        response_parts.append(f"This analysis is about NO₂: there are no {NAMES[asked]} maps in the chat. "
+                              f"For recent readings ask for a {NAMES[asked]} forecast of Mumbai or Delhi.\n")
 
     # Downscaling ensemble
     if ensemble:
@@ -315,7 +323,7 @@ async def mission_controller(state: AgentState) -> AgentState:
     for builder, data in [
         (_ensemble_card, ensemble),
         (_xai_card, xai),
-        (_analysis_card, analysis),
+        (lambda a: _analysis_card(a, state.get("station_day")), analysis),
         (_forecast_card, forecast),
         (_simulator_card, simulator),
         (_compliance_card, compliance),

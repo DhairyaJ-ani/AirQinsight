@@ -32,15 +32,15 @@ def _yesterday() -> str:
 
 
 def live_city(state: AgentState) -> str | None:
-    """The city whose live station forecast answers a forecast question; None for a past day, another pollutant or
-    a place without one."""
+    """The city whose live station forecast answers a forecast question; None for a past day or a
+    place without one."""
     from app.agent.parser import _detect_date
     from app.agent.tools import _bbox_parts
     from app.services.station_forecast_service import covered_city
 
     asked = _detect_date(state.get("user_query", ""))  # not the session's date, which may be an earlier question's
     past = asked and asked < _yesterday()
-    if past or not state.get("bbox") or (state.get("pollutant") or "no2").lower() != "no2":
+    if past or not state.get("bbox"):
         return None
     west, south, east, north = _bbox_parts(state["bbox"])
     return covered_city((south + north) / 2, (west + east) / 2)

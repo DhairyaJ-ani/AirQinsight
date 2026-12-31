@@ -11,7 +11,6 @@ class PinpointRequest(BaseModel):
 class PollutionSource(BaseModel):
     name: str
     category: str
-    attribution_weight: float
     distance_km: float
 
 

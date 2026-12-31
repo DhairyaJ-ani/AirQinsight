@@ -33,7 +33,7 @@ export default function Cesium3DPage() {
                 </span>
               </div>
               <p className="text-[11px] text-zinc-400 hidden sm:block">
-                Oblique 3D perspective mapping across Mumbai with cloud-gap uncertainty decks and 3D architectural extrusions.
+                Oblique 3D perspective mapping across Mumbai with satellite NO₂ hotspots, places without a CPCB station, and a simulated drone patrol.
               </p>
             </div>
           </div>

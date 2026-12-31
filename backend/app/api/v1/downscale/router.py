@@ -1,9 +1,9 @@
 import io
 from pathlib import Path
 import re
-from typing import Optional
+from typing import Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
 import numpy as np
 import rasterio
 
@@ -13,6 +13,7 @@ from app.models.downscale import DownscaleMapResponse
 from app.services import downscale_service, upload_data
 
 router = APIRouter()
+MAX_UPLOAD_BYTES = 32 * 1024 * 1024
 
 
 @router.get(
@@ -54,7 +55,7 @@ async def get_available_dates(
         "count": len(dates),
         "pollutant": pol_key,
         "source": str(target_dir) if target_dir else "none",
-        "default_date": dates[0] if dates else "2025-11-05",
+        "default_date": next((d for d in reversed(dates) if not upload_data.cloudy(pol_key, d).any()), dates[0]) if dates else None,
     }
 
 
@@ -70,7 +71,7 @@ async def get_hotspots(
 ) -> dict:
     """
     Extract highest NO2 concentration coordinates from the uploaded Sentinel-5P GeoTIFFs,
-    returning coordinates, measured NO2 level (µg/m³), locality name, and severity.
+    returning coordinates, NO2 column (µmol/m²), locality name, and severity.
     """
     from app.services.upload_data import read_day, available_dates
 
@@ -136,7 +137,7 @@ async def get_hotspots(
             "name": best_name,
             "description": best_desc,
             "severity": severity,
-            "unit": "µg/m³",
+            "unit": "µmol/m²",
         })
 
     return {
@@ -174,6 +175,58 @@ async def get_map(
     return await downscale_service.get_downscaled_map(
         supabase, user_id, bbox, timestamp, use_ensemble=ensemble
     )
+
+
+@router.get("/layer", summary="One layer of the home map as a GeoTIFF", tags=["downscale"])
+def get_layer(
+    date: str,
+    kind: Literal["raw", "filled", "fine"],
+    pollutant: Literal["no2", "pm25", "pm10", "so2", "o3", "co"] = "no2",
+    current_user: dict = Depends(get_current_user),
+) -> Response:
+    """`raw`: as observed, cloudy cells empty; `filled`: clouds estimated; `fine`: NO2 on the ~250 m grid."""
+    try:
+        return Response(upload_data.as_tif(*upload_data.layer(date, pollutant, kind)), media_type="image/tiff")
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+@router.post("/process", summary="Fill the clouds of an uploaded GeoTIFF and make it finer where the model can", tags=["downscale"])
+def process_upload(
+    file: UploadFile = File(...),
+    output: Literal["json", "tif"] = "json",
+    current_user: dict = Depends(get_current_user),
+):
+    """The grids for the upload page, or (`output=tif`) the best result as a GeoTIFF."""
+    content = file.file.read(MAX_UPLOAD_BYTES + 1)
+    if len(content) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="The file is larger than 32 MB.")
+    try:
+        r = upload_data.process(content, file.filename or "")
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    if output == "tif":
+        best, transform = (r["fine"], r["fine_transform"]) if r["fine"] is not None else (r["filled"], r["transform"])
+        if best is None:
+            raise HTTPException(status_code=422, detail="The whole file is cloud: there is nothing to save.")
+        return Response(upload_data.as_tif(best, transform), media_type="image/tiff")
+
+    def grid(arr):
+        if arr is None:
+            return None
+        return {"width": arr.shape[1], "height": arr.shape[0],
+                "values": [round(float(v), 2) if np.isfinite(v) else None for v in arr.ravel()]}
+
+    scores = None
+    if r["method"] == "model":
+        import json
+
+        from ml_engine.service import _files_run_dir, downscale_holdout
+
+        held_out = downscale_holdout(json.loads((_files_run_dir(upload_data.data_dir()) / "report.json").read_text()))
+        scores = {"downscaler_r2": round(held_out["r2"], 2), "cloud_error": upload_data.CLOUDY_ERROR}
+    return {**{k: grid(r[k]) for k in ("raw", "filled", "fine")}, "method": r["method"], "date": r["date"],
+            "units": "µmol/m²" if r["is_no2"] else None, "cloud_percent": r["cloud_percent"], "scores": scores}
 
 
 @router.get(
