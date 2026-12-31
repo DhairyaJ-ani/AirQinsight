@@ -368,9 +368,18 @@ ONE_DAY = {
 
 
 ONLY_MUMBAI = {
-    "en": "The ranking of stations by days above the limit covers **Mumbai only** (November and December 2025 and 2026). For the hours ahead in Delhi, ask *\"NO2 forecast for Delhi\"*.",
-    "hi": "सीमा से ऊपर के दिनों के हिसाब से स्टेशनों की सूची **केवल मुंबई** के लिए है।",
-    "mr": "मर्यादेपेक्षा जास्त दिवसांनुसार स्टेशनांची यादी **फक्त मुंबईसाठी** आहे.",
+    "en": "I can answer this for **Mumbai only**; I have no such data for {city}. For the hours ahead in Delhi, ask *\"NO2 forecast for Delhi\"*.",
+    "hi": "यह जवाब मेरे पास **केवल मुंबई** के लिए है; {city} के लिए ऐसा डेटा नहीं है।",
+    "mr": "हे उत्तर माझ्याकडे **फक्त मुंबईसाठी** आहे; {city} साठी असा डेटा नाही.",
+}
+MUMBAI_ANSWERS = ("faq:priority", "faq:wards", "faq:measures", "faq:years", "faq:exposed")  # their figures are Mumbai's
+IN_MUMBAI = ("Mumbai", "Dadar", "Shivaji Park", *places.PLACES)
+
+
+CUT_UNCLEAR = {
+    "en": "I am not sure which cut you mean, and I do not want to calculate the wrong one. Please name each one with its own percentage, for example *\"What if we cut traffic by 30% and industry by 20%?\"*",
+    "hi": "मुझे साफ़ नहीं है कि आप कौन सी कटौती चाहते हैं। कृपया हर एक का प्रतिशत लिखें, जैसे *\"यातायात 30% कम और उद्योग 20% कम\"*।",
+    "mr": "तुम्हाला कोणती कपात हवी आहे ते मला स्पष्ट झाले नाही. कृपया प्रत्येकाची टक्केवारी लिहा, उदा. *\"वाहतूक 30% कमी आणि उद्योग 20% कमी\"*.",
 }
 
 
@@ -383,9 +392,10 @@ def _all_dates(text: str) -> set[str]:
 def _faq(label: str, parsed: dict[str, Any]) -> str:
     text = indic.ANSWERS.get(parsed["language"], ANSWERS).get(label, ANSWERS[label])
     city = parsed.get("location", "")
-    if label == "faq:priority" and city not in ("", "Mumbai", *places.PLACES):  # the ranking is of Mumbai's stations
-        return (answer_text("{no2_now}", parsed["language"], city) + ONLY_MUMBAI[parsed["language"]]).strip()
-    return answer_text(text, parsed["language"], "Mumbai" if city in places.PLACES else city)
+    if label in MUMBAI_ANSWERS and city and city not in IN_MUMBAI:
+        now = answer_text("{no2_now}", parsed["language"], city) if label == "faq:priority" else ""
+        return now + ONLY_MUMBAI[parsed["language"]].format(city=city)
+    return answer_text(text, parsed["language"], "Mumbai" if city in IN_MUMBAI else city)
 
 
 def _case(state: AgentState, query: str, parsed: dict[str, Any], named: list[str]) -> AgentState:
@@ -413,12 +423,14 @@ async def parse_intent(state: AgentState) -> AgentState:
 
     Keywords, then the local transformer, then Gemini (when a key is available).
     """
+    from app.agent.specialists import cut_unclear
+
     query = state.get("user_query", "")
     history = state.get("history", [])
 
     parsed = rule_based_parse(query, history)
-    if urgent := emergency.answer(query, parsed["language"]):
-        return {**state, "intent": "knowledge", "response": urgent, "language": parsed["language"], "requested_tasks": [],
+    if direct := emergency.answer(query, parsed["language"]) or guard.contact(query, parsed["language"]):
+        return {**state, "intent": "knowledge", "response": direct, "language": parsed["language"], "requested_tasks": [],
                 "sources_asked": False, "drone_asked": False, "pollutant": "no2", "status": "thinking"}
     if refused := guard.refusal(query, parsed["language"]):
         return {**state, "intent": "off_topic", "response": refused, "language": parsed["language"], "requested_tasks": [],
@@ -429,7 +441,7 @@ async def parse_intent(state: AgentState) -> AgentState:
         return _case(state, query, parsed, named)
     if drone and "location" not in parsed and state.get("location") in places.PLACES and _SEARCH.search(query) and not _HERE.search(query):
         parsed["location"], parsed["bbox"] = "Mumbai", CITY_BBOXES["mumbai"]["bbox"]
-    in_mumbai = parsed.get("location", "Mumbai") in ("Mumbai", *places.PLACES)
+    in_mumbai = parsed.get("location", "Mumbai") in IN_MUMBAI
     if drone and parsed["intent"] in ("general_question", "hotspot") and (parsed.get("observation_date") or named):
         parsed["intent"] = "analysis"  # "where was a drone needed on 23 Nov": answered from that day's map
 
@@ -448,6 +460,8 @@ async def parse_intent(state: AgentState) -> AgentState:
         parsed["intent"] = prev_intent
     elif len(named) > 1 and "observation_date" in parsed and parsed["intent"] in ("general_question", "analysis", "hotspot", "downscale"):
         parsed["intent"], answer = "knowledge", places.on_day(named, parsed["observation_date"], parsed["language"])
+    elif parsed["intent"] in ("general_question", "analysis", "hotspot", "forecast") and cut_unclear(query.lower()):
+        parsed["intent"], answer = "knowledge", CUT_UNCLEAR[parsed["language"]]
     elif _WHAT_IF.search(query) and parsed["intent"] in ("general_question", "analysis", "hotspot", "forecast"):
         parsed["intent"] = "analysis"  # the simulator runs beside the analysis of a day
     elif named and _LASTING.search(query) and "observation_date" not in parsed and parsed["intent"] not in ("report", "forecast"):

@@ -14,7 +14,7 @@ The training data and scripts in `backend/cache/national10` (125 MB) and `backen
 7. The bundled model runs are found by content, so they work on another computer. Their two folders in `backend/outputs/runs`
    must be committed with the rest (see `.gitignore`).
 
-## Done on 31 December 2026, afternoon (committed, not pushed)
+## Done on 31 December 2026, afternoon (committed)
 1. A chat question about drones on a past day gets its own answer, card and PDF: up to three places, a flight plan each, restricted sites left out.
 2. Map pin: each listed site shows how much NO2 rises there with the wind from its side (two years of maps), and below the headline the published
    split of Mumbai city's NOx emissions. The chat gives the same split ("how much does traffic contribute"; English, Hindi, Marathi).
@@ -23,7 +23,7 @@ The training data and scripts in `backend/cache/national10` (125 MB) and `backen
    These are emissions, not what people breathe at a point. The report's own model overestimates the yearly NOx at four of its five sites (1.1 to 1.7 times).
    The report also has vehicle NOx for each ward (Table 3.28), not used yet.
 
-## Done after that (committed, not pushed)
+## Done after that (committed)
 1. Simulator: the 2023 shares (first traffic 28.2%, industry 16.8%, power 34.8%, homes and other 20.2% fixed; now with aircraft: 27.1, 16.2, 33.4 and 23.3%). Construction no longer changes NO2: the report gives it none.
 2. Map pin: the 250 m cell's value and what moves it from the model's average (SHAP of the downscaling model), then the listed sites; a wind sign only where both
    years of maps show a rise. The city split left the panel; it is in the chat and in a new sources report ("make a report on the sources of pollution in Mumbai on 23 nov 2025").
@@ -60,13 +60,13 @@ The training data and scripts in `backend/cache/national10` (125 MB) and `backen
      The map's own values run from 13 to 53. Stretching them to the stations' spread still finds 0 (9 false alarms); an alarm at 35 finds 39 with 947 false alarms.
    - The satellite's pixel is 5.5 x 3.5 km (7 x 3.5 km before 6 August 2019); 3.9 km is only our grid. Say this in the slides.
    - Home page: the measured reading comes first, with one plain sentence; the Login button no longer covers the pollutant buttons.
-   - Committed, not pushed: the chatbot portal, chosen by the team as the one place for everything. A stored day's map is a picture in the chat with the CPCB readings on top (`/api/v1/evidence/map`);
+   - Committed: the chatbot portal, chosen by the team as the one place for everything. A stored day's map is a picture in the chat with the CPCB readings on top (`/api/v1/evidence/map`);
      before, every map request waited for Earth Engine. Another place or day is told at once what is stored: the chat starts no new maps. A Mumbai question without a day uses the latest clear stored day and says so.
      A what-if with two percentages applies each to its own sector (before, the first one was used for all). All eight ready-made questions use stored Mumbai data (`tests/test_chat_portal.py`).
-   - Committed, not pushed: the chat's guard (`app/agent/guard.py`): a list of what it may do (`CAN`), refusals, known form fields only, and while an answer is made no Earth Engine run, no Gemini and no host
+   - Committed: the chat's guard (`app/agent/guard.py`): a list of what it may do (`CAN`), refusals, known form fields only, and while an answer is made no Earth Engine run, no Gemini and no host
      outside `HOSTS` (an audit hook on name lookups). Only this hour's wind for a flight check still asks Earth Engine. New outside services must be added there. Chat text and map popups are escaped
      (`frontend/lib/escapeHtml.ts`): before, a script in a form's location ran in the page. Word forms with macros, embedded objects or a DOCTYPE, or over 2 MB, are refused. Dates in forms are DD/MM/YYYY.
-   - Committed, not pushed: security review fixes, replayed in `tests/test_attacks.py`. `app/core/same_site.py` refuses foreign host names, and changes or live streams asked for by another site
+   - Committed: security review fixes, replayed in `tests/test_attacks.py`. `app/core/same_site.py` refuses foreign host names, and changes or live streams asked for by another site
      (when hosting, set `API_HOSTS` and `FRONTEND_URLS`). Uploads open as GeoTIFF only; forms are cut to size before parsing; names are plain text in PDFs; `/files` serves maps, not model files. Admin only
      (`require_operator`: also the owner at this computer in demo mode): drone calibration, telemetry, storing haze readings, file uploads, live OpenAQ lists; `/openaq/fetch` is admin only, always.
      Supabase closed on 31 December 2026: before, anyone with the public key could read `profiles` and `user_activity_logs`. `SUPABASE_KEY` in
@@ -74,9 +74,9 @@ The training data and scripts in `backend/cache/national10` (125 MB) and `backen
      Not checked: a real login on the site. One login user has no profile, so the backend refuses them.
      Packages: `python-jose` replaced by `pyjwt`; Next.js 16.5.3, Pillow 13 and others updated. Left, no fix published: LightGBM (hostile model files; we load only our own) and Pillow ImageMath (not used).
      Never run `LOCAL_DEMO_MODE` behind a proxy on the same machine: every visitor would look local.
-   - Committed, not pushed: "where do we need a drone" after a question about one neighbourhood now searches all of Mumbai, and the drone PDF has figures for each place
+   - Committed: "where do we need a drone" after a question about one neighbourhood now searches all of Mumbai, and the drone PDF has figures for each place
      (`case_service.place_facts`: nearest reading, sites for and against, 250 m estimate, cuts) and the day's map.
-   - Committed, not pushed: airport rule in one place (`ml_engine/report/flightplan.py`, `_airspace`), used by the chat, case file and PDFs. Source: PIB backgrounder on the Drone
+   - Committed: airport rule in one place (`ml_engine/report/flightplan.py`, `_airspace`), used by the chat, case file and PDFs. Source: PIB backgrounder on the Drone
      Rules 2021 (RU-35-01-0053-280122), distances from the airport's edge: 5-8 km needs air traffic control, 8-12 km stay below 60 m. Nearer than 5 km no flight is suggested; the
      official text gives no 5 km figure for the red zone, it follows from where yellow starts. The edge is taken as 2.5 km from the airport's centre. Mumbai Airport
      Bus Depot is left out for this; Mumbai Refinery and Trombay are "with conditions" because BARC is about 3 to 4 km away. Not in the code: the Digital Sky polygons, naval sites, and police bans
@@ -84,16 +84,18 @@ The training data and scripts in `backend/cache/national10` (125 MB) and `backen
      `DRONE_HOME_LAT`, `DRONE_HOME_LON` and `DRONE_HOME_NAME` to the real one. The `/drone` page flies to the chat's own targets from legal launch points; its invented zones and NO2 values are gone. A flight goes to the named site's own
      position (`flight_service._aim`), not to the satellite cell's centre; beside a restricted site
      it launches from 0.5 km away instead of 3 km. The pin panel lists each site's finding from `/analyze/contributions` with a "Why?" option.
-   - Committed, not pushed: the case file finds more. Hourly NO2 and PM2.5 of 27 CPCB stations for November and December of 2025 and 2026 are stored in
+   - Committed: the case file finds more. Hourly NO2 and PM2.5 of 27 CPCB stations for November and December of 2025 and 2026 are stored in
      `ml_engine/pretrained/station_hours_mumbai.npz` (`python -m ml_engine.report.station_hours` rebuilds it from `backend/cache/hindcast`). A pattern is only claimed if both years show it.
      Also new: aircraft NOx (about 5,800 kg a day, our own calculation), the ward's vehicle NOx, main roads, and Andheri West as its own place (it has no station; before, it got Andheri East's).
      Tested and left out: wind direction at the Andheri station, because the two years disagree.
-     Committed, not pushed: aircraft are now in the city split (3.9%), the simulator's fixed part and the texts. The study leaves their NOx blank in its total (Table 3.36), and its Table 3.20
+     Committed: aircraft are now in the city split (3.9%), the simulator's fixed part and the texts. The study leaves their NOx blank in its total (Table 3.36), and its Table 3.20
      (9,140 kg a day) swaps the flights: it has 232,247 international and 76,381 domestic; the Airports Authority has 88,617 and 232,646 (Annexure II, March 2019). The figures per flight, 26 and 8.3 kg,
      are the study's. So our shares differ from the printed ones (power 34.8%, vehicles 28.2%): the chat says why.
-     Committed, not pushed: the panel of a clicked site (`SourcePopup.tsx`) shows its 250 m cell first, with the same block as the pin (`FineCell.tsx`); the ~3.9 km satellite value stays below it as the input.
+     Committed: the panel of a clicked site (`SourcePopup.tsx`) shows its 250 m cell first, with the same block as the pin (`FineCell.tsx`); the ~3.9 km satellite value stays below it as the input.
      Andheri's gap to the other stations fell from +40 to +9 ug/m3 in a year: a changed source or a changed instrument, not known.
-   - Committed, not pushed: the case file (`app/services/case_service.py`, "Build a case for Trombay on 23 Nov 2025"): measurements, two-year history, places to check with evidence for and against, drone plan,
+   - Fixes from the review of the unpushed commits. "Get air quality data" is no longer an emergency; a what-if leaves out what the user says to keep, and asks back when a cut can be read two ways (`cut_unclear`);
+     answers with Mumbai's figures are not given for other cities (`MUMBAI_ANSWERS` in `parser.py`); "how do I complain" gets BMC's and MPCB's contacts; a missing profile is created at the first login (`loadProfile` in `frontend/lib/auth-context.tsx`).
+   - Committed: the case file (`app/services/case_service.py`, "Build a case for Trombay on 23 Nov 2025"): measurements, two-year history, places to check with evidence for and against, drone plan,
      what-if, next steps, in three languages and as a PDF. Demo form: `AirQ_Case_File_Request_Form_DEMO.docx`, beside this folder and in `backend/data/sample_inputs`. It says where to look, never who is guilty. It is what sets us apart from MANAS (BMC and IIT Kanpur,
      75 ground sensors planned, PM2.5 and PM10): they show where it is high, we prepare the inspection. Do not say "only we find the source": MANAS plans that too.
 7. The team is building sensors for buses and other vehicles. Place them beside a CPCB station first; readings between stations are what the map lacks.

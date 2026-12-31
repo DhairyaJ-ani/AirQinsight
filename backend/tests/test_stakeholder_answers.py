@@ -154,3 +154,23 @@ def test_a_city_without_live_readings_is_said():
 
 def test_hindi_with_hoti_hai_is_not_marathi():
     assert indic.language("क्या प्रदूषण से सांस की तकलीफ होती है?") == "hi" and indic.language("काल हवा खराब होती") == "mr"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("question", ["How much does traffic contribute in Delhi?", "What can Delhi do to reduce NO2?", "Which ward in Delhi has the most traffic pollution?",
+                                      "Is the air in Delhi better than last year?", "Who are the most exposed people in Delhi?"])
+async def test_mumbais_figures_are_never_the_answer_about_another_city(question):
+    answer = (await ask(question))["response"]
+    assert "**Mumbai only**" in answer and "no such data for Delhi" in answer and "µg/m³" not in answer
+
+
+@pytest.mark.asyncio
+async def test_a_cut_that_can_be_read_two_ways_is_not_simulated():
+    out = await ask("What if we increase buses so traffic drops 15% in Mumbai?")
+    assert "which cut you mean" in out["response"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("question", ["Where can I get air quality data?", "I want to get air quality data for my thesis"])
+async def test_someone_who_wants_data_learns_where_it_is(question):
+    assert "/api/v1/evidence/csv" in (await ask(question))["response"]

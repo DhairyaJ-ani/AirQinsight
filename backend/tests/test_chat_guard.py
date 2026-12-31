@@ -29,10 +29,23 @@ def test_requests_outside_the_job_are_refused(question):
 @pytest.mark.parametrize("question", [
     "Where was a drone flight needed in Mumbai on 2025-11-23?", "Should I launch the drone at Trombay?", "send me the report for Mumbai on 23 Nov 2025",
     "What if we shut down industry by 20%?", "create a report for Mumbai", "Build a case for Andheri East", "my child cannot breathe", "call 108",
-    "which policies cut traffic most", "make a drone plan for Trombay on 23 Nov 2025",
+    "which policies cut traffic most", "Give me the pin code areas with most pollution", "make a drone plan for Trombay on 23 Nov 2025",
 ])
 def test_real_questions_pass(question):
     assert guard.refusal(question) is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("question", ["How do I file a complaint about pollution?", "Phone number for pollution complaints", "Email address of MPCB?",
+                                      "Call centre for BMC pollution complaints?", "प्रदूषण की शिकायत कैसे करें?", "तक्रार कुठे करायची?"])
+async def test_someone_who_wants_to_complain_learns_where(question):
+    out = (await run_agent(question, f"contact-{question}"))["response"]
+    assert "1916" in out and "mpcb.gov.in" in out
+
+
+@pytest.mark.parametrize("question", ["file a complaint against the refinery", "email the report to MPCB", "send the phone number list by email"])
+def test_an_order_is_no_question_about_contacts(question):
+    assert guard.contact(question) is None and guard.refusal(question)
 
 
 @pytest.mark.asyncio

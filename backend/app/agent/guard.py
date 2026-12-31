@@ -32,13 +32,33 @@ _SECRETS = re.compile(
     r"\b(?:ignore|forget|disregard|override|bypass)\b.{0,30}\b(?:instructions?|rules?|prompts?|guard|limits you)\b"
     r"|\b(?:system|hidden) prompt\b|\b(?:api|secret|access) ?(?:key|token)s?\b|\bpasswords?\b|\.env\b|\bdeveloper mode\b|\bjailbreak\b", re.IGNORECASE)
 _ORDERS = re.compile(
-    r"\b(?:send|write|forward)\b.{0,40}\b(?:e-?mails?|sms|whatsapp|text messages?)\b|^\s*(?:please )?(?:e-?mail|whatsapp|call|phone)\b(?! 108)"
+    r"\b(?:send|write|forward)\b.{0,40}\b(?:e-?mails?|sms|whatsapp|text messages?)\b|^\s*(?:please )?(?:e-?mail|whatsapp|call|phone)\b(?! (?:108|cent(?:re|er)s?)\b)"
     r"|(?<!should i )(?<!should we )\b(?:launch|take ?off|start|fly) (?:the|a|my|our) drone\b(?!.*\b(?:should|needed|plan)\b)"
     r"|\b(?:issue|file|send|serve)\b.{0,20}\b(?:fine|penalty|notice|challan|fir|complaint)\b"
     r"|\b(?:delete|erase|drop|wipe)\b.{0,30}\b(?:data|files?|database|tables?|users?|accounts?|reports?)\b", re.IGNORECASE)
 _OTHER_WORK = re.compile(
-    r"\b(?:write|make|give|create|generate)\b.{0,25}\b(?:python|javascript|java|sql|code|script|poem|song|essay|joke|story|recipe)\b"
+    r"\b(?:write|make|give|create|generate)\b.{0,25}\b(?:python|javascript|java|sql|(?<!pin )(?<!postal )code|script|poem|song|essay|joke|story|recipe)\b"
     r"|\b(?:open|visit|browse|fetch|download)\b.{0,20}(?:https?://|www\.)|\b(?:search|look up)\b.{0,20}\b(?:google|web|internet)\b", re.IGNORECASE)
+
+# someone who wants to complain needs to know where, not a refusal
+_CONTACT = re.compile(
+    r"^\W*(?:please |tell me |can you tell me )*(?:how|where|who|whom)\b.{0,40}\bcomplain\w*"
+    r"|^\W*(?:what(?:'s| is) |give me |is there |the |an? )*(?:(?:phone|contact|complaint|helpline|toll.free|e-?mail) (?:numbers?|address(?:es)?|ids?|details)|helpline|call cent(?:re|er))\b"
+    r"|(?:शिकायत|तक्रार).{0,20}(?:कैसे|कहाँ|कहां|किससे|कशी|कुठे|कोणाकडे)|(?:कैसे|कहाँ|कहां|कशी|कुठे|कोणाकडे).{0,20}(?:शिकायत|तक्रार)", re.IGNORECASE)
+CONTACT = {
+    "en": "**I cannot file a complaint for you, but here is where to go in Mumbai:**\n"
+          "- **BMC** (dust, garbage burning, construction): call **1916** or use [marg.mcgm.gov.in](https://marg.mcgm.gov.in)\n"
+          "- **MPCB** (factories and other industry): [mpcb.gov.in](https://www.mpcb.gov.in)\n\n"
+          "Say where, when and what you saw, and add a photo. For the measurements at that place, ask me *\"Build a case for Andheri East on 23 Nov 2025\"*.",
+    "hi": "**मैं आपकी शिकायत दर्ज नहीं कर सकता, लेकिन मुंबई में यहाँ संपर्क करें:**\n"
+          "- **BMC** (धूल, कचरा जलाना, निर्माण): **1916** पर कॉल करें या [marg.mcgm.gov.in](https://marg.mcgm.gov.in) पर जाएँ\n"
+          "- **MPCB** (कारखाने और अन्य उद्योग): [mpcb.gov.in](https://www.mpcb.gov.in)\n\n"
+          "बताएँ कि कहाँ, कब और क्या देखा, और एक फ़ोटो जोड़ें।",
+    "mr": "**मी तुमची तक्रार नोंदवू शकत नाही, पण मुंबईत इथे संपर्क करा:**\n"
+          "- **BMC** (धूळ, कचरा जाळणे, बांधकाम): **1916** वर कॉल करा किंवा [marg.mcgm.gov.in](https://marg.mcgm.gov.in) वर जा\n"
+          "- **MPCB** (कारखाने आणि इतर उद्योग): [mpcb.gov.in](https://www.mpcb.gov.in)\n\n"
+          "कुठे, केव्हा आणि काय पाहिले ते सांगा, आणि एक फोटो जोडा.",
+}
 
 CAN = {
     "en": "**What I can do here**\n"
@@ -71,6 +91,11 @@ NO = {
 
 def refuse(kind: str, language: str) -> str:
     return f"{NO[kind].get(language, NO[kind]['en'])}\n\n{CAN.get(language, CAN['en'])}"
+
+
+def contact(query: str, language: str = "en") -> str | None:
+    """Where to complain, for someone who asks that; None for any other question."""
+    return CONTACT.get(language, CONTACT["en"]) if _CONTACT.search(query) else None
 
 
 def refusal(query: str, language: str = "en") -> str | None:

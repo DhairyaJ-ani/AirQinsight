@@ -28,7 +28,10 @@ he can't get air
 what do I do if my child is wheezing
 सीने में दर्द हो रहा है
 he passed out, is it the pollution
-I'm suffocating"""
+I'm suffocating
+I can't get enough air
+my son is not getting air
+she can barely get air into her lungs"""
 GENERAL = """is chest pain a symptom of PM2.5 exposure?
 the city can't breathe, what can the municipality do?
 how many people have trouble breathing because of pollution in Mumbai?
@@ -53,7 +56,14 @@ do trees help the city breathe
 asthma patients in Delhi
 what if factories are closed
 which stations stopped reporting
-people can't breathe in this city"""
+people can't breathe in this city
+Where can I get air quality data?
+How do I get air quality data for Andheri?
+I can't get air quality data for my thesis
+I have a problem with air quality data
+I have trouble with air pollution near my house
+problems with air in Chembur
+Can I get air readings for 23 Nov 2025?"""
 
 
 @pytest.mark.parametrize("text", HELP.split("\n"))

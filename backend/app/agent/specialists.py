@@ -1003,15 +1003,21 @@ SECTOR_WORDS = {"traffic": ("truck", "traffic", "vehicle", "cars", "ट्रक
 
 
 _PERCENT = re.compile(r"(\d{1,3})\s*(?:%|per\s?cent|प्रतिशत|टक्के)")
+# a new part of the sentence; "not", "keep" and "except" open one too: "cut traffic by 30% not industry"
+_PARTS = re.compile(r",|;|\band\b|\bbut\b|\bor\b|\bwhile\b|\bplus\b|\sऔर\s|\sया\s|\sलेकिन\s|\sआणि\s|\sकिंवा\s|\sपण\s|\sव\s|\b(?=(?:not|except|without|keep\w*|leav\w*)\b)")
+_UNTOUCHED = re.compile(r"\bnot\b(?! (?:only|just)\b)|n't\b|\b(?:except|without|keep\w*|leav\w*|same|stays?|unchanged|constant|untouched)\b|नहीं|नाही|नको")
+_TO_PERCENT = re.compile(r"\bto (?:about |only )?\d{1,3}\s*(?:%|per\s?cent)")  # "to 70%" and "20 to 30%": not the size of one cut
 _MORE, _LESS = ("increas", "more ", "rise", "grow", "बढ़", "वाढ"), ("cut", "reduc", "less", "fewer", "lower", "drop", "घटा", "कम", "कमी")
 
 
 def _percent_per_sector(query: str) -> dict[str, tuple[int, bool]]:
     """{sector: (percent, more)}; each percentage goes to the sectors of its own part of the sentence."""
     parts = []
-    for part in re.split(r",|;|\band\b|\bbut\b|\bwhile\b|\bplus\b|\sऔर\s|\sआणि\s|\sव\s", query):
+    for part in _PARTS.split(query):
         sectors = [s for s, words in SECTOR_WORDS.items() if any(w in part for w in words)]
         percent = _PERCENT.search(part)
+        if not percent and _UNTOUCHED.search(part):  # "but not industry"
+            continue
         more = True if any(w in part for w in _MORE) else False if any(w in part for w in _LESS) else None
         parts.append((sectors, int(percent[1]) if percent else None, more, part))
     # "traffic and industry by 30%" takes the next number, "30% less traffic and industry" the one before
@@ -1025,6 +1031,12 @@ def _percent_per_sector(query: str) -> dict[str, tuple[int, bool]]:
             percent = next((p for p in nearby if p is not None), None)
         found.update({s: (percent, more) for s in sectors if percent is not None})
     return found
+
+
+def cut_unclear(query: str) -> bool:
+    """Whether a named percentage could be read as another change than the one meant: "increase buses so traffic drops 15%", "traffic to 70%"."""
+    return any(_PERCENT.search(p) and any(w in p for words in SECTOR_WORDS.values() for w in words)
+               and (_TO_PERCENT.search(p) or (any(w in p for w in _MORE) and any(w in p for w in _LESS))) for p in _PARTS.split(query))
 
 
 def asked_cut(query: str):

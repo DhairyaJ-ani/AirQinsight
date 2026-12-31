@@ -34,6 +34,28 @@ export function formatRole(role?: string | null): string {
     .join(' ');
 }
 
+/** The user's profile; created at the first login, because nobody is logged in yet while an email address waits for its confirmation. */
+async function loadProfile(user: User): Promise<Profile | null> {
+  const read = () => supabase.from('profiles').select('*').eq('id', user.id).maybeSingle();
+  try {
+    let { data, error } = await read();
+    if (!data && !error) {
+      const { error: refused } = await supabase.from('profiles').insert({
+        id: user.id,
+        email: user.email,
+        full_name: user.user_metadata?.full_name ?? null,
+        role: 'NORMAL_USER',
+        is_blocked: false,
+      });
+      ({ data, error } = await read()); // also when another tab was faster
+      if (!data) console.error('Could not create the profile:', refused?.message);
+    }
+    return error ? null : (data as Profile | null);
+  } catch {
+    return null;
+  }
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
@@ -41,25 +63,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [isBlocked, setIsBlocked] = useState(false);
   const [blockedMessage, setBlockedMessage] = useState<string | null>(null);
-
-  // Fetch user profile from Supabase profiles table
-  const fetchProfile = useCallback(async (userId: string): Promise<Profile | null> => {
-    try {
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('id', userId)
-        .single();
-
-      if (error || !data) {
-        return null;
-      }
-
-      return data as Profile;
-    } catch {
-      return null;
-    }
-  }, []);
 
   // Sign out helper
   const signOut = useCallback(async () => {
@@ -82,7 +85,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Refresh profile data on demand
   const refreshProfile = useCallback(async () => {
     if (user?.id) {
-      const p = await fetchProfile(user.id);
+      const p = await loadProfile(user);
       if (p) {
         if (p.is_blocked) {
           setIsBlocked(true);
@@ -93,7 +96,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setProfile(p);
       }
     }
-  }, [user, fetchProfile, signOut]);
+  }, [user, signOut]);
 
   // Initial session hydration and auth state change subscription
   useEffect(() => {
@@ -114,7 +117,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             localStorage.setItem('access_token', currentSession.access_token);
           }
 
-          const userProfile = await fetchProfile(currentSession.user.id);
+          const userProfile = await loadProfile(currentSession.user);
           if (!isMounted) return;
 
           if (userProfile?.is_blocked) {
@@ -159,7 +162,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           localStorage.setItem('access_token', newSession.access_token);
         }
 
-        const userProfile = await fetchProfile(newSession.user.id);
+        const userProfile = await loadProfile(newSession.user);
         if (!isMounted) return;
 
         if (userProfile?.is_blocked) {
@@ -189,7 +192,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       isMounted = false;
       subscription.unsubscribe();
     };
-  }, [fetchProfile, signOut]);
+  }, [signOut]);
 
   const value = useMemo<AuthContextType>(() => {
     const role: UserRole | null = profile?.role ?? null;

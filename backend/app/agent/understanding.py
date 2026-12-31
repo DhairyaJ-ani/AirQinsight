@@ -117,6 +117,7 @@ EXAMPLES: dict[str, list[str]] = {
         "how many years of life are lost to pollution in the city", "which company broke the law",
     ],
     "faq:csv": [
+        "where can I get air quality data", "how do I get the air quality data", "I want air quality data for my thesis",
         "export the data as csv with sources",
         "download the data for my research",
         "can I get the raw data as geotiff or netcdf",

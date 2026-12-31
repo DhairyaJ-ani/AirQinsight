@@ -3,11 +3,14 @@
 import re
 
 # signs in a person; a general question ("is chest pain a symptom of PM2.5?") is not a call for help
+_NOT_DATA = r"(?! (?:quality|pollution|data|readings?|samples?|monitor\w*|sensors?|purifiers?|index|info\w*|forecasts?|reports?|conditioners?)\b)"  # "get air quality data" is no call for help
 _SIGNS = re.compile(
-    r"\b(?:can(?:no|')?t|can not|unable to|struggl\w+ (?:to|for)|hard to|not able to|difficult to|trouble|difficulty|problems?) (?:to |in |with )?(?:breath\w*|air\b)"
+    r"\b(?:can(?:no|')?t|can not|unable to|struggl\w+ (?:to|for)|hard to|not able to|difficult to|trouble|difficulty|problems?) (?:to |in |with )?breath\w*"
     r"|\b(?:not|stopped|isn't) breathing\b|\bgasping\b|\bshort(?:ness)? of breath\b|\bbreathless\w*|\bchest (?:pain|hurts|is (?:tight|hurting))|\bpain in (?:my |the |his |her )?chest"
     r"|\b(?:lips?|face|skin) (?:is |are |have |has )?(?:turn\w+ |gone |going )?(?:blue|gr[ea]y)\b|\bblue lips\b|\bturn(?:ing|ed) blue\b"
-    r"|\b(?:having|has|have) an asthma attack|\bunconscious\b|\bwheez\w+|\bchok(?:ing|ed)\b|\bsuffocat\w+|\binhaler\b.{0,20}(?:\bnot\b|n't\b|\bno longer\b|\bempty\b)|\bget (?:any |enough )?air\b"
+    r"|\b(?:having|has|have) an asthma attack|\bunconscious\b|\bwheez\w+|\bchok(?:ing|ed)\b|\bsuffocat\w+|\binhaler\b.{0,20}(?:\bnot\b|n't\b|\bno longer\b|\bempty\b)|\bstruggl\w+ for (?:any |enough )?air\b" + _NOT_DATA +
+    r"|(?:\b(?:not|cannot|barely|hardly|unable to|trouble|difficulty|problems?|struggl\w+(?: to)?)|n't) (?:able to )?get(?:ting)? (?:any |enough |in )?air\b" + _NOT_DATA +
+    r"|\bget(?:ting)? (?:any |enough )?air in(?:to)? (?:my|his|her|their|the) (?:lungs?|chest)\b"
     r"|\bsa+ns (?:nahi|nahin|lene me|phool|ful)|\bdam ghut|\bse+ne (?:me|mein) dard|\bbehosh"
     r"|(?:साँस|सांस|श्वास)[^।.?!]{0,25}(?:नहीं|नही|तकलीफ|तकलीफ़|दिक्कत|दिक़्क़त|फूल|परेशानी|येत नाही|त्रास|अडचण|लागल)"
     r"|दम[^।.?!]{0,8}(?:घुट|फूल|लाग)|धाप|गुदमर|घरघरा"
