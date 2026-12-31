@@ -31,7 +31,7 @@ from typing import Any
 
 from langgraph.graph import END, StateGraph
 
-from app.agent import indic
+from app.agent import guard, indic
 from app.agent.memory import session_store
 from app.agent.mission_controller import mission_controller
 from app.agent.parser import CONVERSATIONAL, parse_intent
@@ -77,25 +77,6 @@ GREETING_RESPONSES = {
     ),
 }
 
-HELP_RESPONSE = (
-    "## How to Use AirQ Environmental Intelligence Center\n\n"
-    "**Natural Language:** Just describe what you need.\n"
-    "- *\"Generate a NO₂ map for Delhi on 2025-11-05\"*\n"
-    "- *\"Forecast air quality in Mumbai for 6 hours\"*\n"
-    "- *\"Create a report for Pune\"*\n"
-    "- *\"Find pollution hotspots near 19.07, 72.87\"*\n"
-    "- *\"Analyze Kolkata\"* — triggers all specialists automatically\n\n"
-    "**What happens behind the scenes:**\n"
-    "1. Your request is parsed and validated\n"
-    "2. Backend ML models execute the analysis\n"
-    "3. **Five specialist agents** interpret the results\n"
-    "4. A **Mission Controller** fuses everything into a unified intelligence briefing\n"
-    "5. You receive mission cards with risk level, actions, and evidence\n\n"
-    "**DOCX Upload:** Upload a `.docx` request form and the agent will auto-fill the parameters.\n\n"
-    "**Supported Tasks:** downscale, forecast, report, hotspot analysis, area analysis."
-)
-
-
 async def build_response(state: AgentState) -> AgentState:
     """LangGraph node: compose the final human-readable answer for SIMPLE queries only.
 
@@ -105,6 +86,8 @@ async def build_response(state: AgentState) -> AgentState:
     language = state.get("language", "en")
 
     # Hindi and Marathi texts for help, unclear questions and the Marathi greeting
+    if intent == "help":
+        return {**state, "response": guard.CAN.get(language, guard.CAN["en"]), "status": "done"}
     if text := indic.ANSWERS.get(language, {}).get(intent):
         return {**state, "response": text, "status": "done"}
 
@@ -119,10 +102,6 @@ async def build_response(state: AgentState) -> AgentState:
     # General NO2 questions and refusals: the parser already chose the answer
     if intent in ("knowledge", "off_topic"):
         return {**state, "status": "done"}
-
-    # Help
-    if intent == "help":
-        return {**state, "response": HELP_RESPONSE, "status": "done"}
 
     # General question — pass-through
     if intent == "general_question":
@@ -330,13 +309,14 @@ async def run_agent(user_query: str, session_id: str, extra_state: dict[str, Any
 
     # Override with any extra state (e.g. from form submission or docx)
     if extra_state:
-        initial_state.update(extra_state)
+        initial_state.update(guard.clean(extra_state))
 
     # Run graph — invalidate cache so re-compilation picks up new nodes
     global _compiled_graph
     _compiled_graph = None
     graph = get_graph()
-    final_state = await graph.ainvoke(initial_state)
+    with guard.inside():
+        final_state = await graph.ainvoke(initial_state)
 
     # Save to session memory
     session_store.add_message(session_id, "user", user_query)

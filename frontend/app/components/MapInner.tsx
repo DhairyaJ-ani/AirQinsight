@@ -1,5 +1,6 @@
 'use client';
 
+import { escapeHtml } from '@/lib/escapeHtml';
 import React, { useEffect, useRef, useMemo, useState, useCallback } from 'react';
 import { KNOWN_POIS } from '@/lib/constants';
 import type { POISource } from '@/lib/types';
@@ -518,13 +519,13 @@ export default function MapInner({
           const content = `
             <div style="font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; font-size: 11px; max-width: 250px; padding: 6px 8px; background: var(--color-panel); color: var(--color-fg); border: 1px solid var(--color-line); border-radius: 6px;">
               <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; border-bottom: 1px solid var(--color-line); padding-bottom: 4px;">
-                <span style="font-weight: 600; color: var(--color-fg);">${poi.name}</span>
+                <span style="font-weight: 600; color: var(--color-fg);">${escapeHtml(poi.name)}</span>
                 <span style="font-size: 9px; font-family: ui-monospace, monospace; text-transform: uppercase; color: var(--color-fg-muted); background: var(--color-line); padding: 1px 4px; border-radius: 2px;">
-                  ${poi.category.replace('_', ' ')}
+                  ${escapeHtml(poi.category.replace('_', ' '))}
                 </span>
               </div>
               <p style="font-size: 10px; color: var(--color-fg); line-height: 1.4; margin-bottom: 6px;">
-                ${poi.details}
+                ${escapeHtml(poi.details)}
               </p>
               <div style="display: flex; align-items: center; justify-content: space-between; font-size: 9px; font-family: ui-monospace, monospace; color: var(--color-fg-muted); padding-top: 4px; border-top: 1px solid var(--color-line);">
                 <span style="color: var(--color-blue-400);">Click for AI Source Assessment</span>
@@ -549,7 +550,7 @@ export default function MapInner({
       line.addListener('click', (e: { latLng: unknown }) => {
         if (!infoWindowRef.current) return;
         infoWindowRef.current.setContent(
-          `<div style="font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11px; padding: 6px 8px; background: var(--color-panel); color: var(--color-fg); border: 1px solid var(--color-line); border-radius: 6px;"><b>${c.name}</b><br/><span style="color:var(--color-fg-muted)">${c.kind === 'railway' ? 'Railway corridor' : `Traffic corridor (${c.kind})`} · OpenStreetMap</span></div>`
+          `<div style="font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11px; padding: 6px 8px; background: var(--color-panel); color: var(--color-fg); border: 1px solid var(--color-line); border-radius: 6px;"><b>${escapeHtml(c.name)}</b><br/><span style="color:var(--color-fg-muted)">${c.kind === 'railway' ? 'Railway corridor' : `Traffic corridor (${escapeHtml(c.kind)})`} · OpenStreetMap</span></div>`
         );
         infoWindowRef.current.setPosition(e.latLng);
         infoWindowRef.current.open(map);

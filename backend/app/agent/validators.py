@@ -72,6 +72,18 @@ def validate_fields(state: AgentState) -> AgentState:
                     state["lon"] = meta["lon"]
                 break
 
+    from app.agent.places import PLACES
+    from app.services import upload_data
+
+    in_mumbai = state.get("location") in ("Mumbai", *PLACES)
+    if intent == "hotspot" and in_mumbai:  # the stored day's analysis lists them
+        intent = "analysis"
+        state = {**state, "intent": intent, "requested_tasks": ["analysis"]}
+    assumed = False
+    if in_mumbai and intent in ("analysis", "downscale", "report") and not state.get("observation_date") \
+            and (day := upload_data.default_date()):
+        state, assumed = {**state, "observation_date": day}, True  # the answer says so
+
     required = REQUIRED_FIELDS.get(intent, [])
     missing = [f for f in required if not state.get(f)]  # type: ignore[arg-type]
     live = intent == "forecast" and live_city(state)
@@ -81,7 +93,7 @@ def validate_fields(state: AgentState) -> AgentState:
     if too_recent:
         missing = [*missing, "observation_date"]  # the satellite map of today or later does not exist yet
 
-    updates: dict = {"missing_fields": missing}
+    updates: dict = {"missing_fields": missing, "date_assumed": assumed}
 
     if missing:
         labels = [FIELD_LABELS.get(f, f) for f in missing]

@@ -20,6 +20,23 @@ interface StationForecast {
 const clock = (iso: string) =>
   new Date(iso).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 
+/** 24-hour limits in µg/m³: India (CPCB) and WHO. */
+const LIMITS: Record<string, { cpcb: number; who: number }> = {
+  no2: { cpcb: 80, who: 25 },
+  pm25: { cpcb: 60, who: 15 },
+  pm10: { cpcb: 100, who: 45 },
+};
+
+/** One hour's reading in plain words. The limits are for a whole day, so it says "if it stays like this". */
+function meaning(value: number, pollutant: string) {
+  const limit = LIMITS[pollutant];
+  if (!limit) return null;
+  const rest = 'if it stays like this for 24 hours.';
+  if (value > limit.cpcb) return { word: 'High', color: 'text-red-400', text: `Above India's limit (${limit.cpcb}) ${rest}` };
+  if (value > limit.who) return { word: 'Medium', color: 'text-amber-300', text: `Within India's limit (${limit.cpcb}) but above the WHO guideline (${limit.who}) ${rest}` };
+  return { word: 'Low', color: 'text-emerald-400', text: `Within India's limit (${limit.cpcb}) and the WHO guideline (${limit.who}) ${rest}` };
+}
+
 const LIVE_H = 3; // readings arrive hours late; older ones are not called live
 
 /** The nearest CPCB station's latest reading, its forecast, and whether the area is already measured. */
@@ -47,6 +64,7 @@ export default function LiveStationCheck({ lat, lon, pollutant, name }: { lat: n
   const now = result?.key === key ? result : null;
   const ahead = now && 'station' in now ? now.station.horizons.filter((h) => new Date(h.valid_at) > new Date()).slice(0, 4) : [];
   const age = now && 'station' in now ? now.age : null;
+  const plain = now && 'station' in now ? meaning(now.station.value, pollutant) : null;
   return (
     <div className="p-3 rounded-md bg-surface border border-line space-y-2">
       <div className="flex items-center gap-1.5 font-semibold text-zinc-200">
@@ -70,6 +88,11 @@ export default function LiveStationCheck({ lat, lon, pollutant, name }: { lat: n
               {clock(now.latest_reading)} · {age} h ago
             </span>
           </div>
+          {plain && (
+            <p className="text-xs text-zinc-200 leading-snug">
+              <strong className={plain.color}>{plain.word}.</strong> {plain.text}
+            </p>
+          )}
           {ahead.length > 0 && (
             <div className="flex gap-2 text-center font-mono">
               {ahead.map((h) => (

@@ -55,6 +55,8 @@ const TEXT: Record<string, [string, string]> = {
   'Drone Reconnaissance': ['ड्रोन जाँच', 'ड्रोन पाहणी'],
   'Flight suggested': ['उड़ान का सुझाव', 'उड्डाणाची सूचना'],
   'Drone Survey Report': ['ड्रोन सर्वेक्षण रिपोर्ट', 'ड्रोन सर्वेक्षण अहवाल'],
+  'Case File': ['केस फ़ाइल', 'केस फाइल'],
+  'Download Case File (PDF)': ['केस फ़ाइल डाउनलोड करें (PDF)', 'केस फाइल डाउनलोड करा (PDF)'],
   'Pollution Sources Report': ['प्रदूषण स्रोत रिपोर्ट', 'प्रदूषण स्रोत अहवाल'],
   'Download Sources Report (PDF)': ['स्रोत रिपोर्ट डाउनलोड करें (PDF)', 'स्रोत अहवाल डाउनलोड करा (PDF)'],
   'Download Drone Report (PDF)': ['ड्रोन रिपोर्ट डाउनलोड करें (PDF)', 'ड्रोन अहवाल डाउनलोड करा (PDF)'],

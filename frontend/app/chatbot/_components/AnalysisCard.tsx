@@ -51,6 +51,7 @@ interface AnalysisCardProps {
 
 const ONLY: Record<string, { title: string; download: string; file: string }> = {
   drone: { title: 'Drone Survey Report', download: 'Download Drone Report (PDF)', file: 'Drone_Survey_Report' },
+  case: { title: 'Case File', download: 'Download Case File (PDF)', file: 'Case_File' },
   sources: { title: 'Pollution Sources Report', download: 'Download Sources Report (PDF)', file: 'Pollution_Sources_Report' },
 };
 

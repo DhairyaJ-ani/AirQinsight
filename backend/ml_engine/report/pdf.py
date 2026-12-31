@@ -12,6 +12,7 @@ from __future__ import annotations
 import io
 import logging
 import os
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -135,6 +136,11 @@ def _fmt_markup(text: str) -> str:
 def _ai_text(text: str) -> str:
     """Escape model output for ReportLab markup and format NO2."""
     return _fmt_markup(escape(text))
+
+
+def _name(text: str) -> str:
+    """A place or scenario name from outside: plain text, never ReportLab markup (which can open files), and short."""
+    return re.sub(r"[<>&\x00-\x1f]", " ", str(text))[:120].strip() or "Area"
 
 
 def _colourise(values: np.ndarray) -> np.ndarray:
@@ -410,6 +416,7 @@ def _flight_plan_sections(facts: dict, lang: str, st: dict, page_w: float) -> li
     out = []
     if checks := tx.station_check_lines(facts, lang):
         out += [Paragraph(tx.STATION_TXT[lang]["h"], st["h2"]), *(Paragraph(escape(line), st["body"]) for line in checks)]
+    out += [Paragraph(escape(f"{name}: {D['issue']['red_zone']}"), st["body"]) for name in facts.get("red_sites") or []]
     for n, fp in enumerate(facts.get("flight_plans") or [], start=1):
         out += [PageBreak(), Paragraph(D["h_plan"].format(n=n, place=escape(fp["target"]["near"])), st["h2"]),
                 Paragraph(D["plan_intro"], st["small"]), Spacer(1, 6)]
@@ -425,7 +432,16 @@ def _flight_plan_sections(facts: dict, lang: str, st: dict, page_w: float) -> li
     return out
 
 
+def _focus_line(line: str, st: dict) -> Paragraph:
+    """A line of a drone, sources or case report: "### " is a heading, "- " a bullet, **bold** stays bold; everything else is plain text."""
+    text = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", escape(line))
+    if text.startswith("### "):
+        return Paragraph(_fmt_markup(text[4:]), st["h2"])
+    return Paragraph(_fmt_markup(re.sub(r"^- ", "• ", text)), st["body"])
+
+
 def build_pdf(facts: dict, lang: str, narrative: dict | None, language_fallback: bool = False) -> bytes:
+    facts = {**facts, "area": {**facts["area"], "name": _name(facts["area"]["name"])}}
     regular, bold, deva = _fonts_for(lang)
     st = _styles(regular, bold, shaping=deva)
     L = tx.T[lang]
@@ -459,7 +475,10 @@ def build_pdf(facts: dict, lang: str, narrative: dict | None, language_fallback:
     story += [mt, Spacer(1, 8)]
 
     if flights:
-        story += [Paragraph(escape(line), st["body"]) for line in flights] + _flight_plan_sections(facts, lang, st, page_w)
+        story += [_focus_line(line, st) for line in flights]
+        if facts.get("picture"):
+            story += [Spacer(1, 8), RLImage(io.BytesIO(facts["picture"]), width=page_w * 0.8, height=page_w * 0.9)]
+        story += _flight_plan_sections(facts, lang, st, page_w)
         if language_fallback:
             story.append(Paragraph(tx.T["en"]["lang_fallback"], st["small"]))
         doc.build(story, onFirstPage=on_page, onLaterPages=on_page)
@@ -609,8 +628,8 @@ def build_simulation_report_pdf(sim_data: dict) -> bytes:
     page_w = A4[0] - 3.6 * cm
     generated = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
 
-    region_name = sim_data.get("region_name", "Target Environmental Zone")
-    scenario_name = sim_data.get("scenario_name", "What-If Policy Simulation")
+    region_name = _name(sim_data.get("region_name", "Target Environmental Zone"))
+    scenario_name = _name(sim_data.get("scenario_name", "What-If Policy Simulation"))
     impact = sim_data.get("impact", {})
     policy_changes = sim_data.get("policy_changes", {})
 
@@ -659,7 +678,7 @@ def build_simulation_report_pdf(sim_data: dict) -> bytes:
         v = impact.get(key)
         return "—" if v is None else f"{v:{spec}}{unit}"
 
-    b_comp, s_comp = impact.get("baseline_compliance"), impact.get("simulated_compliance")
+    b_comp, s_comp = (impact.get(k) and escape(str(impact[k])) for k in ("baseline_compliance", "simulated_compliance"))
     if not b_comp or not s_comp:
         verdict = "—"
     elif s_comp == b_comp:
@@ -691,7 +710,7 @@ def build_simulation_report_pdf(sim_data: dict) -> bytes:
     if policy_changes:
         lever_rows = [["Intervention Control", "Baseline Value", "Simulated Setting", "Operational Status"]]
         for k, v in policy_changes.items():
-            lever_rows.append([k, "1.00× (100%)", f"{v:.2f}× ({v * 100:.0f}%)", "Unchanged" if v == 1 else "Changed"])
+            lever_rows.append([_name(k), "1.00× (100%)", f"{v:.2f}× ({v * 100:.0f}%)", "Unchanged" if v == 1 else "Changed"])
         story += [
             Paragraph("2. Policy Levers & Emission Reductions Applied", st["h2"]),
             _table(lever_rows, st, [page_w * 0.35, page_w * 0.22, page_w * 0.22, page_w * 0.21]),

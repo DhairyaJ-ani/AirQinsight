@@ -16,10 +16,13 @@ import logging
 from typing import Any
 
 from app.agent.parser import detect_pollutant
+from app.agent.specialists import NO_MAP
 from app.agent.state import AgentState, MissionBrief
 from app.agent.translations import translate, translate_card
+from app.services.case_service import brief as case_brief
 from app.services.reports_service import sources_brief
 from app.services.station_forecast_service import NAMES
+from ml_engine.report.station_check import measured
 
 log = logging.getLogger("agent.mission_controller")
 
@@ -237,6 +240,19 @@ async def mission_controller(state: AgentState) -> AgentState:
     if sources_only:
         risk_level, headline = "low", "What adds NO₂ here"
         analysis, forecast, compliance, drone, ensemble, xai, simulator = {}, {}, {}, {}, {}, {}, {}
+    case_only = bool(state.get("case_asked") and report.get("generated"))
+    if case_only:
+        risk_level, headline = "low", f"Case file: {location}"
+        analysis, forecast, compliance, drone, ensemble, xai, simulator = {}, {}, {}, {}, {}, {}, {}
+    # Only a map, or a place without one: a short answer, not a verdict about the air
+    tasks = set(state.get("requested_tasks") or [])
+    map_data = ((state.get("tool_results") or {}).get("downscale") or {}).get("data") or {}
+    map_only = tasks == {"downscale"} and bool(map_data.get("stored"))
+    no_map = analysis.get("summary") == NO_MAP and "forecast" not in tasks
+    if map_only or no_map:
+        risk_level, headline = "low", "NO₂ map" if map_only else "No stored map for this place and day"
+        analysis = {} if map_only else analysis
+        forecast, compliance, drone, report, ensemble, xai, simulator = {}, {}, {}, {}, {}, {}, {}
     status_label = RISK_LABELS.get(risk_level, risk_level)
 
     # Build the evidence chain
@@ -268,10 +284,21 @@ async def mission_controller(state: AgentState) -> AgentState:
 
     # Compose the unified response
     response_parts = []
-    response_parts.append(f"## 🛩️ {headline}\n" if drone_only else f"## 🏭 {headline}\n" if sources_only else f"## {status_label} — {headline}\n")
+    response_parts.append(f"## 🛩️ {headline}\n" if drone_only else f"## 🏭 {headline}\n" if sources_only else f"## 🗂️ {headline}\n" if case_only else f"## 🗺️ {headline}\n" if map_only or no_map else f"## {status_label} — {headline}\n")
     response_parts.append(f"**Location:** {location}\n")
     if state.get("observation_date") and "forecast" not in (state.get("requested_tasks") or []):  # it may be a default the user did not type
         response_parts.append(f"**Date:** {state['observation_date']}\n")
+    if state.get("date_assumed"):
+        response_parts.append("You named no day, so this is the latest clear day with a stored map.\n")
+    if map_only:
+        west, south, east, north = map(float, state["bbox"].split(","))
+        found = await asyncio.to_thread(measured, state["observation_date"][:10], (west, south, east, north))
+        high = [f"{n} {v:.0f}" for n, v in found if v > 80]
+        if high:
+            response_parts.append(f"**Measured above the CPCB limit of 80 µg/m³:** {', '.join(high)}\n")
+        elif found:
+            response_parts.append(f"**Highest measured value:** {found[0][0]} {found[0][1]:.0f} µg/m³ (CPCB limit 80)\n")
+        response_parts.append("**How to read it:** the colours are our model's estimate and the circles are measurements. Where they differ, trust the circles.\n")
     asked = detect_pollutant(state.get("user_query", ""))
     if asked != state.get("pollutant", "no2"):
         response_parts.append(f"This analysis is about NO₂: there are no {NAMES[asked]} maps in the chat. "
@@ -280,7 +307,7 @@ async def mission_controller(state: AgentState) -> AgentState:
     # Downscaling ensemble
     if ensemble:
         response_parts.append(
-            "**How far to trust the map:** against CPCB stations it was off by 13 to 16 µg/m³ on average (Nov-Dec 2025 and 2026). "
+            "**How far to trust the map:** against CPCB stations in Mumbai it was off by 13 to 16 µg/m³ on average (Nov-Dec 2025 and 2026). "
             "It follows good and bad days, but it cannot rank neighbourhoods and it missed all 57 station readings above the limit.\n"
         )
 
@@ -316,15 +343,22 @@ async def mission_controller(state: AgentState) -> AgentState:
     if drone.get("decision_reason"):
         response_parts.append(f"### 🛩️ Drone Assessment\n{drone['decision_reason']}\n")
 
+    if case_only:
+        case = await asyncio.to_thread(case_brief, location, state["observation_date"][:10], state.get("language", "en"))
+        response_parts.append("\n".join(case["lines"]) + "\n")
     if sources_only:
         response_parts.append("\n".join(await asyncio.to_thread(sources_brief, state.get("bbox", ""), state.get("observation_date", "")[:10], state.get("language", "en"))) + "\n")
 
     # Report section
     if report.get("generated"):
-        summary = ("The PDF below holds these places, a flight plan for each and the pre-flight checklist." if drone_only and drone.get("flight_plans")
-                   else report.get("summary", "Report generated."))
+        summary = report.get("summary", "Report generated.")
+        if drone_only:
+            summary = ("The PDF below holds, for each place: the nearest measurement, sites to check, what a cut would change, a flight plan and the pre-flight checklist."
+                       if drone.get("flight_plans") else "The PDF below explains why no flight can be suggested here." if drone.get("status") == "no_go" else "The PDF below only says that no flight was needed here. Ask \"where in Mumbai was a drone needed\" to search the whole city.")
         if sources_only:
             summary = "The PDF below holds these shares and hotspots."
+        if case_only:
+            summary = "The PDF below holds this case file."
         report = {**report, "summary": summary}
         response_parts.append(f"### 📄 Report\n{summary}\n")
 
@@ -336,7 +370,7 @@ async def mission_controller(state: AgentState) -> AgentState:
         response_parts.append("")
 
     # Evidence footer
-    if evidence_chain:
+    if evidence_chain and not (drone_only or case_only or map_only or no_map):  # these answers name their sources themselves
         response_parts.append(
             "\n---\n*Evidence trail: "
             + " → ".join(evidence_chain[:7])
@@ -345,7 +379,7 @@ async def mission_controller(state: AgentState) -> AgentState:
         )
 
     # Build mission cards for the frontend
-    cards = [] if drone_only or sources_only else [_status_card(risk_level, headline, location)]
+    cards = [] if drone_only or sources_only or case_only or map_only or no_map else [_status_card(risk_level, headline, location)]
     for builder, data in [
         (_ensemble_card, ensemble),
         (_xai_card, xai),

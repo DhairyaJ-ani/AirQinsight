@@ -105,7 +105,7 @@ def _line(el: dict) -> dict | None:
 def _emitting(points: list[dict]) -> list[dict]:
     """Without power plants that burn nothing (solar, wind, hydro, nuclear)."""
     clean = re.compile(r"Power plant \((solar|wind|hydro|water|nuclear|tidal|battery)[^;)]*\)")
-    return [{**p, "details": p["details"].replace(", yes.", ".")} for p in points if not clean.match(p["details"])]
+    return [{**p, "name": re.sub(r"[<>]", "", p["name"]), "details": p["details"].replace(", yes.", ".")} for p in points if not clean.match(p["details"])]
 
 
 def get_pois(bbox: tuple[float, float, float, float]) -> dict:

@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import os
+from contextvars import ContextVar
 from pathlib import Path
 
+stored_only: ContextVar[bool] = ContextVar("stored_only", default=False)  # set by the chat's guard while it makes an answer
 ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
 
 
@@ -22,4 +24,4 @@ def setting(name: str, default: str | None = None) -> str | None:
 def offline() -> bool:
     """``ML_ENGINE_OFFLINE=true``: never call Earth Engine (e.g. during a presentation). Everything is served
     from stored results: pre-computed runs for reports, the last global snapshot for the globe."""
-    return (setting("ML_ENGINE_OFFLINE", "false") or "").strip().lower() in ("1", "true", "yes", "on")
+    return stored_only.get() or (setting("ML_ENGINE_OFFLINE", "false") or "").strip().lower() in ("1", "true", "yes", "on")

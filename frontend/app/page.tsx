@@ -216,7 +216,7 @@ export default function HomePage() {
       {/* Main Map Canvas Area */}
       <main className="relative flex-1 h-full w-full overflow-hidden">
         {/* Floating Top Bar: Immediately to the right of the left slider at the top */}
-        <div className="absolute top-4 left-4 z-30 flex items-center gap-2.5">
+        <div className={`absolute top-4 left-4 z-30 flex flex-wrap items-center gap-2.5 pointer-events-none [&>*]:pointer-events-auto ${isAuthenticated ? 'right-64' : 'right-32'}`}>
           {/* AI Bot Agent Icon - outside the left slider, to its right at the top */}
           <button
             id="ai-agent-bot-icon"

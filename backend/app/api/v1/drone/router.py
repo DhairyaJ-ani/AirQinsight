@@ -1,5 +1,6 @@
 import asyncio
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
+from app.dependencies import get_current_user, require_operator
 from app.services.drone_service import (
     check_msp_connection,
     get_cloud_covered_zones,
@@ -10,6 +11,8 @@ from app.services.drone_service import (
 )
 
 router = APIRouter(prefix="/drone", tags=["drone"])
+
+MAX_FRAME_BYTES = 10 * 1024 * 1024
 
 @router.get("/status")
 def get_drone_status():
@@ -28,7 +31,7 @@ def get_attitude():
 
 
 @router.get("/telemetry", summary="Full iNav telemetry: attitude + GPS + battery + nav status")
-def get_telemetry():
+def get_telemetry(_user: dict = Depends(require_operator)):
     """
     Returns the complete iNav MSP telemetry snapshot including:
     - Attitude (roll, pitch, yaw, heading, cardinal)
@@ -41,7 +44,7 @@ def get_telemetry():
     return get_drone_telemetry()
 
 @router.post("/calibrate_acc")
-def calibrate_acc():
+def calibrate_acc(_user: dict = Depends(require_operator)):
     """
     Trigger hardware accelerometer calibration on the flight controller.
     """
@@ -49,7 +52,7 @@ def calibrate_acc():
     return {"success": success}
 
 @router.post("/calibrate_mag")
-def calibrate_mag():
+def calibrate_mag(_user: dict = Depends(require_operator)):
     """
     Trigger hardware 3D magnetometer calibration on the flight controller.
     """
@@ -99,6 +102,7 @@ async def post_haze(
     haze_index: float | None = Form(None, description="Client-side haze index when no frame is sent"),
     lat: float | None = Form(None),
     lon: float | None = Form(None),
+    _user: dict = Depends(require_operator),  # reports use these readings
 ):
     """
     Runs OpenCV DCP (dark channel, atmospheric light, guided-filter transmission) on the frame and stores the
@@ -110,8 +114,11 @@ async def post_haze(
     from ml_engine.report import haze
 
     if image is not None:
+        frame = await image.read(MAX_FRAME_BYTES + 1)
+        if len(frame) > MAX_FRAME_BYTES:
+            raise HTTPException(status_code=413, detail="The frame is larger than 10 MB")
         try:
-            reading = await asyncio.to_thread(haze.analyse_frame, await image.read())
+            reading = await asyncio.to_thread(haze.analyse_frame, frame)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc))
         source = "drone camera (server DCP)"
@@ -126,7 +133,7 @@ async def post_haze(
 
 
 @router.get("/haze", summary="Recent haze readings and their summary")
-def get_haze(hours: float = 72.0):
+def get_haze(hours: float = 72.0, _user: dict = Depends(get_current_user)):
     from ml_engine.report import haze
 
     return {"summary": haze.summary(hours), "readings": haze.recent_readings(hours)[-50:]}

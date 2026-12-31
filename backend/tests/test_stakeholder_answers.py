@@ -4,6 +4,7 @@ import pytest
 
 from app.agent import indic, understanding
 from app.agent.parser import parse_intent
+from app.agent.validators import validate_fields
 
 live_now = understanding._now  # before conftest replaces it
 
@@ -137,13 +138,13 @@ async def test_questions_of_the_second_review(question, parts):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("question,date", [
-    ("What if we cut traffic by 30% in Mumbai?", "2026-12-20"),  # the latest stored map
-    ("What happens in Mumbai on 19 Dec 2026 if we cut industry by 70%?", "2026-12-19"),
+@pytest.mark.parametrize("question,date,assumed", [
+    ("What if we cut traffic by 30% in Mumbai?", "2026-12-19", True),  # the latest clear stored day
+    ("What happens in Mumbai on 19 Dec 2026 if we cut industry by 70%?", "2026-12-19", False),
 ])
-async def test_a_what_if_with_a_percentage_is_simulated(question, date):
-    asked = await ask(question)
-    assert (asked["intent"], asked["observation_date"]) == ("analysis", date)
+async def test_a_what_if_with_a_percentage_is_simulated(question, date, assumed):
+    asked = validate_fields(await ask(question))
+    assert (asked["intent"], asked["observation_date"], asked["date_assumed"], asked["missing_fields"]) == ("analysis", date, assumed, [])
 
 
 def test_a_city_without_live_readings_is_said():

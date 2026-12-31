@@ -1,3 +1,4 @@
+import logging
 import io
 from pathlib import Path
 import re
@@ -8,7 +9,7 @@ import numpy as np
 import rasterio
 
 from app.core.config import get_supabase
-from app.dependencies import get_current_user
+from app.dependencies import get_current_user, require_operator
 from app.models.downscale import DownscaleMapResponse
 from app.services import downscale_service, upload_data
 
@@ -61,7 +62,8 @@ async def get_hotspots(
     try:
         arr, t, used = read_day(target_date)
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to read NO2 data: {e}")
+        logging.getLogger(__name__).exception("Request failed")
+        raise HTTPException(status_code=500, detail="Failed to read NO2 data. Please try again later.")
 
     valid_mask = ~np.isnan(arr)
     valid_indices = np.argwhere(valid_mask)
@@ -155,7 +157,7 @@ def get_layer(
 def process_upload(
     file: UploadFile = File(...),
     output: Literal["json", "tif"] = "json",
-    current_user: dict = Depends(get_current_user),
+    current_user: dict = Depends(require_operator),
 ):
     """The grids for the upload page, or (`output=tif`) the best result as a GeoTIFF."""
     content = file.file.read(MAX_UPLOAD_BYTES + 1)

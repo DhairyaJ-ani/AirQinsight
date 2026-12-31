@@ -7,7 +7,7 @@ import rasterio
 import xarray as xr
 from fastapi import APIRouter, HTTPException, Response
 
-from app.services import upload_data
+from app.services import map_picture, upload_data
 from ml_engine.report import accuracy
 from ml_engine.service import _files_run_dir
 
@@ -30,6 +30,14 @@ def get_stations() -> list[dict]:
 def get_csv() -> Response:
     return Response(accuracy.PAIRS_CSV.read_bytes(), media_type="text/csv",
                     headers={"Content-Disposition": f"attachment; filename={accuracy.PAIRS_CSV.name}"})
+
+
+@router.get("/map", summary="Picture of a stored day's ground-level NO2 with the CPCB readings on top", tags=["evidence"])
+def get_map(date: str, lat: float | None = None, lon: float | None = None) -> Response:
+    png = map_picture.map_png(date, lat, lon)
+    if png is None:
+        raise HTTPException(status_code=404, detail=f"No NO2 map is stored for {date}")
+    return Response(png, media_type="image/png")
 
 
 @router.get("/geotiff", summary="Ground-level NO2 of a day (band 1) and the map's typical error (band 2), ug/m3", tags=["evidence"])

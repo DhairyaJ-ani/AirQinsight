@@ -1,3 +1,4 @@
+import logging
 import asyncio
 import base64
 
@@ -23,7 +24,8 @@ async def get_global_no2(hours: int = 24) -> dict:
     try:
         snap = await asyncio.to_thread(global_no2, hours)
     except Exception as exc:  # no snapshot yet and Earth Engine unavailable
-        raise HTTPException(status_code=503, detail=f"Global NO2 data unavailable: {exc}") from exc
+        logging.getLogger(__name__).exception("Request failed")
+        raise HTTPException(status_code=503, detail="Global NO2 data unavailable. Please try again later.") from exc
     return {
         **snap["meta"],
         "nodata": INT16_NODATA,
@@ -43,6 +45,7 @@ async def get_transboundary_flux(hours: int = 24, region: str = "delhi") -> dict
     try:
         snap = await asyncio.to_thread(global_no2, hours)
     except Exception as exc:
-        raise HTTPException(status_code=503, detail=f"Global NO2 data unavailable: {exc}") from exc
+        logging.getLogger(__name__).exception("Request failed")
+        raise HTTPException(status_code=503, detail="Global NO2 data unavailable. Please try again later.") from exc
     return calculate_transboundary_flux(snap["no2"], snap["u"], snap["v"], snap["meta"], target_region=region)
 

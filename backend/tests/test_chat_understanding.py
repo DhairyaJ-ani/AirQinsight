@@ -93,11 +93,11 @@ def test_hindi_kal_is_yesterday_or_tomorrow():
 
 
 def test_every_answer_is_translated():
-    from app.agent import indic
+    from app.agent import guard, indic
     from app.agent.understanding import ANSWERS
 
     for language in ("hi", "mr"):
-        assert {*ANSWERS, "help", "general_question"} <= set(indic.ANSWERS[language])
+        assert {*ANSWERS, "general_question"} <= set(indic.ANSWERS[language]) and language in guard.CAN
 
 
 def test_english_is_not_taken_for_hindi_in_english_letters():

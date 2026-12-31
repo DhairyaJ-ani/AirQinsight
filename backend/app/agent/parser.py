@@ -14,13 +14,13 @@ from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 from typing import Any
 
-from app.agent import indic
+from app.agent import guard, indic
 from app.agent.prompts import INTENT_PROMPT
 from app.agent.state import AgentState
+from app.agent.translations import translate
 from app.agent import emergency, places
-from app.services import upload_data
 from app.agent.understanding import ANSWERS, answer_text, understand
-from ml_engine.report.chat import REFUSAL
+from ml_engine.env import offline
 
 log = logging.getLogger("agent.parser")
 
@@ -227,8 +227,26 @@ def asks_for_drone(text: str) -> bool:
     return bool(_DRONE.search(text)) and not text.startswith("Request Form Submission")
 
 
+# "where do we need a drone": a search of the city, not of the neighbourhood the chat was about before; "where in this area" stays there
+_SEARCH = re.compile(r"\bwhere\b|\bwhich (?:place|area|site|location|part|neighbou?rhood)|\b(?:find|any|list|show)\b.{0,20}\b(?:places?|areas?|sites?|locations?)\b|कहाँ|कहां|कुठे|कोठे",
+                     re.IGNORECASE)
+_HERE = re.compile(r"\b(?:here|there|(?:this|that|same) (?:place|area|site|location|neighbou?rhood))\b|यहाँ|यहां|वहाँ|इथे|येथे|तिथे", re.IGNORECASE)
+
+
 _SHARES = re.compile(r"\bcontribut(?:e|es|ion|ions|ing)\b|\bshare of\b|\bsources? of (?:the |air )*(?:no2|no₂|nox|pollution)|योगदान|(?:प्रदूषण|no2).{0,12}(?:स्रोत|स्त्रोत)",
                      re.IGNORECASE)
+
+
+_CASE = re.compile(r"\bcase[ -]?files?\b|\b(?:build|make|prepare|open|create)\b.{0,20}\bcase\b|केस\s*(?:फ़ाइल|फाइल|फाईल)", re.IGNORECASE)
+WHICH_PLACE = {
+    "en": "A case file is about **one neighbourhood**. Which one? I know: {places}.\n\nFor example: *\"Build a case for Andheri East on 23 Nov 2025\"*",
+    "hi": "केस फ़ाइल **एक इलाके** के लिए होती है। कौन सा? मैं ये जानता हूँ: {places}।",
+    "mr": "केस फाइल **एका भागासाठी** असते. कोणता? मला हे माहीत आहेत: {places}.",
+}
+
+
+def asks_for_case(text: str) -> bool:
+    return bool(_CASE.search(text))
 
 
 def asks_for_shares(text: str) -> bool:
@@ -279,7 +297,7 @@ async def gemini_parse(user_message: str, history: list[dict[str, str]] | None =
 
     from app.core.config import settings
 
-    if not settings.GEMINI_API_KEY:
+    if offline() or not settings.GEMINI_API_KEY:  # inside the chat's guard: the question stays on this server
         log.warning("No GEMINI_API_KEY — returning rule-based parse only")
         return rule_based_parse(user_message, history)
 
@@ -370,6 +388,26 @@ def _faq(label: str, parsed: dict[str, Any]) -> str:
     return answer_text(text, parsed["language"], "Mumbai" if city in places.PLACES else city)
 
 
+def _case(state: AgentState, query: str, parsed: dict[str, Any], named: list[str]) -> AgentState:
+    """A case file needs one neighbourhood and a stored day."""
+    from app.agent.specialists import NO_MAP
+    from app.services import upload_data
+
+    form = query.startswith("Request Form Submission")  # the form has its own choice of language
+    language = state.get("language", "en") if form else parsed["language"]
+    named = named or [p for p in [state.get("location")] if p in places.PLACES]
+    date = parsed.get("observation_date") or state.get("observation_date", "")
+    base = {**state, "language": language, "requested_tasks": [], "sources_asked": False, "drone_asked": False, "pollutant": "no2",
+            "status": "thinking"}
+    if len(named) != 1:
+        return {**base, "intent": "knowledge", "response": WHICH_PLACE[language].format(places=", ".join(places.PLACES))}
+    if date and date not in upload_data.available_dates():
+        return {**base, "intent": "knowledge", "response": translate(NO_MAP, language)}
+    area = places.area(named[0])
+    return {**base, "intent": "report", "requested_tasks": ["report"], "case_asked": True, "location": area["location"],
+            "bbox": area["bbox"], "observation_date": date}
+
+
 async def parse_intent(state: AgentState) -> AgentState:
     """LangGraph node: parse user intent from the query.
 
@@ -382,10 +420,17 @@ async def parse_intent(state: AgentState) -> AgentState:
     if urgent := emergency.answer(query, parsed["language"]):
         return {**state, "intent": "knowledge", "response": urgent, "language": parsed["language"], "requested_tasks": [],
                 "sources_asked": False, "drone_asked": False, "pollutant": "no2", "status": "thinking"}
+    if refused := guard.refusal(query, parsed["language"]):
+        return {**state, "intent": "off_topic", "response": refused, "language": parsed["language"], "requested_tasks": [],
+                "sources_asked": False, "drone_asked": False, "pollutant": "no2", "status": "thinking"}
     drone = asks_for_drone(query)
     named = places.find(query)
+    if "case" in (state.get("requested_tasks") or []) or asks_for_case(query):
+        return _case(state, query, parsed, named)
+    if drone and "location" not in parsed and state.get("location") in places.PLACES and _SEARCH.search(query) and not _HERE.search(query):
+        parsed["location"], parsed["bbox"] = "Mumbai", CITY_BBOXES["mumbai"]["bbox"]
     in_mumbai = parsed.get("location", "Mumbai") in ("Mumbai", *places.PLACES)
-    if drone and parsed["intent"] in ("general_question", "hotspot") and parsed.get("observation_date"):
+    if drone and parsed["intent"] in ("general_question", "hotspot") and (parsed.get("observation_date") or named):
         parsed["intent"] = "analysis"  # "where was a drone needed on 23 Nov": answered from that day's map
 
     details = any(k in parsed for k in ("location", "observation_date", "forecast_hours"))
@@ -405,8 +450,6 @@ async def parse_intent(state: AgentState) -> AgentState:
         parsed["intent"], answer = "knowledge", places.on_day(named, parsed["observation_date"], parsed["language"])
     elif _WHAT_IF.search(query) and parsed["intent"] in ("general_question", "analysis", "hotspot", "forecast"):
         parsed["intent"] = "analysis"  # the simulator runs beside the analysis of a day
-        if "observation_date" not in parsed and not state.get("observation_date") and in_mumbai:
-            parsed["observation_date"] = upload_data.available_dates()[-1]  # the latest stored map; the answer names its day
     elif named and _LASTING.search(query) and "observation_date" not in parsed and parsed["intent"] not in ("report", "forecast"):
         parsed["intent"], answer = "knowledge", places.answer(named, parsed["language"])
     elif named and _POLICY.search(query) and "observation_date" not in parsed and parsed["intent"] != "report":
@@ -416,12 +459,14 @@ async def parse_intent(state: AgentState) -> AgentState:
         label, score = await asyncio.to_thread(
             understand, asked, "location" in parsed)
         if label in ANSWERS and (parsed["intent"] == "general_question" or score >= MIN_FAQ_SCORE):
-            parsed["intent"], answer = "knowledge", _faq(label, parsed)
+            of_place = named and label in ("faq:priority", "faq:exposed")  # these answers list all of Mumbai
+            parsed["intent"], answer = "knowledge", places.answer(named, parsed["language"]) if of_place else _faq(label, parsed)
+        elif parsed["intent"] == "general_question" and label == "off_topic":
+            parsed["intent"], answer = "off_topic", guard.refuse("other", parsed["language"])
         elif named and not drone and "observation_date" not in parsed and "forecast_hours" not in parsed and label != "forecast" \
+                and parsed["intent"] != "downscale" \
                 and not re.search(r"what.?if|simulat|scenario|\d ?%", query, re.IGNORECASE):
             parsed["intent"], answer = "knowledge", places.answer(named, parsed["language"])
-        elif parsed["intent"] == "general_question" and label == "off_topic":
-            parsed["intent"], answer = "off_topic", REFUSAL[parsed["language"]]
         elif parsed["intent"] == "general_question" and label:
             day = parsed.get("observation_date")
             today = datetime.now(UTC).strftime("%Y-%m-%d")

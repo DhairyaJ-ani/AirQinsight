@@ -129,6 +129,8 @@ export default function TrendPanel({
 
       {/* Main Content Area */}
       <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
+        <LiveStationCheck lat={data.coordinates[0]} lon={data.coordinates[1]} pollutant={polKey} name={data.locationName} />
+
         {/* Real-time Concentration & Hazard Badge */}
         <div className="p-3 rounded-md bg-surface border border-line">
           <div className="flex items-center justify-between mb-1.5">
@@ -176,8 +178,6 @@ export default function TrendPanel({
             </p>
           )}
         </div>
-
-        <LiveStationCheck lat={data.coordinates[0]} lon={data.coordinates[1]} pollutant={polKey} name={data.locationName} />
 
         {/* Temporal Trends & Wind Dispersion Scrubber */}
         {hasData && <div className="space-y-2">

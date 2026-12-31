@@ -21,6 +21,7 @@ satellite column data from being compared against surface NAAQS thresholds.
 from __future__ import annotations
 
 import logging
+import re
 import math
 from typing import Any
 
@@ -158,7 +159,7 @@ def _station_day_result(day: dict) -> AnomalyResult:
         evidence=[f"analysis_agent: {len(stations)} CPCB station(s), 24 h to {day['until']}, mean={day['mean']} µg/m³"])
 
 
-NO_MAP = "No map is stored for this place and day. Ready to use: Mumbai, 1 November to 31 December 2025 and 1 November to 20 December 2026. Other places and days need a Google Earth Engine login."
+NO_MAP = "No map is stored for this place and day. Ready to use: Mumbai, 1 November to 31 December 2025 and 1 November to 20 December 2026. The chat uses stored maps only."
 
 
 async def analysis_agent(state: AgentState) -> AgentState:
@@ -178,7 +179,7 @@ async def analysis_agent(state: AgentState) -> AgentState:
         return {
             **state,
             "analysis_result": AnomalyResult(
-                hotspots=[], anomalies=[], summary=NO_MAP if raw.get("status") == "error" else "No analysis data available.",
+                hotspots=[], anomalies=[], summary=NO_MAP if any(r.get("status") == "error" for r in tool_results.values()) or "hotspot" in tool_results else "No analysis data available.",
                 severity="normal", affected_area_km2=0, population_exposed=None,
                 sources=[], evidence=["analysis_agent: no raw data from analysis tool"],
             ),
@@ -659,7 +660,7 @@ def _station_day_drone(day: dict, bbox: tuple[float, float, float, float], place
                            decision_reason=f"No drone needed: {station} CPCB station is {day['nearest_km']} km away and measures this area.")
     else:
         lat, lon, near = (bbox[1] + bbox[3]) / 2, (bbox[0] + bbox[2]) / 2, place
-        why = f"The nearest CPCB station, {station}, is {day['nearest_km']} km away. A drone flight here would add new information."
+        why = f"The nearest CPCB station, {station}, is {day['nearest_km']} km away, so a measurement here would add new information."
     flight = flight_service.check_flight(lat, lon, near)
     return DroneResult(**{**nothing, **{k: flight[k] for k in ("vlos_ok", "airspace_ok", "battery_ok", "weather_ok", "status")}},
                        decision_reason="\n".join([why, *flight["lines"]]),
@@ -687,8 +688,8 @@ async def _asked_day_drone(state: AgentState) -> DroneResult:
     return DroneResult(
         deploy=False, day_search=True, flight_plans=plans, haze_summary=None,
         **(flight_service.checks(plans, max(p["wind"]["speed_ms"] for p in plans), None) if plans else
-           dict.fromkeys(("vlos_ok", "airspace_ok", "battery_ok", "weather_ok"))),
-        status="recommended" if plans else "not_needed", decision_reason="\n".join(mission["lines"]),
+           {**dict.fromkeys(("vlos_ok", "battery_ok", "weather_ok")), "airspace_ok": False if mission["closed"] else None}),
+        status="recommended" if plans else "no_go" if mission["closed"] else "not_needed", decision_reason="\n".join(mission["lines"]),
         evidence=[f"drone_agent: {len(plans)} place(s) usually dirty, high that day and without a station reading"])
 
 
@@ -738,6 +739,17 @@ async def drone_agent(state: AgentState) -> AgentState:
     check_lines = [f"{c['near']}: {c['station']} CPCB station is {c['km']} km away, "
                    + (f"measured {c['reading']:.0f} µg/m³ that day (our map: {c['model']:.0f})." if c["reading"] is not None else "check its reading first.")
                    for c in checks]
+    if red := data.get("red_sites"):
+        check_lines.append(f"No flight suggested, because it would come within 5 km of an airport, where only the Central Government can allow drones: {', '.join(red)}. Measure there from the ground.")
+    if red and not flight_plans:
+        return {
+            **state,
+            "drone_result": DroneResult(
+                deploy=False, flight_plans=[], haze_summary=None,
+                vlos_ok=None, airspace_ok=False, battery_ok=None, weather_ok=None, status="no_go",
+                decision_reason="\n".join(check_lines), evidence=[f"drone_agent: {len(red)} site(s) in an airport's no-drone zone"],
+            ),
+        }
     if checks and not flight_plans:
         return {
             **state,
@@ -764,7 +776,7 @@ async def drone_agent(state: AgentState) -> AgentState:
     if vlos_ok is False:
         reasons.append("heavy haze reduces visibility below VLOS minimum")
     if airspace_ok is False:
-        reasons.append("one or more flights pass within 8 km of an airport: air traffic control must allow them")
+        reasons.append("one or more flights come within 8 km of an airport's edge: air traffic control must allow them")
     if battery_ok is False:
         reasons.append("insufficient battery for round trip at one or more targets")
 
@@ -990,20 +1002,43 @@ SECTOR_WORDS = {"traffic": ("truck", "traffic", "vehicle", "cars", "ट्रक
                 "construction": ("construction", "निर्माण", "बांधकाम")}
 
 
-def asked_cut(query: str):
-    """The cut the user names ("30% fewer trucks") as a scenario; None without a percentage and a sector."""
-    import re
+_PERCENT = re.compile(r"(\d{1,3})\s*(?:%|per\s?cent|प्रतिशत|टक्के)")
+_MORE, _LESS = ("increas", "more ", "rise", "grow", "बढ़", "वाढ"), ("cut", "reduc", "less", "fewer", "lower", "drop", "घटा", "कम", "कमी")
 
+
+def _percent_per_sector(query: str) -> dict[str, tuple[int, bool]]:
+    """{sector: (percent, more)}; each percentage goes to the sectors of its own part of the sentence."""
+    parts = []
+    for part in re.split(r",|;|\band\b|\bbut\b|\bwhile\b|\bplus\b|\sऔर\s|\sआणि\s|\sव\s", query):
+        sectors = [s for s, words in SECTOR_WORDS.items() if any(w in part for w in words)]
+        percent = _PERCENT.search(part)
+        more = True if any(w in part for w in _MORE) else False if any(w in part for w in _LESS) else None
+        parts.append((sectors, int(percent[1]) if percent else None, more, part))
+    # "traffic and industry by 30%" takes the next number, "30% less traffic and industry" the one before
+    both = next((p for p in parts if p[0] and p[1] is not None), None)
+    after = both and _PERCENT.search(both[3]).start() < min(both[3].find(w) for s in both[0] for w in SECTOR_WORDS[s] if w in both[3])
+    found, more = {}, False
+    for i, (sectors, percent, direction, _) in enumerate(parts):
+        more = more if direction is None else direction
+        if percent is None:
+            nearby = [p[1] for p in (parts[:i][::-1] + parts[i:] if after else parts[i:] + parts[:i][::-1])]
+            percent = next((p for p in nearby if p is not None), None)
+        found.update({s: (percent, more) for s in sectors if percent is not None})
+    return found
+
+
+def asked_cut(query: str):
+    """The cuts the user names ("30% fewer trucks and 20% less industry") as a scenario; None without a percentage and a sector."""
     from ml_engine.simulator.scenarios import SimulationScenario
 
-    percent = re.search(r"(\d{1,3})\s*(?:%|per\s?cent|प्रतिशत|टक्के)", query)
-    sectors = [s for s, words in SECTOR_WORDS.items() if any(w in query for w in words)]
-    if not percent or not sectors or not 0 < int(percent[1]) <= 100:
+    cuts = _percent_per_sector(query)
+    if not cuts or any(not 0 < p <= 100 for p, _ in cuts.values()):
         return None
-    more = any(w in query for w in ("increase", "more ", "rise", "बढ़", "वाढ"))
-    factor = 1 + int(percent[1]) / 100 * (1 if more else -1)
-    name = f"{'+' if more else '-'}{percent[1]}% {', '.join(s.replace('_', ' ') for s in sectors)}"
-    return SimulationScenario(name=name, **{f"{s}_emission_factor": factor for s in sectors})
+    groups: dict[tuple[int, bool], list[str]] = {}
+    for sector, cut in cuts.items():
+        groups.setdefault(cut, []).append(sector.replace("_", " "))
+    name = ", ".join(f"{'+' if more else '-'}{p}% {', '.join(sectors)}" for (p, more), sectors in groups.items())
+    return SimulationScenario(name=name, **{f"{s}_emission_factor": round(1 + p / 100 * (1 if more else -1), 2) for s, (p, more) in cuts.items()})
 
 
 async def simulator_agent(state: AgentState) -> AgentState:

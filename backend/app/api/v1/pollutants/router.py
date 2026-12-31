@@ -16,11 +16,13 @@ POST /api/v1/pollutants/openaq/fetch            → trigger OpenAQ data fetch
 from __future__ import annotations
 
 import logging
+from datetime import date
 from typing import Optional
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from pydantic import BaseModel
 
+from app.dependencies import require_admin, require_operator
 from app.models.pollutants import (
     ComplianceSummary,
     CityTrend,
@@ -129,8 +131,8 @@ async def mumbai_data(
                     "active_sensors": int(len(df_s)),
                     "sample_locations": df_s["name"].head(3).tolist() if not df_s.empty else [],
                 }
-        except Exception as exc:
-            openaq_summary = {"status": "unavailable", "detail": str(exc)}
+        except Exception:
+            openaq_summary = {"status": "unavailable"}
 
     return {
         "city": "Mumbai",
@@ -151,6 +153,7 @@ async def mumbai_data(
 async def openaq_mumbai_live(
     pollutant: str = Query("pm25", regex="^(pm25|pm10|no2|co|so2|o3)$"),
     limit: int = Query(10, ge=1, le=50),
+    _user: dict = Depends(require_operator),  # up to 50 calls with the project's key
 ) -> dict:
     """Fetch live ground station observations from OpenAQ v3 for Mumbai."""
     from ml_engine.ingestion.openaq import OpenAQClient
@@ -191,7 +194,8 @@ async def openaq_mumbai_live(
             "readings": readings,
         }
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"OpenAQ live query failed: {exc}")
+        logging.getLogger(__name__).exception("Request failed")
+        raise HTTPException(status_code=500, detail="OpenAQ live query failed. Please try again later.")
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -266,8 +270,8 @@ async def predict_city_pm25(
 class OpenAQFetchRequest(BaseModel):
     pollutant: str = "pm25"
     city: str = "mumbai"
-    start: str = "2023-01-01"
-    end: str = "2023-12-31"
+    start: date = date(2023, 1, 1)
+    end: date = date(2023, 12, 31)
 
 
 @router.post(
@@ -282,7 +286,10 @@ class OpenAQFetchRequest(BaseModel):
 async def trigger_openaq_fetch(
     req: OpenAQFetchRequest,
     background_tasks: BackgroundTasks,
+    _admin: dict = Depends(require_admin),  # it spends the project's OpenAQ quota
 ) -> dict:
+    if not 0 <= (req.end - req.start).days <= 366:
+        raise HTTPException(status_code=422, detail="Ask for one year at most")
     supported = ("pm25", "pm10", "no2", "so2", "co", "o3")
     if req.pollutant not in supported:
         raise HTTPException(status_code=422, detail=f"pollutant must be one of {supported}")
@@ -296,12 +303,12 @@ async def trigger_openaq_fetch(
     def _run_download():
         try:
             from ml_engine.ingestion.openaq_multipollutant import download_pollutant
-            year = req.start[:4]
+            year = req.start.year
             out = f"data/openaq_{req.city}_{req.pollutant}_{year}.csv"
             download_pollutant(
                 pollutant=req.pollutant,
-                start=req.start,
-                end=req.end,
+                start=str(req.start),
+                end=str(req.end),
                 out_csv=out,
                 city=req.city,
             )
@@ -316,7 +323,7 @@ async def trigger_openaq_fetch(
         "message": (
             f"Downloading {req.pollutant.upper()} data for {req.city} "
             f"({req.start} → {req.end}) in background. "
-            f"Output: data/openaq_{req.city}_{req.pollutant}_{req.start[:4]}.csv"
+            f"Output: data/openaq_{req.city}_{req.pollutant}_{req.start.year}.csv"
         ),
         "note": "Check server logs for progress.",
     }
@@ -370,4 +377,5 @@ async def explain_city_prediction(
         xai_res = explain_ensemble_prediction(pol, features_dict=features)
         return {"city": city, **xai_res}
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc))
+        logging.getLogger(__name__).exception("Request failed")
+        raise HTTPException(status_code=500, detail="This could not be calculated. Please try again later.")

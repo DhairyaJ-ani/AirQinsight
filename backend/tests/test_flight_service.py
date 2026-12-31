@@ -21,10 +21,12 @@ def test_missing_inputs_are_not_checked_and_bad_ones_fail():
 def test_target_is_a_dirty_place_far_from_stations():
     target = flight_service.best_target()
     assert target["km"] > flight_service.VERIFY_KM and target["above"] / target["days"] >= 0.65
+    assert not flight_service.in_red_zone(target)
 
 
 @pytest.mark.parametrize(("lat", "lon", "wind", "status"), [
-    (19.09, 72.86, CALM, "permission"),  # beside the airport
+    (19.09, 72.86, CALM, "no_go"),  # beside the airport: Central Government only
+    (19.057, 73.102, CALM, "permission"),  # 5-8 km from an airport's edge
     (19.09, 72.86, (15.0, 270.0), "no_go"),
     (19.30, 72.99, CALM, "check_visibility"),
     (19.30, 72.99, None, "not_checked"),

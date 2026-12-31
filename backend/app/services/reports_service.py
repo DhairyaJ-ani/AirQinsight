@@ -1,3 +1,4 @@
+import logging
 import asyncio
 import io
 import re
@@ -57,7 +58,8 @@ async def _call_engine(fn, bbox: str, city: Optional[str], **kwargs):
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
     except Exception as exc:  # Earth Engine outage / quota, missing satellite data
-        raise HTTPException(status_code=503, detail=f"Report generation failed: {exc}") from exc
+        logging.getLogger(__name__).exception("Request failed")
+        raise HTTPException(status_code=503, detail="Report generation failed. Please try again later.") from exc
 
 
 async def analyse_area(
@@ -81,7 +83,8 @@ async def analyse_area(
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc))
         except Exception as exc:  # no model output for the uploaded data yet
-            raise HTTPException(status_code=503, detail=f"Report generation failed: {exc}") from exc
+            logging.getLogger(__name__).exception("Request failed")
+            raise HTTPException(status_code=503, detail="Report generation failed. Please try again later.") from exc
     return await _call_engine(build_analysis, bbox, city, date=end_date[:10], area_name=region_name,
                               language=language)
 
@@ -89,13 +92,15 @@ async def analyse_area(
 def _drone_mission(region_name: str, bbox: str, date: str, language: str) -> Optional[dict]:
     """The places and flight plans the drone report is about, worded in ``language``; None without a stored map of the day."""
     from app.agent.translations import translate
-    from app.services import flight_service
+    from app.services import case_service, flight_service
+    from app.services.map_picture import map_png
 
     try:
         mission = flight_service.day_mission(date, tuple(_parse_bbox(bbox)), region_name)  # the chat's own area, so both name the same places
     except LookupError:
         return None
-    return {**mission, "kind": "drone", "date": date, "lines": [translate(line, language) for line in mission["lines"]]}
+    return {**mission, "kind": "drone", "date": date, "picture": map_png(date, None, None) if mission["targets"] else None,
+            "lines": [*(translate(line, language) for line in mission["lines"]), *case_service.place_facts(mission["targets"], date, language)]}
 
 
 def sources_brief(bbox: str, date: str, language: str) -> list[str]:
@@ -125,6 +130,19 @@ def _sources_focus(bbox: str, date: str, language: str) -> dict:
     plain = [re.sub(r"\[(.+?)\]\((\S+?)\)", r"\1 (\2)", line).replace("**", "").replace("ₓ", "x")  # not in the PDF font
              for line in sources_brief(bbox, date, language)]
     return {"kind": "sources", "date": date, "plans": [], "lines": [re.sub(r"^- ", "• ", line) for line in plain]}
+
+
+def _case_focus(region_name: str, date: str, language: str) -> Optional[dict]:
+    """The case file of a neighbourhood for the PDF, with the day's map; None without a stored map of the day."""
+    from app.services.case_service import brief
+    from app.services.map_picture import map_png
+    from app.agent.places import PLACES
+
+    try:
+        case = brief(region_name, date, language)
+    except LookupError:
+        return None
+    return {"kind": "case", "date": date, "plans": case["plans"], "lines": case["lines"], "picture": map_png(date, *PLACES[region_name][:2])}
 
 
 async def generate_report(
@@ -158,11 +176,15 @@ async def generate_report(
         language: "en", "hi" or "mr".
         use_ai: Whether to try the Gemini narrative.
         city: Optional known city name; overrides bbox.
-        focus: "drone" for a report on where a drone was needed that day, "sources" for one on what adds NO2 (the general report when the day has no stored map).
+        focus: "drone" for a report on where a drone was needed that day, "sources" for one on what adds NO2, "case" for a neighbourhood's case file (the general report when the day has no stored map).
     """
     brief = await asyncio.to_thread(_drone_mission, region_name, bbox, end_date[:10], language) if focus == "drone" else None
     if focus == "sources":
         brief = await asyncio.to_thread(_sources_focus, bbox, end_date[:10], language)
+    elif focus == "case":
+        brief = await asyncio.to_thread(_case_focus, region_name, end_date[:10], language)
+        if brief is None:
+            raise HTTPException(status_code=422, detail="A case file needs a known Mumbai neighbourhood and a day with a stored map")
     area = _upload_area(data_source, bbox, city)
     if area:
         try:
@@ -172,7 +194,8 @@ async def generate_report(
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc))
         except Exception as exc:  # e.g. no uploaded files
-            raise HTTPException(status_code=503, detail=f"Report generation failed: {exc}") from exc
+            logging.getLogger(__name__).exception("Request failed")
+            raise HTTPException(status_code=503, detail="Report generation failed. Please try again later.") from exc
     else:
         pdf_bytes, meta = await _call_engine(
             build_report, bbox, city, date=end_date[:10], area_name=region_name, language=language, use_ai=use_ai,

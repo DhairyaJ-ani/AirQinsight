@@ -156,7 +156,8 @@ def process(content: bytes, name: str) -> dict:
     from ml_engine.grid import fill_nan_nearest
 
     try:
-        with rasterio.MemoryFile(content) as mem, mem.open() as src:
+        # GTiff only: other formats can name files and web addresses that GDAL would then open
+        with rasterio.MemoryFile(content) as mem, mem.open(driver="GTiff") as src:
             if src.width * src.height > MAX_CELLS:
                 raise ValueError(f"The raster is too large (more than {MAX_CELLS:,} cells).")
             raw, t = src.read(1, masked=True).astype(np.float32).filled(np.nan), src.transform

@@ -12,6 +12,7 @@ from app.services import flight_service, site_evidence, upload_data
 from ml_engine.simulator.scenarios import SECTOR_SHARES
 
 MUMBAI = (72.77, 18.88, 73.12, 19.32)
+AIRPORT = (72.845, 19.08, 72.87, 19.10)
 ASKED = "on 23 nov 2025 find where drone rec is needed make a report for that"
 DHARAVI = {"id": "d", "name": "Dharavi", "lat": 19.041, "lon": 72.853}
 MAHUL = {"id": "m", "name": "Mahul", "lat": 19.018, "lon": 72.895}
@@ -22,8 +23,12 @@ async def test_the_question_gets_the_drone_answer_not_the_general_report():
     general = await run_agent("make a report for mumbai on 23 nov 2025", "drone-q")
     asked = await run_agent(ASKED, "drone-q")  # the city comes from the turn before
     assert asked["response"] != general["response"]
-    assert asked["drone_result"]["status"] == "recommended" and len(asked["drone_result"]["flight_plans"]) == 3
-    assert "Rashtriya Chemicals" in asked["response"] and "Trombay Thermal" in asked["response"]
+    assert asked["drone_result"]["status"] == "recommended" and len(asked["drone_result"]["flight_plans"]) == 2
+    planned = [p["target"]["near"] for p in asked["drone_result"]["flight_plans"]]
+    assert "Trombay Thermal Power Station" in planned and "Rashtriya Chemicals & Fertilizers" not in planned
+    assert "only the Central Government can allow drones: Rashtriya Chemicals" in asked["response"]
+    assert "close to a restricted site (Bhabha" in asked["response"]
+    assert all((p["relocation"] or p)["decision"] == "conditional" for p in asked["drone_result"]["flight_plans"])
     assert [c["type"] for c in asked["mission_cards"]] == ["drone", "report"]
     assert next(a for a in asked["artifacts"])["focus"] == "drone"
     after = await run_agent("make a report for mumbai on 23 nov 2025", "drone-q")
@@ -43,7 +48,9 @@ def test_targets_are_dirty_that_day_unmeasured_apart_and_never_a_restricted_site
         values, *_ = upload_data.read_day(date)
         found = flight_service.day_targets(date, MUMBAI)
         assert found["targets"] and any("Atomic" in s for s in found["no_fly"])
+        assert found["red"] and all(flight_service.in_red_zone(t) for t in found["red"])
         for t in found["targets"]:
+            assert not flight_service.in_red_zone(t)
             assert t["km"] > flight_service.VERIFY_KM and t["value"] > np.median(values) and t["above"] / t["days"] >= site_evidence.USUALLY
             assert not any(flight_service.NO_FLY.search(s) for s in t["sites"])
 
@@ -55,9 +62,19 @@ def test_small_area_other_city_and_unknown_day():
             flight_service.day_targets(date, area)
 
 
+@pytest.mark.asyncio
+async def test_a_place_beside_the_airport_gets_no_flight():
+    from app.services.case_service import _drone
+
+    mission = flight_service.day_mission("2026-11-23", AIRPORT, "Vile Parle")
+    assert not mission["plans"] and mission["closed"] and "no drone flight can be suggested" in mission["lines"][0]
+    lines, plans = _drone("Vile Parle", 19.09, 72.8575, AIRPORT, "2026-11-23", "en")
+    assert not plans and "Central Government" in " ".join(lines) and "No flight needed" not in " ".join(lines)
+
+
 @pytest.mark.parametrize("language", ["hi", "mr"])
 def test_every_line_is_translated(language):
-    lines = [line for day, area in (("2025-11-23", MUMBAI), ("2025-11-23", (72.825, 19.015, 72.850, 19.038)))
+    lines = [line for day, area in (("2025-11-23", MUMBAI), ("2025-11-23", (72.825, 19.015, 72.850, 19.038)), ("2026-11-23", AIRPORT))
              for line in flight_service.day_mission(day, area, "Mumbai")["lines"]]
     for line in lines:
         assert re.search("[\u0900-\u097F]", translate(line, language)), line

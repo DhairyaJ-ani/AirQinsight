@@ -115,6 +115,21 @@ def test_the_cut_the_user_names_is_the_one_simulated():
     assert asked_cut("what if it rains") is None
 
 
+@pytest.mark.parametrize("question,traffic,industry,name", [
+    ("what if we cut traffic by 30% and industry by 20%", 0.7, 0.8, "-30% traffic, -20% industrial"),
+    ("30% fewer trucks and 20% less industry", 0.7, 0.8, "-30% traffic, -20% industrial"),
+    ("cut traffic and industry by 30%", 0.7, 0.7, "-30% traffic, industrial"),
+    ("30% less traffic and industry", 0.7, 0.7, "-30% traffic, industrial"),
+    ("traffic grows by 10% but industry is cut by 40%", 1.1, 0.6, "+10% traffic, -40% industrial"),
+    ("यातायात 30% कम और उद्योग 20% कम", 0.7, 0.8, "-30% traffic, -20% industrial"),
+])
+def test_each_percentage_belongs_to_its_own_sector(question, traffic, industry, name):
+    from app.agent.specialists import asked_cut
+
+    cut = asked_cut(question)
+    assert (cut.traffic_emission_factor, cut.industrial_emission_factor, cut.name) == (traffic, industry, name)
+
+
 def test_the_wind_is_era5_or_still():
     import numpy as np
 

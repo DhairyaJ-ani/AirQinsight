@@ -55,10 +55,39 @@ The training data and scripts in `backend/cache/national10` (125 MB) and `backen
      questions with the word "map" or "exposed" are understood before a date is asked for; a what-if without a date uses the latest stored day and names it.
    - Still open from the reviews: weekday against weekend, ship share, highest reading of a month, a flag column in the CSV in place of left-out rows, a licence for the map files.
    - The Gemini key in `backend/.env` was refused (401) on 31 December 2026; the chat works without it.
+   - Why the map finds 0 of 57 high readings (checked on the pairs file and hourly readings): 56-59% of the variance is between stations and 7-15% between days, so highs are local (other stations
+     average 36-40 on the same days); the satellite passes around 13:30, when high days average 63 at the station against about 120 at 21:00-23:00, and only 7 of 50 are above 80 at that hour.
+     The map's own values run from 13 to 53. Stretching them to the stations' spread still finds 0 (9 false alarms); an alarm at 35 finds 39 with 947 false alarms.
+   - The satellite's pixel is 5.5 x 3.5 km (7 x 3.5 km before 6 August 2019); 3.9 km is only our grid. Say this in the slides.
+   - Home page: the measured reading comes first, with one plain sentence; the Login button no longer covers the pollutant buttons.
+   - Committed, not pushed: the chatbot portal, chosen by the team as the one place for everything. A stored day's map is a picture in the chat with the CPCB readings on top (`/api/v1/evidence/map`);
+     before, every map request waited for Earth Engine. Another place or day is told at once what is stored: the chat starts no new maps. A Mumbai question without a day uses the latest clear stored day and says so.
+     A what-if with two percentages applies each to its own sector (before, the first one was used for all). All eight ready-made questions use stored Mumbai data (`tests/test_chat_portal.py`).
+   - Committed, not pushed: the chat's guard (`app/agent/guard.py`): a list of what it may do (`CAN`), refusals, known form fields only, and while an answer is made no Earth Engine run, no Gemini and no host
+     outside `HOSTS` (an audit hook on name lookups). Only this hour's wind for a flight check still asks Earth Engine. New outside services must be added there. Chat text and map popups are escaped
+     (`frontend/lib/escapeHtml.ts`): before, a script in a form's location ran in the page. Word forms with macros, embedded objects or a DOCTYPE, or over 2 MB, are refused. Dates in forms are DD/MM/YYYY.
+   - Committed, not pushed: security review fixes, replayed in `tests/test_attacks.py`. `app/core/same_site.py` refuses foreign host names, and changes or live streams asked for by another site
+     (when hosting, set `API_HOSTS` and `FRONTEND_URLS`). Uploads open as GeoTIFF only; forms are cut to size before parsing; names are plain text in PDFs; `/files` serves maps, not model files. Admin only
+     (`require_operator`: also the owner at this computer in demo mode): drone calibration, telemetry, storing haze readings, file uploads, live OpenAQ lists; `/openaq/fetch` is admin only, always.
+     Supabase closed on 31 December 2026: before, anyone with the public key could read `profiles` and `user_activity_logs`. `SUPABASE_KEY` in
+     `backend/.env` is now the secret key and `backend/supabase/secure_tables.sql` has been run; checked live: a stranger gets "permission denied" on all three tables, the backend still reads them.
+     Not checked: a real login on the site. One login user has no profile, so the backend refuses them.
+     Packages: `python-jose` replaced by `pyjwt`; Next.js 16.5.3, Pillow 13 and others updated. Left, no fix published: LightGBM (hostile model files; we load only our own) and Pillow ImageMath (not used).
+     Never run `LOCAL_DEMO_MODE` behind a proxy on the same machine: every visitor would look local.
+   - Committed, not pushed: "where do we need a drone" after a question about one neighbourhood now searches all of Mumbai, and the drone PDF has figures for each place
+     (`case_service.place_facts`: nearest reading, sites for and against, 250 m estimate, cuts) and the day's map.
+   - Committed, not pushed: airport rule in one place (`ml_engine/report/flightplan.py`, `_airspace`), used by the chat, case file and PDFs. Source: PIB backgrounder on the Drone
+     Rules 2021 (RU-35-01-0053-280122), distances from the airport's edge: 5-8 km needs air traffic control, 8-12 km stay below 60 m. Nearer than 5 km no flight is suggested; the
+     official text gives no 5 km figure for the red zone, it follows from where yellow starts. The edge is taken as 2.5 km from the airport's centre. Rashtriya Chemicals and the
+     Airport Bus Depot are left out for this; Trombay is "with conditions" because BARC is close. Not in the code: the Digital Sky polygons, naval sites, and police bans
+     (one news site reports a ban for 15 December 2026 to 13 January 2027, not confirmed officially). The ground station itself (19.076, 72.878) lies in the red zone.
+   - Committed, not pushed: the case file (`app/services/case_service.py`, "Build a case for Trombay on 23 Nov 2025"): measurements, two-year history, places to check with evidence for and against, drone plan,
+     what-if, next steps, in three languages and as a PDF. Demo form: `AirQ_Case_File_Request_Form_DEMO.docx`, beside this folder and in `backend/data/sample_inputs`. It says where to look, never who is guilty. It is what sets us apart from MANAS (BMC and IIT Kanpur,
+     75 ground sensors planned, PM2.5 and PM10): they show where it is high, we prepare the inspection. Do not say "only we find the source": MANAS plans that too.
 7. The team is building sensors for buses and other vehicles. Place them beside a CPCB station first; readings between stations are what the map lacks.
 
 ## Checked
-All suites pass (455 app, 174 model). `./start.sh` was run by a reviewer in a clean copy on macOS; Windows and Linux were not tried.
+All suites pass (474 app, 174 model). `./start.sh` was run by a reviewer in a clean copy on macOS; Windows and Linux were not tried.
 
 ## Not solved
 - **The map misses high readings and cannot rank places.** Adding station readings (kriging, each station hidden in turn) did not

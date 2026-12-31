@@ -8,6 +8,9 @@
 | Weather | ERA5-Land; mixing height from NASA GEOS-CF, **estimated from October 2026 on** because that source has no data | same | Copernicus and NASA terms |
 | Ground-level NO₂ map, ~250 m cells | This project's model | same | see below |
 
+The satellite itself measures areas of about 5.5 × 3.5 km below its track, larger towards the edges (7 × 3.5 km before 6 August 2019), once a day around 13:30.
+0.035° is the grid these measurements are stored on here, not a finer measurement.
+
 The MIT licence covers the code. The team has not yet chosen a licence for its own map files.
 
 ## How good is the map?

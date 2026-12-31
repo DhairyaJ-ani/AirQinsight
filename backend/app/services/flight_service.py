@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 
 from app.services import site_evidence, upload_data
 from ml_engine.report.analysis import NAAQS_24H
-from ml_engine.report.flightplan import DRONE, plan
+from ml_engine.report.flightplan import DRONE, RED_KM, in_red_zone, plan
 from ml_engine.report.station_check import VERIFY_KM, measured, nearest
 
 log = logging.getLogger(__name__)
@@ -19,10 +19,12 @@ log = logging.getLogger(__name__)
 WIND_TIMEOUT_S = 12
 TARGETS = 3
 APART_KM = 5.0  # between two targets: neighbouring cells show the same plume
+BESIDE_KM = 6.0  # map cells that touch, also at a corner
 NO_FLY = re.compile(r"atomic|nuclear|naval|navy|military|army|air force|defence|ordnance", re.IGNORECASE)  # never proposed
 EMITTERS = re.compile(r"power|thermal|refiner|petro|chemical|fertili|steel|cement", re.IGNORECASE)  # named first
 UNNAMED = ("Industrial site", "Power plant")
 _POOL = ThreadPoolExecutor(1)
+POLICE = "City police can also ban drones for weeks at a time: ask them for the orders in force before any flight."
 
 
 @functools.lru_cache(maxsize=16)
@@ -45,6 +47,7 @@ def _wind(lat: float, lon: float, hour: str) -> tuple[float, float]:
 
 def wind_now(lat: float, lon: float) -> tuple[float, float] | None:
     """The forecast wind for this hour, or None when it cannot be had in time."""
+    # on the pool's thread the chat's guard does not apply: the wind is a safety check, and the one new reading the chat may ask Earth Engine for
     hour = datetime.now(UTC).replace(minute=0, second=0, microsecond=0).isoformat()
     try:
         return _POOL.submit(_wind, round(lat, 1), round(lon, 1), hour).result(WIND_TIMEOUT_S)
@@ -56,7 +59,7 @@ def wind_now(lat: float, lon: float) -> tuple[float, float] | None:
 @functools.lru_cache(maxsize=1)
 def best_target() -> dict | None:
     """The mapped Mumbai cell most in need of a flight: usually above its surroundings, no CPCB station within
-    ``VERIFY_KM``, highest usual NO2."""
+    ``VERIFY_KM``, outside the airports' no-drone zones, highest usual NO2."""
     stack, transform = site_evidence._history()[1], site_evidence._days("no2")[2]
     y, x = upload_data.cell_centres(transform, stack.shape[1:])
     found = []
@@ -64,7 +67,8 @@ def best_target() -> dict | None:
         for col in range(stack.shape[2]):
             kind, above, days = site_evidence.pattern(row, col)
             station = nearest(float(y[row]), float(x[col]))
-            if kind == "above" and station["km"] > VERIFY_KM:
+            if (kind == "above" and station["km"] > VERIFY_KM and not in_red_zone({"lat": float(y[row]), "lon": float(x[col])})
+                    and not any(NO_FLY.search(s) for s in site_evidence.neighbours(row, col, "") or [])):
                 found.append((site_evidence._median(stack[:, row, col]), row, col, above, days, station))
     if not found:
         return None
@@ -80,8 +84,12 @@ def _site_name(sites: list[str], lat: float, lon: float) -> str:
     return named[0] if named else f"{lat:.2f}°N {lon:.2f}°E"
 
 
+def _km(a: dict, b: dict) -> float:
+    return site_evidence._apart(a["lat"], a["lon"], b["lat"], b["lon"])[0]
+
+
 def day_targets(date: str, area: tuple[float, float, float, float]) -> dict:
-    """Where a flight would have added most on a past day in ``area`` (west, south, east, north): {"targets", "no_fly"}.
+    """Where a flight would have added most on a past day in ``area`` (west, south, east, north): {"targets", "no_fly", "red"}.
 
     A place qualifies when it is usually above its surroundings (two years), was seen by the satellite that day above the
     city's median, and has no CPCB station with a reading that day within ``VERIFY_KM``. Highest first, ``APART_KM`` apart.
@@ -92,6 +100,10 @@ def day_targets(date: str, area: tuple[float, float, float, float]) -> dict:
     cloudy, city = upload_data.cloudy("no2", date), float(site_evidence._median(values.ravel()))
     y, x = upload_data.cell_centres(transform, values.shape)
     west, south, east, north = area
+    half_lon, half_lat = abs(transform.a) / 2, abs(transform.e) / 2
+    if east - west < 2 * half_lon and north - south < 2 * half_lat:  # a neighbourhood: the map cell it lies in
+        lon, lat = (west + east) / 2, (south + north) / 2
+        west, south, east, north = lon - half_lon, lat - half_lat, lon + half_lon, lat + half_lat
     found = []
     for row, lat in enumerate(map(float, y)):
         for col, lon in enumerate(map(float, x)):
@@ -103,23 +115,30 @@ def day_targets(date: str, area: tuple[float, float, float, float]) -> dict:
                 found.append({"lat": lat, "lon": lon, "value": float(values[row, col]), "percent": round((values[row, col] / city - 1) * 100),
                               "above": above, "days": days, "station": station["station"], "km": station["km"],
                               "sites": site_evidence.neighbours(row, col, "") or []})
-    targets, no_fly = [], []
+    targets, no_fly, red, closed_cells = [], [], [], []
     for f in sorted(found, key=lambda f: -f["value"]):
         if closed := [s for s in f["sites"] if NO_FLY.search(s)]:
             no_fly.append(closed[0])
-        elif len(targets) < TARGETS and all(site_evidence._apart(f["lat"], f["lon"], t["lat"], t["lon"])[0] >= APART_KM for t in targets):
-            targets.append({**f, "near": _site_name(f["sites"], f["lat"], f["lon"])})
-    return {"targets": targets, "no_fly": no_fly}
+            closed_cells.append((closed[0], f))
+            continue
+        chosen = red if in_red_zone(f) else targets
+        if len(chosen) < TARGETS and all(_km(f, t) >= APART_KM for t in chosen):
+            chosen.append({**f, "near": _site_name(f["sites"], f["lat"], f["lon"])})
+    for t in targets:
+        t["beside"] = next((name for name, cell in closed_cells if _km(t, cell) < BESIDE_KM), None)
+    return {"targets": targets, "no_fly": no_fly, "red": red}
 
 
 def day_mission(date: str, area: tuple[float, float, float, float], place: str) -> dict:
-    """The answer to "where was a drone needed that day": {"lines", "plans", "targets"}, with the wind of that day."""
+    """The answer to "where was a drone needed that day": {"lines", "plans", "targets", "closed", "red"}, with the wind of that day."""
     found = day_targets(date, area)
     day = datetime.fromisoformat(date).strftime("%d %b %Y")
     lines, plans = [], []
     if found["targets"]:
         lines.append(f"On {day} a drone flight would have added most at {len(found['targets'])} place(s) in {place}. Each is usually dirtier than its "
                      f"surroundings, was above the city's median that day, and had no CPCB reading within {VERIFY_KM:.0f} km.")
+    elif found["red"] or found["no_fly"]:
+        lines.append(f"On {day} no drone flight can be suggested in {place}: every place that met the conditions is closed to drones.")
     else:
         lines.append(f"On {day} no place in {place} met all three conditions for a flight: usually dirtier than its surroundings, above the "
                      f"city's median that day in a clear satellite view, and no CPCB reading within {VERIFY_KM:.0f} km.")
@@ -136,7 +155,15 @@ def day_mission(date: str, area: tuple[float, float, float, float], place: str) 
         lines.append((f"Flight {i}: {used['total_time_min']:.0f} minutes, {used['battery']['remaining_pct']}% battery left with that day's wind ({speed:.1f} m/s). "
                       if wind else f"Flight {i}: that day's wind is not stored, so the battery is not checked. ")
                      + ("" if not flight["relocation"] else f"Launch from {used['distance_km']:.0f} km away. ")
-                     + ("No airport within 8 km." if ok["airspace_ok"] else f"An airport is {used['airspace']['distance_km']} km away: air traffic control must allow it."))
+                     + (f"Airport rule: stay below {used['airspace']['max_agl_m']} m." if ok["airspace_ok"]
+                        else f"An airport's edge is about {used['airspace']['distance_km']} km away: air traffic control must allow it."))
+        if t["beside"]:
+            used["issues"].append("restricted")
+            used["decision"] = "conditional" if used["decision"] == "go" else used["decision"]
+            lines.append(f"Flight {i} is close to a restricted site ({t['beside']}): the Digital Sky map may close this area too, so ask before planning it.")
+    if found["red"]:
+        lines.append(f"Left out although it also met the conditions, because a flight would come within {RED_KM} km of an airport, where only the Central Government can allow drones: "
+                     f"{', '.join(t['near'] for t in found['red'])}. Measure there from the ground.")
     if found["no_fly"]:
         lines.append(f"Left out although it also met the conditions, because it is a restricted site: {', '.join(dict.fromkeys(found['no_fly']))}.")
     high = [f"{name} ({value:.0f})" for name, value in measured(date, area) if value > NAAQS_24H]
@@ -145,7 +172,8 @@ def day_mission(date: str, area: tuple[float, float, float, float], place: str) 
     if found["targets"]:
         lines.append("The names are landmarks, not proven sources: one satellite cell is about 3.9 km wide, so a flight has to find the exact spot. Before flying, check the wind, the visibility and the "
                      "no-fly zones on the Digital Sky map.")
-    return {"lines": lines, "plans": plans, "targets": found["targets"]}
+        lines.append(POLICE)
+    return {"lines": lines, "plans": plans, "targets": found["targets"], "closed": bool(found["red"] or found["no_fly"]), "red": bool(found["red"])}
 
 
 def checks(plans: list[dict], wind_ms: float | None, haze: dict | None) -> dict:
@@ -154,7 +182,7 @@ def checks(plans: list[dict], wind_ms: float | None, haze: dict | None) -> dict:
     visibility = ((haze or {}).get("latest") or {}).get("class")
     return {
         "vlos_ok": visibility in ("clear", "light") if visibility else None,
-        # "yellow": within 8 km of an airport, air traffic control must agree
+        # "yellow": 5-8 km from an airport's edge, air traffic control must agree; "red": nearer, only the Central Government
         "airspace_ok": all(p["airspace"]["zone"] not in ("yellow", "red") for p in plans) if plans else None,
         "battery_ok": all(p["battery"]["remaining_pct"] >= DRONE["reserve"] * 100 for p in plans) if plans else None,
         "weather_ok": wind_ms <= DRONE["max_wind_ms"] if wind_ms is not None else None,
@@ -175,9 +203,13 @@ def check_flight(lat: float, lon: float, near: str) -> dict:
                      f"landing, {used['total_time_min']:.0f} minutes in the air.")
     if flight["relocation"]:
         lines.append(f"The ground station is {flight['distance_km']:.0f} km away, too far for the battery: launch from {used['distance_km']:.0f} km away.")
-    lines.append(f"The nearest airport is {used['airspace']['distance_km']} km away: "
-                 + (f"no special permission needed up to {used['airspace']['max_agl_m']} m high." if ok["airspace_ok"] else "air traffic control must allow the flight."))
+    red = used["airspace"]["zone"] == "red"
+    lines.append(f"The nearest airport's edge is about {used['airspace']['distance_km']} km away: "
+                 + (f"stay below {used['airspace']['max_agl_m']} m." if ok["airspace_ok"] else
+                    "only the Central Government can allow drones there, so no flight is suggested." if red else "air traffic control must allow the flight."))
+    if not red:
+        lines.append(POLICE)
     lines.append("Visibility is not measured: check it on site before take-off.")
-    status = ("no_go" if ok["weather_ok"] is False or ok["battery_ok"] is False else "not_checked" if wind is None
+    status = ("no_go" if red or ok["weather_ok"] is False or ok["battery_ok"] is False else "not_checked" if wind is None
               else "permission" if not ok["airspace_ok"] else "check_visibility")
     return {**ok, "status": status, "lines": lines, "plan": flight}

@@ -93,44 +93,54 @@ def area(name: str) -> dict:
     return {"location": name, "bbox": ",".join(f"{v:.4f}" for v in box), "lat": lat, "lon": lon}
 
 
-def answer(names: list[str], language: str = "en") -> str:
-    from ml_engine.report import accuracy
+def stations(name: str) -> list[dict]:
     from ml_engine.report.station_check import near_place
 
-    t, parts = TEXT.get(language, TEXT["en"]), []
-    pairs = accuracy.pairs()
+    return near_place(name, *PLACES[name][:2], NEAR_KM)
+
+
+def station_lines(name: str, language: str = "en") -> list[str]:
+    """What the CPCB stations near a neighbourhood measured in each stored period."""
+    from ml_engine.report import accuracy
+
+    t, near, pairs = TEXT.get(language, TEXT["en"]), stations(name), accuracy.pairs()
+    lines = []
+    for station in near:
+        for period, d in pairs[pairs["sensor_id"] == station["sensor_id"]].groupby("period"):
+            if len(d) >= accuracy.MIN_DAYS:
+                lines.append(t["station"].format(**station, period=period, mean=d["cpcb_ugm3"].mean(),
+                                                 over=int((d["cpcb_ugm3"] > accuracy.LIMIT).sum()), days=len(d)))
+    if not near:
+        return [t["none"]]
+    return lines or [t["few"].format(station=near[0]["station"], days=accuracy.MIN_DAYS)]
+
+
+def history_lines(name: str, language: str = "en") -> list[str]:
+    """The two-year satellite pattern of a neighbourhood's cell; empty without one."""
+    lat, lon, _ = PLACES[name]
     _, stack, transform = site_evidence._days("no2")
-    for name in names:
-        lat, lon, _ = PLACES[name]
-        lines, near = [f"**{name}**"], near_place(name, lat, lon, NEAR_KM)
-        for station in near:
-            for period, d in pairs[pairs["sensor_id"] == station["sensor_id"]].groupby("period"):
-                if len(d) >= accuracy.MIN_DAYS:
-                    lines.append(t["station"].format(**station, period=period, mean=d["cpcb_ugm3"].mean(),
-                                                     over=int((d["cpcb_ugm3"] > accuracy.LIMIT).sum()), days=len(d)))
-        if not near:
-            lines.append(t["none"])
-        elif len(lines) == 1:
-            lines.append(t["few"].format(station=near[0]["station"], days=accuracy.MIN_DAYS))
-        col, row = (int(v) for v in ~transform * (lon, lat))
-        if 0 <= row < stack.shape[1] and 0 <= col < stack.shape[2]:
-            kind, above, days = site_evidence.pattern(row, col)
-            if kind:
-                lines.append(t[kind].format(n=above, days=days))
-        parts.append("\n".join(lines))
-    return "\n\n".join([*parts, t["end"]])
+    col, row = (int(v) for v in ~transform * (lon, lat))
+    if not (0 <= row < stack.shape[1] and 0 <= col < stack.shape[2]):
+        return []
+    kind, above, days = site_evidence.pattern(row, col)
+    return [TEXT.get(language, TEXT["en"])[kind].format(n=above, days=days)] if kind else []
+
+
+def day_lines(name: str, date: str, language: str = "en") -> list[str]:
+    """What the stations near a neighbourhood measured on one day."""
+    from ml_engine.report import accuracy
+
+    t = TEXT.get(language, TEXT["en"])
+    day = accuracy.pairs()[lambda p: p["date"] == date].set_index("sensor_id")["cpcb_ugm3"]
+    return [t["day"].format(**s, value=day[s["sensor_id"]]) for s in stations(name) if s["sensor_id"] in day.index] or [t["no_day"]]
+
+
+def answer(names: list[str], language: str = "en") -> str:
+    parts = ["\n".join([f"**{name}**", *station_lines(name, language), *history_lines(name, language)]) for name in names]
+    return "\n\n".join([*parts, TEXT.get(language, TEXT["en"])["end"]])
 
 
 def on_day(names: list[str], date: str, language: str = "en") -> str:
     """What the stations of several neighbourhoods measured on one day."""
-    from ml_engine.report import accuracy
-    from ml_engine.report.station_check import near_place
-
-    t = TEXT.get(language, TEXT["en"])
-    day = accuracy.pairs()[lambda p: p["date"] == date].set_index("sensor_id")["cpcb_ugm3"]
-    parts = [t["day_head"].format(date=date)]
-    for name in names:
-        lat, lon, _ = PLACES[name]
-        lines = [t["day"].format(**s, value=day[s["sensor_id"]]) for s in near_place(name, lat, lon, NEAR_KM) if s["sensor_id"] in day.index]
-        parts.append("\n".join([f"**{name}**", *(lines or [t["no_day"]])]))
-    return "\n\n".join(parts)
+    head = TEXT.get(language, TEXT["en"])["day_head"].format(date=date)
+    return "\n\n".join([head, *("\n".join([f"**{name}**", *day_lines(name, date, language)]) for name in names)])

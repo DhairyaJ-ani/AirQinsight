@@ -1,5 +1,6 @@
 'use client';
 
+import { escapeHtml } from '@/lib/escapeHtml';
 import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { loadGoogleMaps, mapThemeOptions } from '@/lib/googleMaps';
 import { currentTheme, useTheme } from '@/lib/theme';
@@ -273,7 +274,7 @@ export default function SimulationMap({ isSimulating }: SimulationMapProps) {
         const content = `
           <div style="font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11px; padding: 6px 8px; background: var(--color-panel); color: var(--color-fg); border-radius: 8px; min-width: 220px; border: 1px solid var(--color-line);">
             <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--color-line); padding-bottom: 4px; margin-bottom: 6px;">
-              <span style="font-weight: 700; color: ${strokeColor}; font-size: 11px;">${zone.name}</span>
+              <span style="font-weight: 700; color: ${strokeColor}; font-size: 11px;">${escapeHtml(zone.name)}</span>
               <span style="font-family: ui-monospace, monospace; font-size: 9px; padding: 2px 5px; border-radius: 4px; background: ${fillColor}33; color: ${strokeColor};">
                 ${isCurrentActive ? 'ACTIVE TARGET' : isVisited ? 'SAMPLED' : 'CLOUD GAP'}
               </span>
@@ -282,10 +283,10 @@ export default function SimulationMap({ isSimulating }: SimulationMapProps) {
               Cloud Cover: <strong style="color: var(--color-fg);">${Math.round(zone.cloudCover * 100)}%</strong> · Radius: <strong style="color: var(--color-fg);">${(zone.radius / 1000).toFixed(1)} km</strong>
             </div>
             <div style="font-size: 10px; color: var(--color-fg-muted); margin-bottom: 4px;">
-              Imputed NO2: <strong style="color: var(--color-sky-400);">${zone.imputedNO2 || 'Estimated'}</strong>
+              Imputed NO2: <strong style="color: var(--color-sky-400);">${escapeHtml(zone.imputedNO2 || 'Estimated')}</strong>
             </div>
             <p style="font-size: 9.5px; color: var(--color-fg-subtle); margin: 0; line-height: 1.3;">
-              ${zone.description || 'Persistent cloud-covered zone requiring autonomous drone inspection.'}
+              ${escapeHtml(zone.description || 'Persistent cloud-covered zone requiring autonomous drone inspection.')}
             </p>
           </div>
         `;

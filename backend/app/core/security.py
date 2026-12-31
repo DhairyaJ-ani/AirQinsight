@@ -1,5 +1,5 @@
+import jwt
 from fastapi import HTTPException
-from jose import jwt, JWTError
 
 from app.core.config import settings
 
@@ -22,10 +22,8 @@ def decode_supabase_jwt(token: str) -> dict:
             token,
             settings.SUPABASE_JWT_SECRET,
             algorithms=["HS256"],
-            options={"verify_aud": False},
+            options={"verify_aud": False, "require": ["exp", "sub"]},
         )
         return payload
-    except JWTError:
-        raise HTTPException(status_code=401, detail="Invalid token")
     except Exception:
         raise HTTPException(status_code=401, detail="Invalid token")

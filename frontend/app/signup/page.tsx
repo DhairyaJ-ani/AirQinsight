@@ -11,7 +11,7 @@ function SignUpForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const redirectPath = searchParams.get('redirect') || '/';
-  const targetDestination = redirectPath.startsWith('/') ? redirectPath : '/';
+  const targetDestination = /^\/(?![\/\\])/.test(redirectPath) ? redirectPath : '/' // a path here, never another site;
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');

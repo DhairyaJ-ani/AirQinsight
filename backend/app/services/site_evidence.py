@@ -141,7 +141,7 @@ def driver_rows(drivers: list[dict], language: str = "en") -> list[dict]:
     return sorted([{"label": WIDER[language], "ugm3": round(wider, 1)}, *rows], key=lambda r: -r["ugm3"])
 
 
-def cell_drivers(lat: float, lon: float, date: str) -> dict | None:
+def cell_drivers(lat: float, lon: float, date: str, language: str = "en") -> dict | None:
     """The downscaled ground-level NO2 of the 250 m cell at a point and what moves it: {"value", "average", "drivers"}; None without a map."""
     from app.services.simulator_service import _find_run
     from ml_engine.xai.surface_shap import explain_hotspots
@@ -152,7 +152,7 @@ def cell_drivers(lat: float, lon: float, date: str) -> dict | None:
     except LookupError:
         return None
     cell = next((h for h in explained["hotspots"] if h["point"] == 0), None)
-    return cell and {"value": cell["value"], "average": explained["base_value"], "drivers": driver_rows(cell["drivers"])}
+    return cell and {"value": cell["value"], "average": explained["base_value"], "drivers": driver_rows(cell["drivers"], language)}
 
 
 def contributions(lat: float, lon: float, date: str, sites: list[dict]) -> dict:

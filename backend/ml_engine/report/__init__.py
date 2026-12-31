@@ -188,7 +188,8 @@ def _render(facts, notice, name: str, language: str, use_ai: bool, gemini_api_ke
 
     meta.update(status=shown_status(facts), area_mean=facts["current"]["mean"], date=facts["date"])
     if drone and facts["date"] == drone["date"]:
-        facts = {**facts, "drone_lines": drone["lines"], "focus": drone["kind"], "flight_plans": drone["plans"], "station_checks": []}
+        facts = {**facts, "drone_lines": drone["lines"], "focus": drone["kind"], "flight_plans": drone["plans"],
+                 "station_checks": [], "red_sites": [], "picture": drone.get("picture")}
         use_ai = False  # nothing in it is written by Gemini
     narrative = None
     if use_ai:

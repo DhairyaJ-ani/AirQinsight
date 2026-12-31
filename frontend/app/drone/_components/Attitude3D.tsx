@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RotateCcw, Crosshair, Cpu, Radio } from 'lucide-react';
+import { supabase } from '@/lib/supabase';
 import { droneApi, useAttitude } from './useAttitude';
 
 export default function Attitude3D() {
@@ -326,7 +327,9 @@ export default function Attitude3D() {
   const handleCalibrate = async () => {
     setIsCalibrating(true);
     try {
-      await fetch(`${droneApi()}/calibrate_acc`, { method: 'POST' });
+      const token = (await supabase.auth.getSession()).data.session?.access_token;
+      const res = await fetch(`${droneApi()}/calibrate_acc`, { method: 'POST', headers: token ? { Authorization: `Bearer ${token}` } : {} });
+      if (res.status === 401 || res.status === 403) window.alert('Only an admin can calibrate the drone.');
     } catch {
       // ignore
     } finally {

@@ -1,3 +1,4 @@
+import logging
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -165,7 +166,8 @@ async def get_station_forecast(
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
     except Exception as exc:  # CPCB feed outage, timeout
-        raise HTTPException(status_code=503, detail=f"Station forecast failed: {exc}")
+        logging.getLogger(__name__).exception("Request failed")
+        raise HTTPException(status_code=503, detail="Station forecast failed. Please try again later.")
 
 
 @router.get("/live-map", summary="Today's CPCB readings and the NO2 forecast as hourly maps of a city", tags=["trends"])
@@ -183,4 +185,5 @@ async def get_live_map(
     try:
         return await asyncio.to_thread(station_forecast_service.live_map, city, pollutant)
     except Exception as exc:  # CPCB feed outage, timeout
-        raise HTTPException(status_code=503, detail=f"Live readings are not available: {exc}")
+        logging.getLogger(__name__).exception("Request failed")
+        raise HTTPException(status_code=503, detail="Live readings are not available. Please try again later.")
