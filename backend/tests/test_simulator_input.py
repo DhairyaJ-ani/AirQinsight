@@ -105,3 +105,20 @@ async def test_no_data_instead_of_invented_values(client, body, reason):
     out = await _run(client, **body)
     assert out["status"] == "no_data" and reason in out["message"]
     assert "impact" not in out and "baseline_grid" not in out
+
+
+def test_the_cut_the_user_names_is_the_one_simulated():
+    from app.agent.specialists import asked_cut
+
+    assert asked_cut("what if we cut truck traffic by 30%?").traffic_emission_factor == 0.7
+    assert asked_cut("industrial emissions increase 20 percent").industrial_emission_factor == 1.2
+    assert asked_cut("what if it rains") is None
+
+
+def test_the_wind_is_era5_or_still():
+    import numpy as np
+
+    from app.services import upload_data
+
+    u, v = upload_data.day_wind("1999-01-01", np.array([19.0, 19.1]), np.array([72.8, 72.9, 73.0]))
+    assert u.shape == (2, 3) and not u.any() and not v.any()

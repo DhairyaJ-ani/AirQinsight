@@ -189,19 +189,19 @@ STATUS = {
 }
 STATUS_DESC = {
     "en": {
-        "normal": f"{NO2} across the area is within the national 24-hour standard.",
+        "normal": f"On the map, {NO2} is below the national 24-hour standard. The map alone cannot confirm that the air met it.",
         "elevated": f"{NO2} is above the Normal band, or exceeds the standard in parts of the area.",
         "critical": f"The area-average {NO2} exceeds the national 24-hour standard of 80 {UG}.",
         "critical_spike": f"The area-average {NO2} is in the Hazardous band (above 180 {UG}).",
     },
     "hi": {
-        "normal": f"पूरे क्षेत्र में {NO2} राष्ट्रीय 24-घंटे के मानक के भीतर है।",
+        "normal": f"नक्शे पर {NO2} राष्ट्रीय 24-घंटे के मानक से नीचे है। केवल नक्शे से यह पक्का नहीं होता कि हवा मानक के भीतर थी।",
         "elevated": f"{NO2} सामान्य श्रेणी से ऊपर है, या क्षेत्र के कुछ हिस्सों में मानक से अधिक है।",
         "critical": f"क्षेत्र का औसत {NO2} राष्ट्रीय 24-घंटे के मानक 80 {UG} से अधिक है।",
         "critical_spike": f"क्षेत्र का औसत {NO2} खतरनाक श्रेणी (180 {UG} से अधिक) में है।",
     },
     "mr": {
-        "normal": f"संपूर्ण क्षेत्रात {NO2} राष्ट्रीय 24-तासांच्या मानकाच्या आत आहे.",
+        "normal": f"नकाशावर {NO2} राष्ट्रीय 24-तासांच्या मानकापेक्षा कमी आहे. फक्त नकाशावरून हवा मानकात होती याची खात्री होत नाही.",
         "elevated": f"{NO2} सामान्य श्रेणीपेक्षा जास्त आहे, किंवा क्षेत्राच्या काही भागांत मानकापेक्षा अधिक आहे.",
         "critical": f"क्षेत्राची सरासरी {NO2} राष्ट्रीय 24-तासांच्या 80 {UG} मानकापेक्षा जास्त आहे.",
         "critical_spike": f"क्षेत्राची सरासरी {NO2} धोकादायक श्रेणीत (180 {UG} पेक्षा जास्त) आहे.",
@@ -320,14 +320,14 @@ TREND = {
            "r2_low": "या कालावधीत दैनंदिन चढ-उतार हवामान घटकांमुळे स्पष्ट होत नाहीत."},
 }
 FORECAST = {
-    "en": {"no_exceedance": "No exceedance of the 80 {ug} standard is expected in the next 24 hours.",
+    "en": {"no_exceedance": "The map's forecast stays below the 80 {ug} standard for the next 24 hours; it can miss peaks at single stations.",
            "exceedance_expected": "Alert: {no2} is expected to exceed 80 {ug} over {share}% of the area within {h} hours.",
            "persisting": "Alert: the exceedance is expected to persist through the next 24 hours ({share}% of the area "
                          "at +24 h).",
            "localized_peak": "Localized peaks above 80 {ug} are possible within {h} hours near {place}.",
            "improving": "Conditions are expected to improve: the area above the standard falls to {share}% by +24 h.",
            "wind": "Wind: {speed} m/s from the {dir}. The forecast assumes today's wind persists and is indicative."},
-    "hi": {"no_exceedance": "अगले 24 घंटों में 80 {ug} मानक से अधिक होने की संभावना नहीं है।",
+    "hi": {"no_exceedance": "नक्शे का पूर्वानुमान अगले 24 घंटों में 80 {ug} मानक से नीचे है; किसी एक स्टेशन की ऊँची रीडिंग इससे छूट सकती है।",
            "exceedance_expected": "चेतावनी: {h} घंटों के भीतर क्षेत्र के {share}% हिस्से में {no2} के 80 {ug} से अधिक होने "
                                   "की संभावना है।",
            "persisting": "चेतावनी: मानक से अधिकता अगले 24 घंटों तक बनी रहने की संभावना है (+24 घंटे पर क्षेत्र का "
@@ -335,7 +335,7 @@ FORECAST = {
            "localized_peak": "{h} घंटों के भीतर {place} के पास 80 {ug} से ऊपर स्थानीय उच्च स्तर संभव हैं।",
            "improving": "स्थिति में सुधार की संभावना है: +24 घंटे तक मानक से ऊपर का क्षेत्र घटकर {share}% रह जाएगा।",
            "wind": "हवा: {dir} दिशा से {speed} मी./से.। यह पूर्वानुमान मानता है कि आज की हवा बनी रहेगी, और यह संकेतात्मक है।"},
-    "mr": {"no_exceedance": "पुढील 24 तासांत 80 {ug} मानक ओलांडले जाण्याची शक्यता नाही.",
+    "mr": {"no_exceedance": "नकाशाचा अंदाज पुढील 24 तासांत 80 {ug} मानकाखाली आहे; एखाद्या स्टेशनची जास्त रीडिंग त्यातून सुटू शकते.",
            "exceedance_expected": "इशारा: {h} तासांच्या आत क्षेत्राच्या {share}% भागात {no2} 80 {ug} पेक्षा जास्त होण्याची "
                                   "शक्यता आहे.",
            "persisting": "इशारा: मानकापेक्षा जास्त पातळी पुढील 24 तास कायम राहण्याची शक्यता आहे (+24 तासांवर क्षेत्राचा "
@@ -354,7 +354,7 @@ RISK = {
 }
 RECOMMENDATIONS = {
     "en": {
-        "normal": ["Continue routine monitoring; no special measures are required.",
+        "normal": ["Check a CPCB station or measure on site before calling the area safe.",
                    "Use this period as a baseline for comparing future changes.",
                    "Keep traffic and industrial emission controls in place."],
         "elevated": ["Advise sensitive groups to limit prolonged outdoor exertion near busy roads.",
@@ -373,7 +373,7 @@ RECOMMENDATIONS = {
         "forecast": "Prepare advisories now: an exceedance is forecast within {h} hours.",
     },
     "hi": {
-        "normal": ["नियमित निगरानी जारी रखें; किसी विशेष उपाय की आवश्यकता नहीं है।",
+        "normal": ["इलाके को सुरक्षित कहने से पहले CPCB स्टेशन देखें या मौके पर मापें।",
                    "भविष्य के बदलावों की तुलना के लिए इस अवधि को आधार के रूप में उपयोग करें।",
                    "यातायात और औद्योगिक उत्सर्जन नियंत्रण लागू रखें।"],
         "elevated": ["संवेदनशील समूहों को व्यस्त सड़कों के पास लंबे समय तक बाहर परिश्रम सीमित करने की सलाह दें।",
@@ -392,7 +392,7 @@ RECOMMENDATIONS = {
         "forecast": "अभी से परामर्श तैयार रखें: {h} घंटों के भीतर मानक से अधिकता का पूर्वानुमान है।",
     },
     "mr": {
-        "normal": ["नियमित देखरेख सुरू ठेवा; कोणत्याही विशेष उपायांची गरज नाही.",
+        "normal": ["भाग सुरक्षित म्हणण्यापूर्वी CPCB केंद्र पहा किंवा प्रत्यक्ष मोजा.",
                    "भविष्यातील बदलांची तुलना करण्यासाठी हा कालावधी आधाररेषा म्हणून वापरा.",
                    "वाहतूक व औद्योगिक उत्सर्जन नियंत्रणे लागू ठेवा."],
         "elevated": ["संवेदनशील गटांना गर्दीच्या रस्त्यांजवळ दीर्घकाळ बाहेर श्रम टाळण्याचा सल्ला द्या.",
@@ -728,14 +728,53 @@ def _sources_phrase(facts: dict, lang: str) -> str:
     return joiner.join(names)
 
 
+MEASURED = {
+    "en": {"over": "{a} of {n} CPCB stations measured more than 80 {ug} that day: {names}.",
+           "none_over": "The highest of {n} CPCB stations that day was {names}. Places without a station may differ.",
+           "first": "Look for sources first around: {names}."},
+    "hi": {"over": "उस दिन {n} में से {a} CPCB स्टेशनों ने 80 {ug} से ज़्यादा मापा: {names}।",
+           "none_over": "उस दिन {n} CPCB स्टेशनों में सबसे ज़्यादा {names} था। जहाँ स्टेशन नहीं है, वहाँ अलग हो सकता है।",
+           "first": "पहले इन जगहों के आसपास स्रोत खोजें: {names}।"},
+    "mr": {"over": "त्या दिवशी {n} पैकी {a} CPCB केंद्रांनी 80 {ug} पेक्षा जास्त मोजले: {names}.",
+           "none_over": "त्या दिवशी {n} CPCB केंद्रांपैकी सर्वाधिक {names} होते. जिथे केंद्र नाही तिथे वेगळे असू शकते.",
+           "first": "आधी या ठिकाणांजवळ स्रोत शोधा: {names}."},
+}
+
+
+def _measured(facts: dict) -> tuple[list[tuple[str, float]], list[tuple[str, float]]]:
+    """(all CPCB station averages in the area that day, those above the limit): the map misses these peaks."""
+    from .station_check import measured
+
+    found = measured(facts["date"], facts["area"]["bbox"])
+    return found, [f for f in found if f[1] > 80]
+
+
+def measured_text(facts: dict, lang: str) -> str:
+    found, over = _measured(facts)
+    if not found:
+        return ""
+    names = ", ".join(f"{n} {v:.0f}" for n, v in (over[:4] or found[:1]))
+    return MEASURED[lang]["over" if over else "none_over"].format(a=len(over), n=len(found), ug=UG, names=names)
+
+
+def shown_status(facts: dict) -> str:
+    """The map's status, but never "normal" on a day when a station in the area was above the limit."""
+    status = facts["current"]["status"]
+    return "elevated" if status == "normal" and _measured(facts)[1] else status
+
+
+def status_text(facts: dict, lang: str) -> str:
+    return f"{STATUS_DESC[lang][shown_status(facts)]} {measured_text(facts, lang)}".strip()
+
+
 def summary_text(facts: dict, lang: str) -> str:
     cur = facts["current"]
     text = SUMMARY[lang].format(
         date=fmt_date(facts["date"], lang), area=facts["area"]["name"], no2=NO2, ug=UG, mean=f"{cur['mean']:.0f}",
         pct=f"{abs(cur['pct_vs_naaqs']):.0f}", dir=T[lang]["above"] if cur["pct_vs_naaqs"] > 0 else T[lang]["below"],
-        status=STATUS[lang][cur["status"]], share=pct(cur["share_above_naaqs"]), max=f"{cur['max']:.0f}",
+        status=STATUS[lang][shown_status(facts)], share=pct(cur["share_above_naaqs"]), max=f"{cur['max']:.0f}",
         near=cur["max_near"])
-    parts = [text]
+    parts = [text, *filter(None, [measured_text(facts, lang)])]
     if facts.get("population"):
         parts.append(population_text(facts, lang))
     if facts.get("trend"):
@@ -780,10 +819,12 @@ def risk_text(facts: dict, lang: str) -> str:
 
 
 def recommendations(facts: dict, lang: str) -> list[str]:
-    items = list(RECOMMENDATIONS[lang][facts["current"]["status"]])
+    items = list(RECOMMENDATIONS[lang][shown_status(facts)])
     for a in facts["forecast"]["alerts"]:
         if a["code"] == "exceedance_expected":
             items.insert(0, RECOMMENDATIONS[lang]["forecast"].format(h=a["hours"]))
+    if over := _measured(facts)[1]:
+        items.insert(0, MEASURED[lang]["first"].format(names=", ".join(n for n, _ in over[:4])))
     return items
 
 

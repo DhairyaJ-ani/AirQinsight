@@ -88,9 +88,9 @@ async def test_downscale_router_serves_dates_for_pollutant(auth_client, pollutan
     assert response.status_code == 200
     data = response.json()
     assert "dates" in data
-    assert len(data["dates"]) == 61
+    assert sum(d.startswith("2025") for d in data["dates"]) == 61
     assert data["dates"][0].startswith("2025-11-01")
-    assert data["dates"][-1].startswith("2025-12-31")
+    assert data["dates"][60].startswith("2025-12-31")
 
 
 @pytest.mark.asyncio

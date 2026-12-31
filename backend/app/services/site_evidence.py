@@ -34,7 +34,7 @@ def _days(pollutant: str) -> tuple[list[str], np.ndarray, rasterio.Affine]:
     """(dates, days x rows x columns as observed: cloudy cells are NaN, transform)"""
     dates, layers = upload_data.available_dates(pollutant), []
     for date in dates:
-        with rasterio.open(next(upload_data.data_dir(pollutant).glob(f"*{date}.tif"))) as src:
+        with rasterio.open(upload_data.day_file(date, pollutant)) as src:
             layers.append(src.read(1).astype(float))
             transform = src.transform
     return dates, np.stack(layers), transform
@@ -47,15 +47,17 @@ def _history() -> tuple[list[str], np.ndarray, np.ndarray, np.ndarray]:
         return z["dates"].tolist(), z["no2"].astype(float), z["u10"], z["v10"]
 
 
-@functools.lru_cache(maxsize=1)
-def _mixing_height() -> np.ndarray | None:
-    """Mean over the city on each uploaded day; None without the stored model run."""
-    dates, stack, transform = _days("no2")
+@functools.lru_cache(maxsize=2)
+def _mixing_height(period: Path) -> dict[str, float] | None:
+    """Mean over the city on each day of one uploaded period (they differ in source, so they are not mixed); None
+    without the stored model run."""
+    _, stack, transform = _days("no2")
     y, x = upload_data.cell_centres(transform, stack.shape[1:])
+    dates = [d for d in upload_data.available_dates() if upload_data.period_dir(d) == period]
     days = [upload_data._run_day("coarse_raw.nc", d, y, x) for d in dates]
     if any(d is None for d in days):
         return None
-    return np.array([float(d["blh"].mean()) for d in days])
+    return {d: float(day["blh"].mean()) for d, day in zip(dates, days)}
 
 
 def _median(values: np.ndarray) -> float:
@@ -133,11 +135,12 @@ def _day_check(row: int, col: int, date: str, value: float, pollutant: str) -> d
     text = f"The value here was {_percent(here)} its usual level; the whole map was {_percent(whole)} its own."
     if abs(extra) < CLEAR_PERCENT:
         text += " The place moved with the city, so the day's weather explains it, not one site."
-    heights = _mixing_height() if pollutant == "no2" else None
+    heights = _mixing_height(upload_data.period_dir(date)) if pollutant == "no2" else None
     if heights is not None:
-        height, usual = heights[dates.index(date)], _median(heights)
+        height, usual = heights[date], _median(np.array(list(heights.values())))
         if (whole > 1.1 and height < 0.9 * usual) or (whole < 0.9 and height > 1.1 * usual):
-            text += (f" Air mixed up to {height:.0f} m, usually {usual:.0f} m: "
+            estimated = "an estimated " if date >= "2026-10" else ""  # GEOS-CF heights end in September 2026
+            text += (f" Air mixed up to {estimated}{height:.0f} m, usually {usual:.0f} m: "
                      + ("a low ceiling traps pollution." if whole > 1 else "a high ceiling thins pollution."))
     return {"name": "That day against its usual level", "text": text,
             "result": "supports" if extra >= CLEAR_PERCENT else "against" if whole > 1.1 or extra <= -CLEAR_PERCENT else "unclear"}

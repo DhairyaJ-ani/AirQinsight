@@ -11,8 +11,10 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 
 from ml_engine.forecasting.hindcast_data import CITY_BBOX
+from ml_engine.report.next_day import DAY_HOURS, LIMIT, MEASURED, day_means
 from ml_engine.report.station_check import VERIFY_KM
 
 log = logging.getLogger(__name__)
@@ -22,7 +24,6 @@ CACHE_S = 3600  # CPCB readings are hourly; one refresh costs up to 60 OpenAQ re
 RETRY_S = 300  # after a failed refresh
 LIVE_DIR = BACKEND_DIR / "cache/live"  # survives a server restart
 TIMEOUT_S = 180
-DAY_HOURS = 18  # of 24, for a daily average (CPCB asks for 75 %)
 CITY_WIDTH_DEG = 0.2  # a wider area means the whole city, a narrower one a neighbourhood
 MODELS = ("station_trees", "station_convlstm")  # best first (measured on unseen days); the next one is the backup
 NAMES = {"no2": "NO₂", "pm25": "PM2.5", "pm10": "PM10", "so2": "SO₂", "o3": "O₃", "co": "CO"}
@@ -72,6 +73,28 @@ def nearest_station_forecast(lat: float, lon: float, pollutant: str = "no2") -> 
             "within_2km": km(station) <= VERIFY_KM}  # the area is measured, so a drone goes elsewhere first
 
 
+def _may_stay_high(city: str, past: np.ndarray) -> dict:
+    """NO2 stations (index, average) above the limit over the last 24 h, how many could be judged, and how often this rule was right."""
+    means = day_means(pd.DataFrame(past)).iloc[-1]
+    return {"limit": LIMIT, "judged": int(means.notna().sum()), **MEASURED[city],
+            "stations": [{"index": int(i), "mean": round(float(m), 1)} for i, m in means[means > LIMIT].items()]}
+
+
+def _may_stay_high_lines(city: str, stations: list[dict], latest: datetime) -> list[str]:
+    """The same warning in words, with its measured hit rate."""
+    rule = _may_stay_high(city, np.array([s.get("recent", [None] * 24) for s in stations], dtype=float).T)
+    if not rule["judged"]:
+        return ["Too few CPCB readings for a high-NO₂ warning."]
+    clock = lambda t: t.strftime("%d %b %H:%M")  # noqa: E731
+    high = ", ".join(f"{_short(stations[s['index']]['name'])} ({s['mean']:.0f})" for s in sorted(rule["stations"], key=lambda s: -s["mean"]))
+    return [f"**Warning:** NO₂ may stay high until {clock(latest + timedelta(hours=24))} at: {high}. These stations averaged above "
+            f"{rule['limit']:.0f} µg/m³ in the 24 hours to {clock(latest)}." if high else
+            f"No high-NO₂ warning: none of the {rule['judged']} station(s) with enough readings averaged above {rule['limit']:.0f} µg/m³ "
+            f"in the 24 hours to {clock(latest)}. A new high day can still start.",
+            f"This warning is a simple rule, not AI: in {city.title()}, {rule['period']}, {rule['right']}% of its warnings were right "
+            f"and it caught {rule['found']}% of the high periods."]
+
+
 def live_map(city: str, pollutant: str = "no2") -> dict:
     """The last 24 h of CPCB readings and, for NO2 and PM2.5, the next 24 h of the forecast, spread over a ~1 km grid
     (rows from north to south). Inverse-distance weights: the best of 36 variants at stations left out of the map."""
@@ -100,7 +123,8 @@ def live_map(city: str, pollutant: str = "no2") -> dict:
                        "values": field.round(1).tolist(), "stations": [round(v, 1) if np.isfinite(v) else None for v in values]})
     return {"city": city, "pollutant": pollutant, "bbox": [west, south, east, north], "width": w, "height": h,
             "latest_reading": result["latest_reading"], "model": result["model"], "units": result["units"],
-            "accuracy": result["accuracy"], "stations": [{k: s[k] for k in ("name", "lat", "lon")} for s in stations], "frames": frames}
+            "accuracy": result["accuracy"], "stations": [{k: s[k] for k in ("name", "lat", "lon")} for s in stations], "frames": frames,
+            "may_stay_high": _may_stay_high(city, past) if pollutant == "no2" else None}
 
 
 def _short(name: str) -> str:
@@ -140,9 +164,10 @@ def last_day(bbox: tuple[float, float, float, float], pollutant: str = "no2") ->
             "city": near["city"].title(), "nearest_km": near["station"]["distance_km"], "whole_city": len(stations) > 1}
 
 
-def forecast_text(bbox: tuple[float, float, float, float], now: datetime, pollutant: str = "no2") -> tuple[str, str]:
+def forecast_text(bbox: tuple[float, float, float, float], now: datetime, pollutant: str = "no2", until: str | None = None) -> tuple[str, str]:
     """(plain-language live forecast, trend) for an area: the city average for a city-wide ``bbox``, else its
-    nearest station. Only hours still ahead of ``now`` (Indian time) are given; LookupError when there are none."""
+    nearest station. Only hours still ahead of ``now`` (Indian time) are given; LookupError when there are none.
+    It says so when it ends before or during the day asked about (``until``, YYYY-MM-DD)."""
     near, stations, where = _area_stations(bbox, pollutant)
     age = max(0, round((now - datetime.fromisoformat(near["latest_reading"])).total_seconds() / 3600))
     clock = lambda iso: datetime.fromisoformat(iso).strftime("%d %b %H:%M")  # noqa: E731
@@ -159,6 +184,11 @@ def forecast_text(bbox: tuple[float, float, float, float], now: datetime, pollut
     lines = [f"{NAMES[pollutant]} forecast ({near['model']} on CPCB readings), {where}:",
              f"• {clock(near['latest_reading'])}: {current:.0f} µg/m³ (latest reading, {age} h old)",
              *(f"• {clock(h['valid_at'])}: {v:.0f} µg/m³ expected" for h, v in zip(times, values))]
+    end = datetime.fromisoformat(times[-1]["valid_at"])
+    if until and until > str(now.date()) and until >= str(end.date()):
+        day = datetime.fromisoformat(until).strftime("%d %b")
+        lines.insert(0, f"**Note:** this forecast ends on {end:%d %b %H:%M}, {times[-1]['hours']} hours after the latest CPCB reading. "
+                        + (f"It covers only part of {day}." if until == str(end.date()) else f"It does not reach {day}."))
     if len(values) > 1:
         peak = values.index(max(values))
         lines.append(f"Highest level expected: {values[peak]:.0f} µg/m³ at {clock(times[peak]['valid_at'])}.")
@@ -168,5 +198,7 @@ def forecast_text(bbox: tuple[float, float, float, float], now: datetime, pollut
                      + ", ".join(f"{_short(s['name'])} ({s['horizons'][ahead[-1]]['value']:.0f})" for s in top) + ".")
     error = near["accuracy"]["rmse"][ahead[-1]]
     lines.append(f"Typical error for one station {times[-1]['hours']} h after its reading: ±{error:.0f} µg/m³.")
+    if pollutant == "no2":
+        lines += _may_stay_high_lines(near["city"], stations, datetime.fromisoformat(near["latest_reading"]))
     change = values[-1] - current
     return "\n".join(lines), "rising" if change > 5 else "falling" if change < -5 else "stable"

@@ -17,8 +17,9 @@ from ..env import offline
 log = logging.getLogger(__name__)
 
 STATIONS_CSV = Path(__file__).resolve().parents[1] / "pretrained" / "cpcb_no2_stations.csv"
-DAILY_CSV = STATIONS_CSV.with_name("cpcb_no2_daily_2025.csv")  # daily means of these stations, Nov-Dec 2025 (the uploaded maps)
+DAILY_CSVS = [STATIONS_CSV.with_name(f"cpcb_no2_daily_{year}.csv") for year in (2025, 2026)]  # daily means of these stations on the days of the uploaded maps
 VERIFY_KM = 2.0  # stations this close still differ by ~20 ug/m3 on the same day, so this measures the area, not the exact spot; an urban background station stands for 0.5-4 km around it ("neighbourhood scale", US EPA 40 CFR 58 App. D)
+STUCK_DAYS = 5  # the same average this many days running is a stuck sensor, not air
 MIN_HOURS = 12  # fewer hourly readings are no 24-hour average
 
 
@@ -27,15 +28,32 @@ def stations() -> pd.DataFrame:
     return pd.read_csv(STATIONS_CSV)
 
 
+def readings(path: Path) -> pd.DataFrame:
+    """One period's daily station averages, without the days on which a sensor was stuck."""
+    d = pd.read_csv(path).sort_values(["sensor_id", "date"])
+    same = (d["no2"] != d.groupby("sensor_id")["no2"].shift()).cumsum()
+    return d[d.groupby(same)["no2"].transform("size") < STUCK_DAYS]
+
+
 @functools.lru_cache(maxsize=1)
 def _stored() -> dict[tuple[int, str], float]:
-    d = pd.read_csv(DAILY_CSV)
+    d = pd.concat(map(readings, DAILY_CSVS))
     return dict(zip(zip(d["sensor_id"], d["date"]), d["no2"]))
 
 
 def stored_day_mean(sensor_id: int, date: str) -> float | None:
     """The station's average on a day of the uploaded maps, without asking OpenAQ."""
     return _stored().get((sensor_id, date))
+
+
+def measured(date: str, bbox: tuple[float, float, float, float]) -> list[tuple[str, float]]:
+    """(station, average that day) of the CPCB stations in the area or within ``VERIFY_KM`` of it, highest first."""
+    west, south, east, north = bbox
+    pad = VERIFY_KM / 110.57
+    s = stations()
+    s = s[s["lon"].between(west - pad, east + pad) & s["lat"].between(south - pad, north + pad)]
+    found = [(name.split(",")[0], stored_day_mean(int(i), date)) for i, name in zip(s["sensor_id"], s["name"])]
+    return sorted(((n, v) for n, v in found if v is not None), key=lambda f: -f[1])
 
 
 def nearest(lat: float, lon: float, date: str | None = None) -> dict:

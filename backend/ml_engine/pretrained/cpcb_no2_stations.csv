@@ -2,7 +2,7 @@ sensor_id,name,lat,lon,city
 12235893,"Powai, Mumbai - MPCB",19.1375,72.91506,mumbai
 12235902,"Mahape, Navi Mumbai - MPCB",19.11351,73.00898,mumbai
 12236382,"Deonar, Mumbai - IITM",19.04946,72.923,mumbai
-12236391,"Khindipada-Bhandup West, Mumbai - IITM",19.16439,72.9283,mumbai
+12236391,"Khindipada-Bhandup West, Mumbai - IITM",19.16533,72.9221,mumbai
 12236408,"Chakala-Andheri East, Mumbai - IITM",19.11074,72.86084,mumbai
 12236415,"Borivali East, Mumbai - IITM",19.23241,72.86895,mumbai
 12236423,"Malad West, Mumbai - IITM",19.19709,72.82204,mumbai
@@ -23,8 +23,8 @@ sensor_id,name,lat,lon,city
 12238591,"Sewri, Mumbai - BMC",19.00008,72.85673,mumbai
 12238600,"Ghatkopar, Mumbai - BMC",19.08369,72.92097,mumbai
 12243946,"Sanpada, Navi Mumbai - MPCB",19.05758,73.01514,mumbai
-12252655,"Borivali East, Mumbai - MPCB",19.22747,72.86439,mumbai
-12708243,"Bandra Kurla Complex, Mumbai - IITM",19.0627,72.84614,mumbai
+12252655,"Borivali East, Mumbai - MPCB",19.22433,72.86581,mumbai
+12708243,"Bandra Kurla Complex, Mumbai - IITM",19.05354,72.84643,mumbai
 15645509,"Kalu Nagar, Dombivli - MPCB",19.22684,73.07885,mumbai
 12234675,"CRRI Mathura Road, New Delhi - IMD",28.5512,77.27357,delhi
 12234681,"Burari Crossing, New Delhi - IMD",28.72565,77.20116,delhi

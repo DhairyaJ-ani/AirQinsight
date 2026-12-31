@@ -11,12 +11,13 @@ import json
 import logging
 import re
 from datetime import UTC, date, datetime, timedelta
+from zoneinfo import ZoneInfo
 from typing import Any
 
 from app.agent import indic
 from app.agent.prompts import INTENT_PROMPT
 from app.agent.state import AgentState
-from app.agent.understanding import ANSWERS, understand
+from app.agent.understanding import ANSWERS, answer_text, understand
 from ml_engine.report.chat import REFUSAL
 
 log = logging.getLogger("agent.parser")
@@ -173,7 +174,11 @@ def _detect_date(text: str) -> str | None:
     if named := _named_date(text):
         return named
     lower = text.lower()
-    today = datetime.now(UTC)
+    today = datetime.now(ZoneInfo("Asia/Kolkata"))
+    if "day after tomorrow" in lower:
+        return (today + timedelta(days=2)).strftime("%Y-%m-%d")
+    if "day before yesterday" in lower:
+        return (today - timedelta(days=2)).strftime("%Y-%m-%d")
     if "today" in lower:
         return today.strftime("%Y-%m-%d")
     if "yesterday" in lower:
@@ -181,6 +186,16 @@ def _detect_date(text: str) -> str | None:
     if "tomorrow" in lower:
         return (today + timedelta(days=1)).strftime("%Y-%m-%d")
     return None
+
+
+_NEXT_DAYS = re.compile(r"(?:next|coming|अगले|पुढील|पुढचे|पुढच्या) (?:(\d{1,2}) (?:days?|दिन|दिवस)|week|हफ़्ते|हफ्ते|सप्ताह|आठवड)", re.IGNORECASE)
+
+
+def asked_until(text: str) -> str | None:
+    """The last day a forecast question is about: "tomorrow", a date, "next 3 days", "next week"."""
+    if m := _NEXT_DAYS.search(indic.to_english(text)):
+        return (datetime.now(ZoneInfo("Asia/Kolkata")) + timedelta(days=int(m[1] or 7))).strftime("%Y-%m-%d")
+    return _detect_date(text)
 
 
 _POLLUTANTS = {"pm25": r"(?i:pm|पीएम)[ ._]*2[. ]?5", "pm10": r"(?i:pm|पीएम)[ ._]*10\b", "so2": r"(?i:\bso[2₂]|sul(ph|f)ur|सल्फर)",
@@ -309,7 +324,8 @@ async def parse_intent(state: AgentState) -> AgentState:
         label, score = await asyncio.to_thread(
             understand, asked, "location" in parsed)
         if label in ANSWERS and (parsed["intent"] == "general_question" or score >= MIN_FAQ_SCORE):
-            parsed["intent"], answer = "knowledge", indic.ANSWERS.get(parsed["language"], ANSWERS)[label]
+            parsed["intent"], answer = "knowledge", answer_text(
+                indic.ANSWERS.get(parsed["language"], ANSWERS).get(label, ANSWERS[label]))
         elif parsed["intent"] == "general_question" and label == "off_topic":
             parsed["intent"], answer = "off_topic", REFUSAL[parsed["language"]]
         elif parsed["intent"] == "general_question" and label:

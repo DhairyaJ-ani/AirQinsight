@@ -5,6 +5,9 @@ import type { Frame } from './useGeoTiffLoader';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
+/** The station warning covers the 24 hours after the latest reading (Indian time), which can already be hours old. */
+export const warningEnd = (latest: string) => Date.parse(`${latest}+05:30`) + 24 * 3600_000;
+
 export type LiveCity = 'mumbai' | 'delhi';
 
 /** GET /api/v1/trends/live-map: today's CPCB readings and, for NO2, the 24 h forecast. */
@@ -15,6 +18,8 @@ export interface LiveMap {
   bbox: [number, number, number, number];
   stations: { name: string; lat: number; lon: number }[];
   frames: { time: string; forecast: boolean; values: number[]; stations: (number | null)[] }[];
+  /** NO2 only, null once its 24 hours have passed. Simple rule: stations above the limit over the last 24 h may stay high; ``right`` and ``found`` are measured percentages. */
+  may_stay_high: { limit: number; judged: number; right: number; found: number; period: string; stations: { index: number; mean: number }[] } | null;
   /** Built once here, for the animation. */
   timestamps: string[];
   grids: Map<string, Frame>;
@@ -43,7 +48,7 @@ export function useLiveFrames(city: LiveCity | null, pollutant: string) {
           ])
         );
         setFailed('');
-        setLoaded({ ...data, key, grids, timestamps: [...grids.keys()] });
+        setLoaded({ ...data, may_stay_high: warningEnd(data.latest_reading) > Date.now() ? data.may_stay_high : null, key, grids, timestamps: [...grids.keys()] });
       })
       .catch((err) => {
         if (abort.signal.aborted) return;

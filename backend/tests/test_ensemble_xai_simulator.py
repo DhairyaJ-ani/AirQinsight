@@ -165,8 +165,9 @@ def test_simulator_runner_emission_increase_compliance():
 # ─────────────────────────────────────────────────────────────────────────────
 
 @pytest.mark.asyncio
-async def test_langgraph_specialist_orchestration():
+async def test_langgraph_specialist_orchestration(monkeypatch):
     """Test full LangGraph run produces ensemble, xai, and simulator cards."""
+    monkeypatch.setenv("ML_ENGINE_OFFLINE", "true")  # stored runs only: a test must not start a model run
     graph = get_graph()
     assert "ensemble_confidence_node" in graph.nodes
     assert "xai_agent" in graph.nodes
@@ -178,7 +179,7 @@ async def test_langgraph_specialist_orchestration():
         extra_state={
             "location": "Mumbai, Maharashtra",
             "bbox": "72.77,18.88,73.12,19.32",
-            "observation_date": "2026-03-20",
+            "observation_date": "2025-11-05",
         },
     )
 

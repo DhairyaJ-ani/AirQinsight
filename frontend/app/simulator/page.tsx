@@ -976,6 +976,9 @@ export default function SimulatorPage() {
                 Sector Anthropogenic Levers
               </span>
             </div>
+            <p className="text-[11px] text-zinc-400 mb-3">
+              Assumed shares, not measured here: traffic 38%, industry 32%, power 15%, construction 15%.
+            </p>
 
             {/* Vehicular Traffic */}
             <div className="space-y-1">
@@ -1160,7 +1163,7 @@ export default function SimulatorPage() {
                       : 'bg-rose-500/20 text-rose-400 border border-rose-500/30'
                   }`}
                 >
-                  {noData ? 'NO DATA' : impactData.simulated_compliance}
+                  {noData ? 'NO DATA' : impactData.simulated_compliance === 'COMPLIANT' ? 'MAP BELOW LIMIT' : impactData.simulated_compliance}
                 </span>
               </div>
 
@@ -1344,12 +1347,12 @@ export default function SimulatorPage() {
             <KpiCard
               label="CPCB Compliance"
               status={impactData.simulated_peak_no2 <= 80 ? 'ok' : 'bad'}
-              statusText={impactData.simulated_peak_no2 <= 80 ? 'COMPLIANT' : 'EXCEEDANCE'}
+              statusText={impactData.simulated_peak_no2 <= 80 ? 'MAP BELOW LIMIT' : 'EXCEEDANCE'}
             />
             <KpiCard
               label="WHO Guideline"
               status={impactData.simulated_peak_no2 <= 25 ? 'ok' : 'warn'}
-              statusText={impactData.simulated_peak_no2 <= 25 ? 'COMPLIANT' : 'EXCEEDED'}
+              statusText={impactData.simulated_peak_no2 <= 25 ? 'MAP BELOW LIMIT' : 'EXCEEDED'}
             />
           </div>
           )}
@@ -1379,7 +1382,7 @@ export default function SimulatorPage() {
                 <span className="text-zinc-300">CPCB 24-Hour Standard (80 µg/m³)</span>
                 {impactData.simulated_peak_no2 <= 80 ? (
                   <span className="text-[10px] font-mono font-bold text-emerald-400 flex items-center gap-1">
-                    <CheckCircle2 className="w-3 h-3" /> COMPLIANT
+                    <CheckCircle2 className="w-3 h-3" /> MAP BELOW LIMIT
                   </span>
                 ) : impactData.simulated_peak_no2 > 180 ? (
                   <span className="text-[10px] font-mono font-bold text-purple-400 flex items-center gap-1">
@@ -1396,7 +1399,7 @@ export default function SimulatorPage() {
                 <span className="text-zinc-300">WHO 24-Hour Guideline (25 µg/m³)</span>
                 {impactData.simulated_peak_no2 <= 25 ? (
                   <span className="text-[10px] font-mono font-bold text-emerald-400 flex items-center gap-1">
-                    <CheckCircle2 className="w-3 h-3" /> COMPLIANT
+                    <CheckCircle2 className="w-3 h-3" /> MAP BELOW LIMIT
                   </span>
                 ) : (
                   <span className="text-[10px] font-mono font-bold text-amber-400 flex items-center gap-1">

@@ -191,3 +191,20 @@ async def test_live_map_joins_readings_and_forecast(auth_client):
     assert len(now) == out["width"] * out["height"] and 10 < min(now) and max(now) < 50
     south_west, north_east = now[-out["width"]], now[out["width"] - 1]
     assert south_west < now[0] < north_east  # rows run from north to south
+    assert out["may_stay_high"]["judged"] == 0  # three hours are no daily average
+
+
+def test_a_station_above_the_limit_all_day_may_stay_high():
+    import numpy as np
+    import pandas as pd
+    from app.services.station_forecast_service import _may_stay_high
+    from ml_engine.report.next_day import measure
+
+    wave = np.tile([-5.0, 5.0], 12)
+    past = np.column_stack([wave + 90, wave + 70, np.full(24, 200.0), np.where(np.arange(24) < 7, np.nan, wave + 120)])
+    out = _may_stay_high("mumbai", past)  # the third is a stuck sensor, the fourth has 17 readings
+    assert out["stations"] == [{"index": 0, "mean": 90.0}] and out["judged"] == 2
+
+    days = np.concatenate([np.full(24, v) + wave for v in (100, 100, 50, 100)])
+    got = measure(pd.DataFrame({"a": days}))
+    assert 0 < got["right"] < 100 and 0 < got["found"] < 100

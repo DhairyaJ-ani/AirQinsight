@@ -45,6 +45,8 @@ const TEXT: Record<string, [string, string]> = {
   'Active alerts': ['सक्रिय चेतावनियाँ', 'सक्रिय इशारे'],
   'Regulatory Compliance': ['मानकों का अनुपालन', 'मानकांचे पालन'],
   EXCEEDED: ['सीमा पार', 'मर्यादा ओलांडली'],
+  'NOT CONFIRMED': ['पुष्टि नहीं', 'खात्री नाही'],
+  'NO STATION ABOVE': ['कोई स्टेशन सीमा से ऊपर नहीं', 'एकही स्टेशन मर्यादेपेक्षा जास्त नाही'],
   'WITHIN LIMITS': ['सीमा के भीतर', 'मर्यादेत'],
   'AT RISK': ['जोखिम में', 'जोखमीत'],
   'NOT ASSESSED': ['जाँचा नहीं गया', 'तपासले नाही'],
@@ -115,7 +117,7 @@ const TEXT: Record<string, [string, string]> = {
   'Hotspot Analysis': ['हॉटस्पॉट विश्लेषण', 'हॉटस्पॉट विश्लेषण'],
   'Area Analysis': ['क्षेत्र विश्लेषण', 'क्षेत्र विश्लेषण'],
   // Report card
-  'COMPLIANT (NORMAL)': ['सीमा के भीतर (सामान्य)', 'मर्यादेत (सामान्य)'],
+  'NORMAL (MAP ONLY)': ['सीमा के भीतर (सामान्य)', 'मर्यादेत (सामान्य)'],
   MODERATE: ['मध्यम', 'मध्यम'],
   'ELEVATED EXCEEDANCE': ['बढ़ा हुआ स्तर', 'वाढलेली पातळी'],
   'CRITICAL VIOLATION': ['गंभीर उल्लंघन', 'गंभीर उल्लंघन'],

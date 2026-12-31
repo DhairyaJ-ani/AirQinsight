@@ -65,6 +65,8 @@ def to_netcdf(obj: xr.Dataset | xr.DataArray, path: str | Path, crs: str = DEFAU
     path.parent.mkdir(parents=True, exist_ok=True)
     ds = obj.to_dataset() if isinstance(obj, xr.DataArray) else obj
     ds = ds.rio.write_crs(crs, inplace=False)
+    ds.attrs = {"title": "AirQ Insight model run", "source_data": "Contains modified Copernicus Sentinel-5P data and ERA5-Land",
+                "accuracy": "see DATASET_CARD.md", **ds.attrs}
     encoding = {v: {"zlib": True, "complevel": 4} for v in ds.data_vars if ds[v].dtype.kind in "fiu"}
     ds.to_netcdf(path, engine="h5netcdf", encoding=encoding)
     return path

@@ -336,52 +336,6 @@ async def list_models() -> list[dict]:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# 9. Three-Component Ensemble Prediction
-# ─────────────────────────────────────────────────────────────────────────────
-
-@router.get(
-    "/{city}/ensemble/{pollutant}",
-    summary="Three-component ensemble prediction (AI + LightGBM + Physics)",
-)
-async def predict_city_ensemble(
-    city: str,
-    pollutant: str,
-    state: Optional[str] = Query(None),
-    year: int = Query(2024),
-    no2: Optional[float] = Query(None),
-    so2: Optional[float] = Query(None),
-    pm10: Optional[float] = Query(None),
-    lat: Optional[float] = Query(None),
-    lon: Optional[float] = Query(None),
-    physics_estimate: Optional[float] = Query(None),
-    ai_estimate: Optional[float] = Query(None),
-) -> dict:
-    from ml_engine.registry import get_model_registry
-    pol = pollutant.lower()
-    features = {
-        "year": year,
-        "city": city,
-        "state": state or "",
-        "no2": no2 or 25.0,
-        "so2": so2 or 15.0,
-        "pm10": pm10 or 80.0,
-        "lat": lat or 19.0760,
-        "lon": lon or 72.8777,
-    }
-    registry = get_model_registry()
-    try:
-        ens = registry.predict_ensemble(
-            pol,
-            features_dict=features,
-            physics_estimate=physics_estimate,
-            ai_estimate=ai_estimate,
-        )
-        return {"city": city, **ens.to_dict()}
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc))
-
-
-# ─────────────────────────────────────────────────────────────────────────────
 # 10. Multi-Pollutant Explainable AI (TreeSHAP + Physics Sensitivity)
 # ─────────────────────────────────────────────────────────────────────────────
 

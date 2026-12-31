@@ -55,7 +55,7 @@ RISK_HEADLINES = {
     "critical": "Hazardous conditions detected — immediate action required",
     "high": "Significant pollution event — investigation recommended",
     "moderate": "Elevated levels detected — enhanced monitoring advised",
-    "low": "Conditions within acceptable parameters",
+    "low": "Nothing above the CPCB limit was found",
 }
 
 
@@ -222,6 +222,8 @@ async def mission_controller(state: AgentState) -> AgentState:
     headline = RISK_HEADLINES.get(risk_level, "Assessment complete")
     if compliance.get("cpcb_status") == "NOT ASSESSED":
         headline = "24-hour air-quality limits not checked in this request"
+    elif risk_level == "low" and compliance.get("who_status") == "EXCEEDED":
+        risk_level, headline = "moderate", "Above the WHO guideline for 24 hours"
     status_label = RISK_LABELS.get(risk_level, risk_level)
 
     # Build the evidence chain
@@ -240,7 +242,7 @@ async def mission_controller(state: AgentState) -> AgentState:
     if report.get("generated"):
         actions_taken.append("Auto-generated regulatory PDF report")
     if ensemble:
-        actions_taken.append(f"Map made by a three-model ensemble (R² {ensemble['r2']:.2f} on held-out days)")
+        actions_taken.append("Map made by a three-model ensemble")
     if xai.get("top_contributors"):
         actions_taken.append(f"SHAP explanation generated: {len(xai['top_contributors'])} factors identified")
     if simulator.get("scenario_name"):
@@ -263,8 +265,8 @@ async def mission_controller(state: AgentState) -> AgentState:
     # Downscaling ensemble
     if ensemble:
         response_parts.append(
-            f"**Model ensemble:** XGBoost, Random Forest and LightGBM made the satellite map finer. On held-out days "
-            f"they reach R² {ensemble['r2']:.2f}; on this day they differ by {ensemble['spread_pct']}%.\n"
+            "**How far to trust the map:** against CPCB stations it was off by 14 to 17 µg/m³ on average (Nov-Dec 2025 and 2026). "
+            "It follows good and bad days, but it cannot rank neighbourhoods and it missed all 57 station readings above the limit.\n"
         )
 
     # Analysis section

@@ -47,6 +47,11 @@ export function useHomeGeoTiffLoader(date: string, pollutant: string, kind: 'raw
   const cacheRef = useRef<Map<string, LegacyHomeGeoTiffData>>(new Map());
   const cacheKey = `${pollutant}__${date}__${kind}`;
 
+  const wanted = useRef(cacheKey);
+  useEffect(() => {
+    wanted.current = cacheKey;
+  }, [cacheKey]);
+
   const load = useCallback(async (): Promise<LegacyHomeGeoTiffData | null> => {
     const cached = cacheRef.current.get(cacheKey);
     if (cached) {
@@ -95,11 +100,12 @@ export function useHomeGeoTiffLoader(date: string, pollutant: string, kind: 'raw
       };
 
       cacheRef.current.set(cacheKey, loadedData);
-      setData(loadedData);
+      if (wanted.current === cacheKey) setData(loadedData); // not a late answer for another date or pollutant
       return loadedData;
     } catch (err: unknown) {
       const errorMsg = err instanceof Error ? err.message : 'Failed to fetch GeoTIFF';
       console.warn(`Home GeoTIFF loader: ${errorMsg}`);
+      if (wanted.current !== cacheKey) return null;
       setError(errorMsg);
       setData(null); // no layer rather than an invented one
       return null;

@@ -565,7 +565,6 @@ export function calculateAttribution(
     pollutantName: polInfo.formula,
     units: polInfo.units,
     measurementType: polInfo.isColumn ? 'satellite_column' : 'surface_concentration',
-    datasetId: polKey === 'no2' ? 'no2_61day_2025' : `${polKey}_cams_61day_2025`,
     hazardBand: 'NORMAL',
     forecast: [],
     sources,

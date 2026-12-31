@@ -2,7 +2,7 @@
 
 *Document Version: 2.1.0*  
 *Target Environment: AirQ Insight Platform (Backend & Frontend)*  
-*Companion Documents: [README.md](file:///Users/dhairyapunitjani/Development/My%20bharat%202026/AirQinsight/README.md) · [SYSTEM_ARCHITECTURE.md](file:///Users/dhairyapunitjani/Development/My%20bharat%202026/AirQinsight/SYSTEM_ARCHITECTURE.md) · [REQUIREMENTS_FULFILMENT.md](file:///Users/dhairyapunitjani/Development/My%20bharat%202026/AirQinsight/REQUIREMENTS_FULFILMENT.md)*
+*Companion Documents: [README.md](README.md) · [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md) · [REQUIREMENTS_FULFILMENT.md](REQUIREMENTS_FULFILMENT.md)*
 
 ---
 
@@ -95,23 +95,23 @@ The backend test suite is constructed using **`pytest`** and **`pytest-asyncio`*
 
 | Test Module File | Test Count | Scope & Functional Areas Tested | Key Assertions & Invariants |
 | :--- | :---: | :--- | :--- |
-| [`test_admin.py`](file:///Users/dhairyapunitjani/Development/My%20bharat%202026/AirQinsight/backend/tests/test_admin.py) | 9 | User administration, role verification, account blocking/unblocking, admin dataset ingestion | Unauthorized users get 403; admin status strictly verified via JWT role claims |
-| [`test_analyze.py`](file:///Users/dhairyapunitjani/Development/My%20bharat%202026/AirQinsight/backend/tests/test_analyze.py) | 5 | Hotspot pinpointing, spatial source attribution, buffer radius querying | Buffer returns top pollution contributors; coordinates within domain return valid ranks |
-| [`test_auth.py`](file:///Users/dhairyapunitjani/Development/My%20bharat%202026/AirQinsight/backend/tests/test_auth.py) | 8 | User registration, JWT issuance, password hashing, token validation, session expiry | Secure tokens issued; invalid credentials yield 401; password hashes never leaked |
-| [`test_downscale.py`](file:///Users/dhairyapunitjani/Development/My%20bharat%202026/AirQinsight/backend/tests/test_downscale.py) | 26 | Spatial ML ensemble (XGBoost + RF + LightGBM), iterative backprojection, GeoTIFF generation | Total column mass is conserved within $\pm 0.1\%$; output raster resolution $\approx 250\text{ m}$ |
-| [`test_enhancements_all.py`](file:///Users/dhairyapunitjani/Development/My%20bharat%202026/AirQinsight/backend/tests/test_enhancements_all.py) | 14 | Cross-module scoring, edge-case coordinates, multi-criteria threshold evaluation | Bounding box clamping; edge handling for coastlines; metric consistency |
-| [`test_ensemble_xai_simulator.py`](file:///Users/dhairyapunitjani/Development/My%20bharat%202026/AirQinsight/backend/tests/test_ensemble_xai_simulator.py) | 18 | LangGraph specialist multi-agent coordination, SHAP TreeExplainer, counterfactual policy simulation | SHAP feature sum equals model prediction difference; policy abatement reduces concentrations monotonically |
-| [`test_forecast_point_solver.py`](file:///Users/dhairyapunitjani/Development/My%20bharat%202026/AirQinsight/backend/tests/test_forecast_point_solver.py) | 6 | 2D Advection-Diffusion physical dispersion solver, ERA5 wind advection vectors | Conservation of mass under advective transport; concentration remains strictly non-negative |
-| [`test_globe.py`](file:///Users/dhairyapunitjani/Development/My%20bharat%202026/AirQinsight/backend/tests/test_globe.py) | 5 | 3D planetary globe atmospheric raster endpoint, global column tile generation | Proper JSON coordinate framing; global bounds validation |
-| [`test_historical.py`](file:///Users/dhairyapunitjani/Development/My%20bharat%202026/AirQinsight/backend/tests/test_historical.py) | 12 | Historical raster query router, 61-day date catalog, GeoTIFF streaming endpoints | All 61 dates discoverable; HTTP range requests and GeoTIFF binary MIME types correct |
-| [`test_multi_pollutant_integration.py`](file:///Users/dhairyapunitjani/Development/My%20bharat%202026/AirQinsight/backend/tests/test_multi_pollutant_integration.py) | 32 | Multi-pollutant registry, measurement metadata isolation ($\mu\text{mol/m}^2$ vs $\mu\text{g/m}^3$), $O_3$ attribution abstention | Column units never mixed with surface units; $O_3$ queries strictly abstain from legal source apportionment |
-| [`test_point_and_upload_report.py`](file:///Users/dhairyapunitjani/Development/My%20bharat%202026/AirQinsight/backend/tests/test_point_and_upload_report.py) | 3 | Querying point values & forecasting on custom uploaded GeoTIFFs, upload PDF reports | Uploaded rasters instantly queryable; out-of-bounds clicks return clear 400 bad request |
-| [`test_pois.py`](file:///Users/dhairyapunitjani/Development/My%20bharat%202026/AirQinsight/backend/tests/test_pois.py) | 4 | Points of interest (POIs), industrial stack coordinates, transport corridors | Spatial intersection filters; excessive bounding area requests safely rejected |
-| [`test_pollutant_samples.py`](file:///Users/dhairyapunitjani/Development/My%20bharat%202026/AirQinsight/backend/tests/test_pollutant_samples.py) | 22 | Physical properties of all 305 CAMS GeoTIFFs, manifest integrity, Float32 format, NaN masks | Valid float ranges; zero synthetic values; CRS strictly EPSG:4326 |
-| [`test_pollutants_v2.py`](file:///Users/dhairyapunitjani/Development/My%20bharat%202026/AirQinsight/backend/tests/test_pollutants_v2.py) | 13 | Multi-pollutant registry, NAAQS regulatory compliance engine, NAMP ground model prediction | Indian NAAQS 24-hr standards audited ($60\,\mu\text{g/m}^3$ for $\text{PM}_{2.5}$, $100\,\mu\text{g/m}^3$ for $\text{PM}_{10}$); exceedances trigger alerts |
-| [`test_reports.py`](file:///Users/dhairyapunitjani/Development/My%20bharat%202026/AirQinsight/backend/tests/test_reports.py) | 13 | PDF regulatory compliance generation, multi-language rendering, bounding box overrides | PDF binary format valid (`%PDF-1.4`); CPCB citation and NAAQS tables embedded |
-| [`test_sentinel_samples.py`](file:///Users/dhairyapunitjani/Development/My%20bharat%202026/AirQinsight/backend/tests/test_sentinel_samples.py) | 5 | 8-day Sentinel-5P sample integrity, clear vs cloudy verification, byte match with full archive | 8 test GeoTIFFs identical to master archive; cloudy pixels are strictly NaN |
-| [`test_trends.py`](file:///Users/dhairyapunitjani/Development/My%20bharat%202026/AirQinsight/backend/tests/test_trends.py) | 5 | Temporal trend predictions, 24-hour lead forecast horizons, invalid parameters | Returns 24-step hourly forecast series; negative hours rejected with 422 validation error |
+| [`test_admin.py`](backend/tests/test_admin.py) | 9 | User administration, role verification, account blocking/unblocking, admin dataset ingestion | Unauthorized users get 403; admin status strictly verified via JWT role claims |
+| [`test_analyze.py`](backend/tests/test_analyze.py) | 5 | Hotspot pinpointing, spatial source attribution, buffer radius querying | Buffer returns top pollution contributors; coordinates within domain return valid ranks |
+| [`test_auth.py`](backend/tests/test_auth.py) | 8 | User registration, JWT issuance, password hashing, token validation, session expiry | Secure tokens issued; invalid credentials yield 401; password hashes never leaked |
+| [`test_downscale.py`](backend/tests/test_downscale.py) | 26 | Spatial ML ensemble (XGBoost + RF + LightGBM), iterative backprojection, GeoTIFF generation | Total column mass is conserved within $\pm 0.1\%$; output raster resolution $\approx 250\text{ m}$ |
+| [`test_enhancements_all.py`](backend/tests/test_enhancements_all.py) | 14 | Cross-module scoring, edge-case coordinates, multi-criteria threshold evaluation | Bounding box clamping; edge handling for coastlines; metric consistency |
+| [`test_ensemble_xai_simulator.py`](backend/tests/test_ensemble_xai_simulator.py) | 18 | LangGraph specialist multi-agent coordination, SHAP TreeExplainer, counterfactual policy simulation | SHAP feature sum equals model prediction difference; policy abatement reduces concentrations monotonically |
+| [`test_forecast_point_solver.py`](backend/tests/test_forecast_point_solver.py) | 6 | 2D Advection-Diffusion physical dispersion solver, ERA5 wind advection vectors | Conservation of mass under advective transport; concentration remains strictly non-negative |
+| [`test_globe.py`](backend/tests/test_globe.py) | 5 | 3D planetary globe atmospheric raster endpoint, global column tile generation | Proper JSON coordinate framing; global bounds validation |
+| [`test_historical.py`](backend/tests/test_historical.py) | 12 | Historical raster query router, 61-day date catalog, GeoTIFF streaming endpoints | All 61 dates discoverable; HTTP range requests and GeoTIFF binary MIME types correct |
+| [`test_multi_pollutant_integration.py`](backend/tests/test_multi_pollutant_integration.py) | 32 | Multi-pollutant registry, measurement metadata isolation ($\mu\text{mol/m}^2$ vs $\mu\text{g/m}^3$), $O_3$ attribution abstention | Column units never mixed with surface units; $O_3$ queries strictly abstain from legal source apportionment |
+| [`test_point_and_upload_report.py`](backend/tests/test_point_and_upload_report.py) | 3 | Querying point values & forecasting on custom uploaded GeoTIFFs, upload PDF reports | Uploaded rasters instantly queryable; out-of-bounds clicks return clear 400 bad request |
+| [`test_pois.py`](backend/tests/test_pois.py) | 4 | Points of interest (POIs), industrial stack coordinates, transport corridors | Spatial intersection filters; excessive bounding area requests safely rejected |
+| [`test_pollutant_samples.py`](backend/tests/test_pollutant_samples.py) | 22 | Physical properties of all 305 CAMS GeoTIFFs, manifest integrity, Float32 format, NaN masks | Valid float ranges; zero synthetic values; CRS strictly EPSG:4326 |
+| [`test_pollutants_v2.py`](backend/tests/test_pollutants_v2.py) | 13 | Multi-pollutant registry, NAAQS regulatory compliance engine, NAMP ground model prediction | Indian NAAQS 24-hr standards audited ($60\,\mu\text{g/m}^3$ for $\text{PM}_{2.5}$, $100\,\mu\text{g/m}^3$ for $\text{PM}_{10}$); exceedances trigger alerts |
+| [`test_reports.py`](backend/tests/test_reports.py) | 13 | PDF regulatory compliance generation, multi-language rendering, bounding box overrides | PDF binary format valid (`%PDF-1.4`); CPCB citation and NAAQS tables embedded |
+| [`test_sentinel_samples.py`](backend/tests/test_sentinel_samples.py) | 5 | 8-day Sentinel-5P sample integrity, clear vs cloudy verification, byte match with full archive | 8 test GeoTIFFs identical to master archive; cloudy pixels are strictly NaN |
+| [`test_trends.py`](backend/tests/test_trends.py) | 5 | Temporal trend predictions, 24-hour lead forecast horizons, invalid parameters | Returns 24-step hourly forecast series; negative hours rejected with 422 validation error |
 | **Total Test Suite** | **335** | **Full System Regression & Scientific Verification** | **100% Pass Rate Across All 335 Tests** |
 
 ---
@@ -188,11 +188,11 @@ This section provides actionable API test cases and sample curl commands with ex
 ---
 
 ### Test Case 2: Multi-Pollutant Registry Discovery
-- **Endpoint:** `GET /api/v1/pollutants/registry`
+- **Endpoint:** `GET /api/v1/pollutants/`
 - **Goal:** Verify supported atmospheric pollutants, physical measurement types, and NAAQS limits.
 - **Request:**
   ```bash
-  curl -s http://localhost:8000/api/v1/pollutants/registry | jq
+  curl -s http://localhost:8000/api/v1/pollutants/ | jq
   ```
 - **Expected Response (excerpt):**
   ```json
@@ -264,101 +264,23 @@ This section provides actionable API test cases and sample curl commands with ex
 
 ---
 
-### Test Case 5: Explainable AI (SHAP) Source Attribution Query
-- **Endpoint:** `POST /api/v1/pollutants/explain`
-- **Goal:** Compute game-theoretic Shapley contributions for an observed hotspot.
-- **Request:**
-  ```bash
-  curl -s -X POST "http://localhost:8000/api/v1/pollutants/explain" \
-    -H "Content-Type: application/json" \
-    -d '{
-      "pollutant": "pm25",
-      "lat": 19.076,
-      "lon": 72.877,
-      "date": "2025-11-26"
-    }' | jq
-  ```
-- **Expected Response:**
-  ```json
-  {
-    "pollutant": "pm25",
-    "coordinates": {"lat": 19.076, "lon": 72.877},
-    "predicted_concentration": 84.6,
-    "unit": "µg/m³",
-    "attribution_percentages": {
-      "traffic_road_density": 41.2,
-      "planetary_boundary_layer": 26.8,
-      "industrial_stack_proximity": 18.5,
-      "wind_ventilation_factor": 13.5
-    },
-    "model_confidence_score": 0.88
-  }
-  ```
+### Test Case 5: How accurate is the map?
+```bash
+curl -s http://localhost:8000/api/v1/evidence/accuracy | jq .scores
+```
+One row per period. `above_limit_found` of `above_limit` says how many station readings above 80 µg/m³ the map found.
 
----
+### Test Case 6: What-if simulation
+```bash
+curl -s -X POST http://localhost:8000/api/v1/simulator/run -H "Content-Type: application/json" \
+  -d '{"observation_date": "2025-11-05", "traffic_emission_factor": 0.7}' | jq .impact.executive_summary
+```
+The sector shares behind it are assumed, not measured.
 
-### Test Case 6: Policy "What-If" Counterfactual Simulation
-- **Endpoint:** `POST /api/v1/simulator/simulate`
-- **Goal:** Predict air quality improvements under a 30% traffic reduction and 25% industrial emission cap.
-- **Request:**
-  ```bash
-  curl -s -X POST "http://localhost:8000/api/v1/simulator/simulate" \
-    -H "Content-Type: application/json" \
-    -d '{
-      "pollutant": "pm25",
-      "region": "mumbai",
-      "traffic_reduction_pct": 30.0,
-      "industrial_abatement_pct": 25.0,
-      "construction_halt": true
-    }' | jq
-  ```
-- **Expected Response:**
-  ```json
-  {
-    "status": "success",
-    "baseline_mean_concentration": 78.4,
-    "projected_mean_concentration": 56.1,
-    "percentage_reduction": 28.44,
-    "unit": "µg/m³",
-    "naaqs_status": {
-      "baseline": "EXCEEDED",
-      "projected": "COMPLIANT"
-    }
-  }
-  ```
-
----
-
-### Test Case 7: Drone Flight Inspection Path Generation
-- **Endpoint:** `POST /api/v1/drone/plan-mission`
-- **Goal:** Synthesize an autonomous drone inspection flight plan over a detected plume hotspot.
-- **Request:**
-  ```bash
-  curl -s -X POST "http://localhost:8000/api/v1/drone/plan-mission" \
-    -H "Content-Type: application/json" \
-    -d '{
-      "hotspot_id": "chembur_refinery_zone",
-      "center_lat": 19.015,
-      "center_lon": 72.898,
-      "radius_meters": 1200,
-      "drone_speed_mps": 12,
-      "altitude_meters": 120
-    }' | jq
-  ```
-- **Expected Response:**
-  ```json
-  {
-    "mission_id": "DRONE-MISSION-2025-11-26-001",
-    "total_waypoints": 14,
-    "estimated_flight_time_minutes": 18.5,
-    "battery_consumption_estimate_pct": 62.0,
-    "wind_compensation_applied": true,
-    "waypoints": [
-      {"seq": 1, "lat": 19.010, "lon": 72.892, "alt": 120},
-      {"seq": 2, "lat": 19.012, "lon": 72.895, "alt": 120}
-    ]
-  }
-  ```
+### Test Case 7: Where a drone would add information
+```bash
+curl -s http://localhost:8000/api/v1/drone/target | jq
+```
 
 ---
 

@@ -10,6 +10,7 @@ so repeated requests for the same area and dates return immediately.
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 import logging
@@ -106,10 +107,16 @@ def _run(bbox: tuple[float, float, float, float], day: pd.Timestamp, ee_project:
     return run_dir
 
 
+@functools.lru_cache(maxsize=1)
+def _model_tag() -> str:
+    """The model's contents, not its file time, so that a stored run is found on every computer."""
+    return hashlib.sha1(PRETRAINED_SURFACE_MODEL.read_bytes()).hexdigest() if PRETRAINED_SURFACE_MODEL.exists() else ""
+
+
 def _files_run_dir(input_dir: str | Path) -> Path:
     """Cache location of the run on a folder of daily GeoTIFFs (keyed by file names and sizes)."""
     files = sorted(Path(input_dir).glob("*.tif"))
-    model_tag = PRETRAINED_SURFACE_MODEL.stat().st_mtime_ns if PRETRAINED_SURFACE_MODEL.exists() else 0
+    model_tag = _model_tag()
     key = hashlib.sha1(json.dumps([RUN_FORMAT, "files-ensemble", [(f.name, f.stat().st_size) for f in files],
                                    model_tag, CALIBRATION_FILE.read_text()]).encode()).hexdigest()[:16]
     return RUNS_ROOT / f"files_{key}"

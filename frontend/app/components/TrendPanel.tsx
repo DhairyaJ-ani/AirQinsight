@@ -307,7 +307,7 @@ export default function TrendPanel({
                 {isColumn
                   ? 'Satellite column (not directly compared to surface NAAQS standard)'
                   : data.regulatoryCompliance === 'COMPLIANT'
-                  ? 'Within national standards'
+                  ? 'Below the national limit on the map; check a station'
                   : data.regulatoryCompliance === 'EXCEEDANCE_WARNING'
                   ? `Exceeds 24-hr NAAQS guideline for ${polName}`
                   : `Critical ${polName} threshold alert triggered`}

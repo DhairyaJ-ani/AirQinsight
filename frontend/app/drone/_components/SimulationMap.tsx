@@ -86,7 +86,7 @@ export default function SimulationMap({ isSimulating }: SimulationMapProps) {
 
   // 1. Fetch Cloud Covered Zones from Backend / Satellite Dataset
   useEffect(() => {
-    fetch('http://localhost:8000/api/v1/drone/cloud_zones')
+    fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1/drone/cloud_zones`)
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.json();

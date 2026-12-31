@@ -88,7 +88,46 @@ EXAMPLES: dict[str, list[str]] = {
         "how accurate are the maps", "how is the report made", "can I trust these values",
     ],
     "faq:dates": ["which dates do you have data for", "what cities do you cover", "what data is available", "how recent is the data"],
+    "faq:accuracy": [
+        "how accurate is the map",
+        "what is the uncertainty of the map and how was it validated",
+        "can I trust differences between neighbourhoods",
+        "how reliable are these numbers",
+        "what is the error of the model against ground stations",
+        "how was the model validated",
+    ],
+    "faq:papers": [
+        "which published papers is this based on",
+        "how do I cite this data",
+        "what are the data sources and licences",
+        "references for the method",
+        "where does the data come from",
+    ],
+    "faq:csv": [
+        "export the data as csv with sources",
+        "download the data for my research",
+        "can I get the raw data as geotiff or netcdf",
+        "is there an api",
+        "give me a csv of station readings and map values",
+    ],
+    "faq:priority": [
+        "I am a ward officer, which places should we inspect first",
+        "where should we send inspectors first",
+        "which wards need action first",
+        "which stations exceed the limit most often",
+        "list priority places for the municipal corporation",
+    ],
+    "faq:personal": [
+        "I have asthma, can I go outside",
+        "is it safe for copd patients today",
+        "should children play outside when pollution is high",
+        "advice for pregnant women and pollution",
+        "what should heart patients do on bad air days",
+        "health advice for my elderly parents",
+    ],
 }
+
+ALSO_ABOUT_A_PLACE = {"faq:accuracy", "faq:papers", "faq:csv", "faq:priority", "faq:personal"}  # "which wards of Mumbai first?"
 
 # Wordings the multilingual model does not match to the English examples well enough
 INDIC_EXAMPLES: dict[str, list[str]] = {
@@ -133,11 +172,46 @@ ANSWERS: dict[str, str] = {
         "The maps are **model estimates**, not measurements at every street."
     ),
     "faq:dates": (
-        "Ready to use now: **Mumbai, 1 November to 31 December 2025**. Live station forecasts cover **Mumbai and Delhi**.\n\n"
+        "Ready to use now: **Mumbai, 1 November to 31 December 2025 and 1 November to 20 December 2026**. Live station forecasts cover **Mumbai and Delhi**.\n\n"
         "Other cities and dates can be requested, but their satellite data has to be downloaded first, which can take several "
         "minutes and may not be available."
     ),
+    "faq:accuracy": (
+        "**How far you can trust the map**\n{accuracy}\n\n"
+        "It is useful for comparing days. It is **not** reliable for comparing neighbourhoods or for declaring an area safe; use a CPCB "
+        "station or an on-site measurement for that. The ~250 m is the size of a map cell, not its accuracy.\n\nAll pairs of station and map values: `/accuracy`."
+    ),
+    "faq:papers": (
+        "**Data sources**\n- Satellite NO₂: Copernicus Sentinel-5P TROPOMI, product `COPERNICUS/S5P/OFFL/L3_NO2` (Google Earth Engine).\n"
+        "- Station readings: CPCB and state boards, through OpenAQ.\n- Weather: ERA5-Land (ECMWF / Copernicus).\n- Other pollutants: CAMS, through Open-Meteo.\n\n"
+        "**This tool itself has no published paper.** Sources, licences and how to cite it are in `DATASET_CARD.md`."
+    ),
+    "faq:csv": (
+        "You can download:\n- **CSV** of every station day: CPCB value, map value, error, source and run: open `/accuracy` and press *Download evidence*, "
+        "or call `/api/v1/evidence/csv`.\n- **GeoTIFF** of any day: `/api/v1/historical/{{dataset}}/{{pollutant}}/{{date}}/geotiff`.\n- **All API calls**: `/docs` on the backend."
+    ),
+    "faq:priority": (
+        "**Where to look first** (CPCB stations in Mumbai with the most days above the 24-hour NO₂ limit of 80 µg/m³)\n{priorities}\n\n"
+        "These are measurements, not the map. A high station does not prove which site causes it, and places without a station are not in this list. "
+        "For today, ask *\"NO2 forecast for Mumbai\"*."
+    ),
+    "faq:personal": (
+        "**First check fine dust (PM2.5):** it matters most for asthma, COPD, heart disease, children, pregnancy and older people. Ask *\"PM2.5 forecast for Mumbai\"* for recent readings.\n\n"
+        "**Average of the last 24 hours**\n- **Up to 15 µg/m³** (WHO guideline): normal activity.\n- **15 to 60 µg/m³** (above WHO, within the CPCB limit): people at risk should do less hard exercise near traffic and watch for symptoms.\n"
+        "- **Above 60 µg/m³** (above the CPCB limit): people at risk should stay indoors when possible; children should play inside; a well-fitting N95 helps against dust, not against gases.\n\n"
+        "Keep prescribed medicine or an inhaler with you. **Trouble breathing, chest pain or blue lips: call 108 or go to a hospital now.**\n\n"
+        "This is general information, not reviewed by a doctor yet, and does not replace your own doctor's advice."
+    ),
 }
+
+
+def answer_text(answer: str) -> str:
+    """Fill in the numbers, which come from the stored station readings and never from the text."""
+    from ml_engine.report import accuracy
+
+    if "{" not in answer:
+        return answer
+    return answer.format(accuracy=accuracy.as_text(), priorities=accuracy.priorities_text())
 
 
 @lru_cache(maxsize=2)
@@ -178,7 +252,7 @@ def understand(question: str, about_a_place: bool = False) -> tuple[str | None, 
     similarity = vectors @ encoder.encode(question, normalize_embeddings=True)
     scores = {}
     for label in EXAMPLES:
-        if about_a_place and (label.startswith("faq:") or label in ("help", "greeting")):
+        if about_a_place and label not in ALSO_ABOUT_A_PLACE and (label.startswith("faq:") or label in ("help", "greeting")):
             continue
         # the best example, steadied by the second best
         first, second = np.sort(similarity[[x == label for x in labels]])[::-1][:2]

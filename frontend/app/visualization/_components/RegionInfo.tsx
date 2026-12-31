@@ -155,7 +155,7 @@ export default function RegionInfo({
               Observation Date
             </span>
             <span className="text-[10px] text-zinc-500">
-              {availableDates.length} days in test data
+              {availableDates.length} satellite days
             </span>
           </div>
           <DatePicker

@@ -132,7 +132,7 @@ export default function UploadPage() {
             <Database className="w-4 h-4" />
             <span>Select Bundled Historical Dataset</span>
             <span className="ml-1 text-[10px] px-1.5 py-0.2 rounded bg-blue-500/20 text-blue-300 font-mono">
-              61 Days
+              111 Days
             </span>
           </button>
 

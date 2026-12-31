@@ -14,30 +14,37 @@ export default function MspPanel({ isSimulating, manualOverride = false, onSimul
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const checkStatus = async () => {
       try {
-        const res = await fetch('http://localhost:8000/api/v1/drone/status');
+        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1/drone/status`);
         if (!res.ok) throw new Error('API down');
         const data = await res.json();
+        if (stopped) return;
         const isConn = Boolean(data.connected);
         setConnected(isConn);
         setError(null);
         if (!manualOverride) {
           onSimulationChange(isConn);
         }
-      } catch (err) {
+      } catch {
+        if (stopped) return;
         setConnected(false);
         if (!manualOverride) {
           onSimulationChange(false);
         }
         setError('Backend unavailable');
       }
+      timer = setTimeout(checkStatus, 2000); // after the answer, so that checks never pile up
     };
 
     checkStatus();
-    const interval = setInterval(checkStatus, 300);
 
-    return () => clearInterval(interval);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
   }, [manualOverride, onSimulationChange]);
 
   const isFcActive = connected || manualOverride;

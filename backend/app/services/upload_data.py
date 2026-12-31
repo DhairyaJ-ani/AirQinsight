@@ -31,15 +31,38 @@ def data_dir(pollutant: str = "no2") -> Path:
     return candidates[0]
 
 
-def available_dates(pollutant: str = "no2") -> list[str]:
-    dates = set()
+def _periods(pollutant: str = "no2") -> list[Path]:
+    """The folder of the first uploaded period and those added later (subfolders such as ``2026``). Each NO2 folder has
+    its own model run, so adding a period leaves the maps of the others as they are."""
     d = data_dir(pollutant)
-    if d.exists():
-        for file in d.glob("*.tif"):
-            match = re.search(r"(\d{4}-\d{2}-\d{2})", file.name)
-            if match:
-                dates.add(match.group(1))
-    return sorted(dates)
+    return [d, *sorted(p for p in d.glob("20*") if p.is_dir())]
+
+
+def day_file(date: str, pollutant: str = "no2") -> Path | None:
+    return next((f for d in _periods(pollutant) for f in d.glob(f"*_{date}.tif")), None)
+
+
+def period_dir(date: str, pollutant: str = "no2") -> Path:
+    """The folder that holds this day; the first one for a day that is in none."""
+    path = day_file(date, pollutant)
+    return path.parent if path else data_dir(pollutant)
+
+
+def dataset_id(pollutant: str, date: str) -> str:
+    """Id of the bundled dataset (``/historical/datasets``) with this day."""
+    period = "50day_2026" if period_dir(date, pollutant).name == "2026" else "61day_2025"
+    return f"no2_{period}" if pollutant == "no2" else f"{pollutant}_cams_{period}"
+
+
+def default_date(pollutant: str = "no2") -> str | None:
+    """The latest fully clear day."""
+    dates = available_dates(pollutant)
+    return next((d for d in reversed(dates) if not cloudy(pollutant, d).any()), dates[-1] if dates else None)
+
+
+def available_dates(pollutant: str = "no2") -> list[str]:
+    found = (re.search(r"(\d{4}-\d{2}-\d{2})", f.name) for d in _periods(pollutant) for f in d.glob("*.tif"))
+    return sorted({m.group(1) for m in found if m})
 
 
 def covers(bbox: tuple[float, float, float, float]) -> bool:
@@ -59,7 +82,7 @@ def _run_day(name: str, date: str, y: np.ndarray, x: np.ndarray):
 
     from ml_engine.service import _files_run_dir
 
-    path = _files_run_dir(data_dir()) / name
+    path = _files_run_dir(period_dir(date)) / name
     if not path.exists():
         return None
     with xr.open_dataset(path, engine="h5netcdf") as ds:
@@ -92,7 +115,7 @@ def fine_day(date: str) -> tuple[np.ndarray, rasterio.Affine] | None:
 
     from ml_engine.service import _files_run_dir
 
-    path = _files_run_dir(data_dir()) / "no2_column_fine.nc"
+    path = _files_run_dir(period_dir(date)) / "no2_column_fine.nc"
     if not path.exists():
         return None
     with xr.open_dataset(path, engine="h5netcdf") as ds:
@@ -161,8 +184,7 @@ def process(content: bytes, name: str) -> dict:
 
 def cloudy(pollutant: str, date: str) -> np.ndarray:
     """Cells without a satellite value that day, which ``read_day`` fills."""
-    d = data_dir(pollutant)
-    with rasterio.open(next(d.glob(f"*{date}.tif"))) as src:
+    with rasterio.open(day_file(date, pollutant)) as src:
         return np.isnan(src.read(1))
 
 
@@ -172,6 +194,12 @@ def era5_wind(date: str, y: np.ndarray, x: np.ndarray) -> tuple[np.ndarray, np.n
     if day is None or np.isnan(day["u10"]).any() or np.isnan(day["v10"]).any():
         return None
     return day["u10"].values.astype(np.float32), day["v10"].values.astype(np.float32)
+
+
+def day_wind(date: str, y: np.ndarray, x: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The day's ERA5 wind; still air when it is not stored, never a made-up wind."""
+    still = np.zeros((len(y), len(x)), np.float32)
+    return era5_wind(date, y, x) or (still, still)
 
 
 def wind_arrows(date: str) -> list[dict]:
@@ -187,16 +215,10 @@ def wind_arrows(date: str) -> list[dict]:
 
 def read_day(date: str, pollutant: str = "no2") -> tuple[np.ndarray, rasterio.Affine, str]:
     """(values, transform, date used) for one day and pollutant; cloudy cells filled by ``fill_clouds``."""
-    d = data_dir(pollutant)
     pol_key = (pollutant or "no2").lower()
-    folder_map = {"pm25": "PM25", "pm10": "PM10", "so2": "SO2", "o3": "O3", "co": "CO"}
-    if pol_key in folder_map:
-        path = d / f"{folder_map[pol_key]}_{date}.tif"
-    else:
-        path = d / f"no2_raw_coarse_{date}.tif"
-
-    if not path.exists():
-        files = sorted(d.glob("*.tif"))
+    path = day_file(date, pol_key)
+    if path is None:
+        files = sorted(data_dir(pol_key).glob("*.tif"))
         if not files:
             raise FileNotFoundError(f"No uploaded GeoTIFF data found for {pollutant}")
         path = files[0]
@@ -238,7 +260,6 @@ def point_forecast(lat: float, lon: float, date: str, horizons_h: tuple[int, ...
     }
     units = meta_units.get(pol_key, "µg/m³")
     measurement_type = "satellite_column" if pol_key == "no2" else "surface_concentration"
-    dataset_id = "no2_61day_2025" if pol_key == "no2" else f"{pol_key}_cams_61day_2025"
 
     arr, t, used = read_day(date, pollutant=pol_key)
     h, w = arr.shape
@@ -264,7 +285,7 @@ def point_forecast(lat: float, lon: float, date: str, horizons_h: tuple[int, ...
     return {
         "date": used,
         "pollutant": pol_key,
-        "dataset_id": dataset_id,
+        "dataset_id": dataset_id(pol_key, used),
         "units": units,
         "measurement_type": measurement_type,
         "inside": inside,

@@ -164,13 +164,13 @@ def compute_impact(
 
     if improved:
         recommendation = (
-            f"**Action Recommended:** Enact scenario measures. Peak concentration drops by {abs(peak_change):.1f} µg/m³"
-            + (f", averting CPCB non-compliance for {-pop_change:,d} residents." if pop_change and pop_change < 0 else ".")
+            f"**What-if result:** the highest value on the map drops by {abs(peak_change):.1f} µg/m³"
+            + (f", with {-pop_change:,d} fewer residents above the CPCB limit." if pop_change and pop_change < 0 else ".")
+            + " It assumes traffic makes 38%, industry 32%, power plants 15% and construction 15% of the local NO₂, the same everywhere; these shares are not measured for this place."
         )
     else:
         recommendation = (
-            f"**Advisory:** Current conditions or increased emissions exacerbate localized stagnation. "
-            f"Reinforce emergency traffic and industrial cutbacks immediately."
+            "**What-if result:** the highest value on the map does not drop in this scenario. It assumes traffic makes 38%, industry 32%, power plants 15% and construction 15% of the local NO₂, the same everywhere; these shares are not measured for this place."
         )
 
     return ImpactComparison(

@@ -457,9 +457,9 @@ def build_pdf(facts: dict, lang: str, narrative: dict | None, language_fallback:
     mt.setStyle(TableStyle([("TOPPADDING", (0, 0), (-1, -1), 2), ("BOTTOMPADDING", (0, 0), (-1, -1), 2)]))
     story += [mt, Spacer(1, 8)]
 
-    badge = Table([[Paragraph(f"{L['status']}: {tx.STATUS[lang][cur['status']]}", st["badge"])],
-                   [Paragraph(tx.STATUS_DESC[lang][cur["status"]], st["badged"])]], colWidths=[page_w])
-    badge.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), colors.HexColor(STATUS_COLOURS[cur["status"]])),
+    badge = Table([[Paragraph(f"{L['status']}: {tx.STATUS[lang][tx.shown_status(facts)]}", st["badge"])],
+                   [Paragraph(tx.status_text(facts, lang), st["badged"])]], colWidths=[page_w])
+    badge.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), colors.HexColor(STATUS_COLOURS[tx.shown_status(facts)])),
                                ("LEFTPADDING", (0, 0), (-1, -1), 10), ("TOPPADDING", (0, 0), (-1, -1), 5),
                                ("BOTTOMPADDING", (0, 0), (-1, -1), 5)]))
     story += [badge, Spacer(1, 8)]

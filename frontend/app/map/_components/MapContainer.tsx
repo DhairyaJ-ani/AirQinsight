@@ -18,7 +18,7 @@ import TimeSlider from './TimeSlider'
 import ColorLegend from './ColorLegend'
 import LayerToggle from './LayerToggle'
 
-const API_BASE = 'http://localhost:8000';
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 const MAP_CENTER: [number, number] = [72.85, 19.05]; // Mumbai
 const MAP_ZOOM = 9;
 

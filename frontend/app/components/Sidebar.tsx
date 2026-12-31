@@ -124,6 +124,18 @@ export default function Sidebar({
           <Sliders className="w-4 h-4" />
           What-If Simulator
         </Link>
+
+        <Link
+          href="/accuracy"
+          className={`flex items-center gap-2.5 px-3 py-2 rounded text-xs font-medium transition-colors ${
+            pathname === '/accuracy'
+              ? 'bg-blue-600 text-white shadow-sm'
+              : 'text-zinc-400 hover:text-zinc-200 hover:bg-raised'
+          }`}
+        >
+          <Sliders className="w-4 h-4" />
+          Map Accuracy
+        </Link>
         <Link
           href="/globe"
           className={`flex items-center gap-2.5 px-3 py-2 rounded text-xs font-medium transition-colors ${

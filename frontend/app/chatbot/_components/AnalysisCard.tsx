@@ -49,7 +49,7 @@ interface AnalysisCardProps {
 
 const STATUS_CONFIG: Record<string, { label: string; bg: string; text: string; border: string }> = {
   normal: {
-    label: 'COMPLIANT (NORMAL)',
+    label: 'NORMAL (MAP ONLY)',
     bg: 'bg-emerald-500/15',
     text: 'text-emerald-400',
     border: 'border-emerald-500/30',
@@ -209,10 +209,10 @@ export default function AnalysisCard({
           <div className="flex items-baseline gap-1.5">
             <span
               className={`text-lg font-bold font-mono ${
-                (meanNO2 || 48) > 80 ? 'text-rose-400' : 'text-emerald-400'
+                (meanNO2 ?? 0) > 80 ? 'text-rose-400' : 'text-amber-400'
               }`}
             >
-              {t((meanNO2 || 48) > 80 ? 'EXCEEDED' : 'COMPLIANT')}
+              {t(meanNO2 == null ? 'NOT ASSESSED' : meanNO2 > 80 ? 'EXCEEDED' : 'NOT CONFIRMED')}
             </span>
           </div>
           <div className="mt-1 text-[10px] text-zinc-400">

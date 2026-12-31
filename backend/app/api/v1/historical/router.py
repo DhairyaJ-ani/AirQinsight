@@ -239,6 +239,14 @@ BUNDLED_DATASETS: list[dict[str, Any]] = [
     },
 ]
 
+# The same six products for 1 November - 20 December 2026, in the subfolder "2026" of each folder
+BUNDLED_DATASETS += [
+    {**ds, "id": ds["id"].replace("61day_2025", "50day_2026"), "display_name": ds["display_name"].replace("2025", "2026"),
+     "description": ds["description"].replace("61 daily", "50 daily").replace("31 December 2025", "20 December 2026"),
+     "date_start": "2026-11-01", "date_end": "2026-12-20", "data_dirs": [f"{d}/2026" for d in ds["data_dirs"]]}
+    for ds in BUNDLED_DATASETS if "61day_2025" in ds["id"]
+]
+
 # Pollutants without raster data in the Nov–Dec 2025 window — honest status.
 # If a pollutant has acquired GeoTIFFs on disk, it is dynamically detected as available.
 UNAVAILABLE_POLLUTANTS: dict[str, dict[str, str]] = {}

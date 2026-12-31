@@ -24,6 +24,7 @@ interface PointForecast {
   /** Fully cloudy day without a model estimate, or the request failed: the fields below are missing. */
   no_data?: boolean;
   estimated: boolean;
+  dataset_id: string;
   value: number;
   horizons: { hours: number; no2?: number; value?: number; confidence: number }[];
   wind: { speed: number; deg: number; direction: string; assumed: boolean };
@@ -154,6 +155,7 @@ export default function HomePage() {
       windVector: { speed: pf.wind.speed, direction: `${pf.wind.direction} (${pf.wind.deg}°)`, deg: pf.wind.deg, assumed: pf.wind.assumed },
       regulatoryCompliance: complianceOf(current, selectedPollutant),
       estimated: pf.estimated,
+      datasetId: pf.dataset_id,
       dataStatus: 'ok',
     };
   }, [trendData, pointForecast, pointKey, datesReady, selectedPollutant]);

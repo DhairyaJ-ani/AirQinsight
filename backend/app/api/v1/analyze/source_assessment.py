@@ -311,7 +311,7 @@ async def source_assessment(
         "identification_status": identification_status,
         "selected_pollutant": pol_key,
         "pollutant_display": meta["display"],
-        "dataset_id": f"{pol_key}_cams_61day_2025" if pol_key != "no2" else "no2_61day_2025",
+        "dataset_id": upload_data.dataset_id(pol_key, date),
         "observation_date": date,
         "source_location": {"lat": lat, "lon": lon},
         "source_provenance": meta["source"],

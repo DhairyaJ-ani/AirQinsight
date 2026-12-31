@@ -8,7 +8,7 @@ FastAPI backend for the AI/ML Satellite-Based Air Quality Downscaling & Analysis
 
 | Tool | Version |
 |------|---------|
-| Python | ≥ 3.10 |
+| Python | ≥ 3.12 |
 | [uv](https://github.com/astral-sh/uv) | ≥ 0.4.0 |
 | Supabase project | with tables defined in the spec |
 
@@ -126,7 +126,7 @@ backend/
 
 ## Multi-Pollutant GeoTIFF Datasets & Historical Endpoints
 
-The backend bundles 61 daily georeferenced GeoTIFFs (1 November – 31 December 2025) across all 6 tracked pollutants for the Mumbai study area:
+The backend bundles 111 daily georeferenced GeoTIFFs (1 November – 31 December 2025 and 1 November – 20 December 2026) across all 6 tracked pollutants for the Mumbai study area:
 - **NO₂**: Sentinel-5P TROPOMI tropospheric column composites (µmol/m²), 0.035° resolution.
 - **PM₂.₅, PM₁₀, SO₂, O₃, CO**: CAMS European/Global atmospheric analysis (µg/m³ surface concentration), resampled to the 0.035° domain with NaN-preserved cloud/missing masks.
 

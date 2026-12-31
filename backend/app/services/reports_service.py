@@ -76,7 +76,7 @@ async def analyse_area(
     area = _upload_area(data_source, bbox, city)
     if area:
         try:
-            return await asyncio.to_thread(analyse_upload, upload_data.data_dir(), end_date[:10], region_name, language,
+            return await asyncio.to_thread(analyse_upload, upload_data.period_dir(end_date[:10]), end_date[:10], region_name, language,
                                            settings.EE_PROJECT, area)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc))
@@ -121,7 +121,7 @@ async def generate_report(
     if area:
         try:
             pdf_bytes, meta = await asyncio.to_thread(
-                generate_upload_report, upload_data.data_dir(), end_date[:10], region_name, language, use_ai,
+                generate_upload_report, upload_data.period_dir(end_date[:10]), end_date[:10], region_name, language, use_ai,
                 settings.EE_PROJECT, settings.GEMINI_API_KEY, area)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc))

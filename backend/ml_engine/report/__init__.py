@@ -21,7 +21,7 @@ from ..env import offline, setting
 from .analysis import analyse_run
 from .llm import generate_narrative
 from .pdf import build_pdf, build_unavailable_pdf, resolve_fonts
-from .texts import (ANOMALY, BAND, LANGUAGES, SOURCE, STATUS, forecast_texts, notice_text, recommendations, summary_text,
+from .texts import (shown_status, ANOMALY, BAND, LANGUAGES, SOURCE, STATUS, forecast_texts, notice_text, recommendations, summary_text,
                     trend_texts, anomaly_lines, flight_plan_lines, haze_texts, station_check_lines)
 
 log = logging.getLogger(__name__)
@@ -185,7 +185,7 @@ def _render(facts, notice, name: str, language: str, use_ai: bool, gemini_api_ke
     if facts is None:
         return build_unavailable_pdf(name, notice["requested_date"], used_language, notice), meta
 
-    meta.update(status=facts["current"]["status"], area_mean=facts["current"]["mean"], date=facts["date"])
+    meta.update(status=shown_status(facts), area_mean=facts["current"]["mean"], date=facts["date"])
     narrative = None
     if use_ai:
         try:
@@ -223,7 +223,7 @@ def public_facts(facts: dict, language: str = "en") -> dict:
     out = {k: v for k, v in facts.items() if k not in _NON_JSON}
     out["language"] = language
     out["labels"] = {
-        "status": STATUS[language][facts["current"]["status"]],
+        "status": STATUS[language][shown_status(facts)],
         "band": BAND[language][facts["current"]["band"]],
         "hotspot_sources": [[SOURCE[language][s] for s in h["sources"]] for h in facts["hotspots"]],
         "anomaly_kinds": [[_plain(ANOMALY[language][k]) for k in a["kinds"]] for a in facts.get("anomalies") or []],

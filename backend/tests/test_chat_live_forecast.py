@@ -85,14 +85,14 @@ async def test_today_without_live_forecast_asks_for_a_past_date():
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(("mean", "status"), [(31.0, "EXCEEDED"), (20.0, "WITHIN LIMITS")])
+@pytest.mark.parametrize(("mean", "status"), [(31.0, "EXCEEDED"), (20.0, "NOT CONFIRMED")])
 async def test_who_status_compares_the_area_average(mean, status):
     from app.agent.specialists import compliance_agent
 
     out = await compliance_agent({"analysis_result": {"severity": "normal"},
                                   "tool_results": {"analysis": {"status": "success", "data": {"current": {"mean": mean}}}}})
     assert out["compliance_result"]["who_status"] == status
-    assert out["compliance_result"]["cpcb_status"] == "WITHIN LIMITS"
+    assert out["compliance_result"]["cpcb_status"] == "NOT CONFIRMED"
 
 
 FACTS = {"date": "2025-11-20", "area": {"bbox": [72.77, 18.865, 73.12, 19.32]}, "forecast": {
@@ -157,6 +157,64 @@ async def test_a_live_question_gets_the_measured_day_and_the_limits(live, langua
         assert "Average: 55 µg/m³" in out["response"] and "1 of 2 station(s) above the CPCB limit" in out["response"]
     else:
         assert not _english(out["response"])
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("language, question", [
+    ("en", "Forecast Mumbai"), ("hi", "कल मुंबई में हवा कैसी रहेगी?"), ("mr", "उद्या मुंबईत हवा कशी असेल?")])
+async def test_the_chat_warns_like_the_map_with_the_hit_rate(live, language, question):
+    from ml_engine.report.next_day import MEASURED
+    from tests.test_chat_translations import _english
+
+    live.return_value = DAY
+    high = (await run_agent(question, f"warn-{language}"))["response"]
+    live.return_value = {**CITY, "stations": [{**s, "recent": [15.0, 25.0] * 12} for s in CITY["stations"]]}
+    calm = (await run_agent(question, f"calm-{language}"))["response"]
+    for text in (high, calm):
+        assert f"{MEASURED['mumbai']['right']}%" in text and f"{MEASURED['mumbai']['found']}%" in text
+        assert language == "en" or not _english(text)
+    if language == "en":
+        assert "may stay high until" in high and "at: Dadar (90)." in high
+        assert "may stay high" not in calm and "none of the 2 station(s)" in calm
+
+
+def test_the_answer_says_when_it_ends_before_the_day_asked_about():
+    now, end = LATEST + timedelta(hours=2), LATEST + timedelta(hours=6)
+    first = lambda until: service.forecast_text(MUMBAI, now, "no2", until)[0].split("\n")[0]  # noqa: E731
+    after = first(str((end + timedelta(days=1)).date()))
+    assert "It does not reach" in after and "6 hours after" in after
+    assert first(None).startswith("NO₂ forecast") and first(str(now.date())).startswith("NO₂ forecast")
+    late = LATEST.replace(hour=20)  # its 6 hours end at 02:00 the next day
+    stations = [{**s, "horizons": [{**h, "valid_at": (late + timedelta(hours=h["hours"])).isoformat()} for h in s["horizons"]]}
+                for s in CITY["stations"]]
+    with patch.object(service, "_city_forecast", return_value={**CITY, "latest_reading": late.isoformat(), "stations": stations}):
+        text = service.forecast_text(MUMBAI, late, "no2", str((late + timedelta(days=1)).date()))[0]
+    assert "It covers only part of" in text.split("\n")[0]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("language, question, days", [
+    ("en", "Forecast Mumbai for the day after tomorrow", 2), ("en", "What will the air be like in Mumbai next week?", 7),
+    ("en", "Forecast Mumbai for the next 3 days", 3), ("hi", "परसों मुंबई की हवा कैसी रहेगी?", 2), ("mr", "परवा मुंबईत हवा कशी असेल?", 2)])
+async def test_days_the_forecast_does_not_reach_are_named(language, question, days):
+    from zoneinfo import ZoneInfo
+
+    from app.agent.parser import asked_until
+    from tests.test_chat_translations import _english
+
+    asked = datetime.now(ZoneInfo("Asia/Kolkata")) + timedelta(days=days)
+    assert asked_until(question) == str(asked.date())
+    response = (await run_agent(question, f"reach-{days}-{language}"))["response"]
+    if language == "en":
+        assert f"It does not reach {asked:%d %b}." in response
+    else:
+        assert ("तक नहीं पहुँचता" if language == "hi" else "पर्यंत पोहोचत नाही") in response and not _english(response)
+
+
+def test_the_warning_is_for_no2_and_needs_readings():
+    now = LATEST + timedelta(hours=2)
+    assert "Too few CPCB readings" in service.forecast_text(MUMBAI, now)[0]
+    assert "warning" not in service.forecast_text(MUMBAI, now, "pm25")[0]
 
 
 def test_a_day_needs_enough_hours_and_ozone_has_no_daily_limit(live):

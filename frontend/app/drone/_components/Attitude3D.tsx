@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RotateCcw, Crosshair, Cpu, Radio } from 'lucide-react';
+import { droneApi, useAttitude } from './useAttitude';
 
 export default function Attitude3D() {
   const mountRef = useRef<HTMLDivElement>(null);
@@ -26,69 +27,14 @@ export default function Attitude3D() {
     isCalibratingRef.current = isCalibrating;
   }, [isCalibrating]);
 
-  // Connect to live hardware gyro stream (WebSocket with HTTP polling fallback)
-  useEffect(() => {
-    let isSubscribed = true;
-    let ws: WebSocket | null = null;
-    let pollInterval: NodeJS.Timeout | null = null;
-
-    const host = typeof window !== 'undefined' ? window.location.hostname || 'localhost' : 'localhost';
-    const httpUrl = `http://${host}:8000/api/v1/drone/attitude`;
-    const wsUrl = `ws://${host}:8000/api/v1/drone/ws/attitude`;
-
-    const startPollingFallback = () => {
-      if (pollInterval) return;
-      pollInterval = setInterval(async () => {
-        try {
-          const res = await fetch(httpUrl);
-          if (!res.ok) return;
-          const data = await res.json();
-          if (!isSubscribed) return;
-          hardwareAttitudeRef.current = data;
-          setPitch(data.pitch || 0);
-          setRoll(data.roll || 0);
-          setYaw(data.yaw || 0);
-          setFcConnected(Boolean(data.connected));
-        } catch {
-          if (isSubscribed) setFcConnected(false);
-        }
-      }, 40); // 25Hz polling fallback
-    };
-
-    try {
-      ws = new WebSocket(wsUrl);
-
-      ws.onmessage = (event) => {
-        if (!isSubscribed) return;
-        try {
-          const data = JSON.parse(event.data);
-          hardwareAttitudeRef.current = data;
-          setPitch(data.pitch || 0);
-          setRoll(data.roll || 0);
-          setYaw(data.yaw || 0);
-          setFcConnected(Boolean(data.connected));
-        } catch {
-          // ignore parse error
-        }
-      };
-
-      ws.onerror = () => {
-        startPollingFallback();
-      };
-
-      ws.onclose = () => {
-        startPollingFallback();
-      };
-    } catch {
-      startPollingFallback();
-    }
-
-    return () => {
-      isSubscribed = false;
-      if (ws) ws.close();
-      if (pollInterval) clearInterval(pollInterval);
-    };
-  }, []);
+  useAttitude((data) => {
+    if (!data) return setFcConnected(false);
+    hardwareAttitudeRef.current = data;
+    setPitch(data.pitch || 0);
+    setRoll(data.roll || 0);
+    setYaw(data.yaw || 0);
+    setFcConnected(Boolean(data.connected));
+  });
 
   useEffect(() => {
     const container = mountRef.current;
@@ -380,8 +326,7 @@ export default function Attitude3D() {
   const handleCalibrate = async () => {
     setIsCalibrating(true);
     try {
-      const host = typeof window !== 'undefined' ? window.location.hostname || 'localhost' : 'localhost';
-      await fetch(`http://${host}:8000/api/v1/drone/calibrate_acc`, { method: 'POST' });
+      await fetch(`${droneApi()}/calibrate_acc`, { method: 'POST' });
     } catch {
       // ignore
     } finally {

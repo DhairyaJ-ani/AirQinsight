@@ -133,18 +133,9 @@ def test_three_component_ensemble_unit():
     assert fallback_pred.combined_concentration > 0
 
 
-def test_api_ensemble_endpoint():
-    res = client.get(
-        "/api/v1/pollutants/mumbai/ensemble/pm25",
-        params={"year": 2024, "so2": 15.0, "no2": 25.0, "pm10": 90.0},
-    )
-    assert res.status_code == 200
-    data = res.json()
-    assert data["city"] == "mumbai"
-    assert "combined_concentration" in data
-    assert data["combined_concentration"] > 0
-    assert "weights" in data
-    assert "components" in data
+def test_the_copied_ensemble_is_gone():
+    """It returned one prediction three times as if three models agreed."""
+    assert client.get("/api/v1/pollutants/mumbai/ensemble/pm25").status_code == 404
 
 
 def test_api_xai_explain_endpoint():

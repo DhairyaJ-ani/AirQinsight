@@ -32,7 +32,18 @@ htmlcov/
 cache/
 backend/cache/
 backend/runs/
-backend/outputs/
+backend/outputs/*
+!backend/outputs/runs/
+backend/outputs/runs/*
+# The model runs behind the bundled maps
+!backend/outputs/runs/files_75a827b005d37445/
+backend/outputs/runs/files_75a827b005d37445/*
+!backend/outputs/runs/files_75a827b005d37445/*.nc
+!backend/outputs/runs/files_75a827b005d37445/report.json
+!backend/outputs/runs/files_a57cc166dd6784ae/
+backend/outputs/runs/files_a57cc166dd6784ae/*
+!backend/outputs/runs/files_a57cc166dd6784ae/*.nc
+!backend/outputs/runs/files_a57cc166dd6784ae/report.json
 node_modules/
 .next/
 dist/
