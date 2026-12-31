@@ -169,7 +169,7 @@ export default function SourcePopup({
   const [assessment, setAssessment] = useState<SourceAssessment | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [checksOpen, setChecksOpen] = useState(true);
+  const [checksOpen, setChecksOpen] = useState(false);
   const [limitationsExpanded, setLimitationsExpanded] = useState(false);
 
   const pol = POLLUTANT_DEFS.find((p) => p.key === selectedPollutant) ?? POLLUTANT_DEFS[0];
@@ -207,6 +207,92 @@ export default function SourcePopup({
   }, [fetchAssessment]);
 
   const accentColor = categoryColor(sourceCategory);
+
+  const pollutantValue = (
+    <div className="px-4 py-3 border-b border-line">
+      <div className="flex items-center justify-between mb-1.5">
+        <span className="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider">
+          {assessment?.data_availability === 'estimated' ? 'Estimated' : 'Observed'} {pol.formula}
+          {assessment?.cell && ' · satellite input'}
+        </span>
+        {loading && <Loader2 className="w-3.5 h-3.5 text-blue-400 animate-spin" />}
+      </div>
+
+      {error && (
+        <div className="flex items-center gap-1.5 text-amber-400 text-[11px] py-1">
+          <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+          {error}
+        </div>
+      )}
+
+      {assessment && !error && (
+        <>
+          {/* Local value */}
+          <div className="flex items-end gap-2 mb-2">
+            {assessment.local_value !== null ? (
+              <>
+                <span
+                  className="text-2xl font-bold font-mono tracking-tight"
+                  style={{ color: pol.color }}
+                >
+                  {assessment.local_value.toFixed(2)}
+                </span>
+                <span className="text-zinc-400 text-[11px] mb-1 font-mono">
+                  {assessment.local_units}
+                </span>
+                {assessment.typical_error !== null && (
+                  <span className="text-amber-400 text-[11px] mb-1 font-mono">± {assessment.typical_error}</span>
+                )}
+                <span className="text-zinc-500 text-[10px] mb-1">
+                  in this ~{assessment.agent_interpretation.measurement_metadata.spatial_resolution_km} km cell
+                </span>
+              </>
+            ) : (
+              <span className="text-zinc-500 text-[11px] italic">
+                No data at this pixel
+                {assessment.surrounding_statistics.note
+                  ? ` — ${assessment.surrounding_statistics.note}`
+                  : ''}
+              </span>
+            )}
+          </div>
+
+          {/* Surrounding stats grid */}
+          {assessment.surrounding_statistics.mean !== undefined && (
+            <div className="grid grid-cols-4 gap-1 bg-surface rounded-lg p-2 mb-2">
+              {([
+                { label: 'Mean', v: assessment.surrounding_statistics.mean },
+                { label: 'Median', v: assessment.surrounding_statistics.median },
+                { label: 'Max', v: assessment.surrounding_statistics.max },
+                { label: 'Std', v: assessment.surrounding_statistics.std },
+              ] as const).map(({ label, v }) => (
+                <div key={label} className="flex flex-col items-center gap-0.5">
+                  <span className="text-[9px] font-mono text-zinc-500 uppercase">{label}</span>
+                  <span className="text-[11px] font-mono text-zinc-200 font-semibold">
+                    {v !== undefined ? v.toFixed(1) : '—'}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+          {assessment.surrounding_statistics.valid_pixel_fraction !== undefined && (
+            <div className="text-[10px] text-zinc-500 font-mono">
+              Coverage:{' '}
+              <span className="text-zinc-300">
+                {(assessment.surrounding_statistics.valid_pixel_fraction * 100).toFixed(0)}%
+              </span>{' '}
+              of the map within {assessment.analysis_radius_km} km radius ·{' '}
+              <span className="text-zinc-400">{assessment.measurement_type.replace(/_/g, ' ')}</span>
+            </div>
+          )}
+        </>
+      )}
+
+      {!loading && !assessment && !error && (
+        <div className="text-zinc-500 text-[11px] italic">Awaiting date selection…</div>
+      )}
+    </div>
+  );
 
   return (
     <div
@@ -274,90 +360,17 @@ export default function SourcePopup({
         </div>
       )}
 
-      {/* Pollutant value section */}
-      <div className="px-4 py-3 border-b border-line">
-        <div className="flex items-center justify-between mb-1.5">
-          <span className="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider">
-            {assessment?.data_availability === 'estimated' ? 'Estimated' : 'Observed'} {pol.formula}
-            {assessment?.cell && ' · satellite input'}
-          </span>
-          {loading && <Loader2 className="w-3.5 h-3.5 text-blue-400 animate-spin" />}
-        </div>
-
-        {error && (
-          <div className="flex items-center gap-1.5 text-amber-400 text-[11px] py-1">
-            <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-            {error}
-          </div>
-        )}
-
-        {assessment && !error && (
-          <>
-            {/* Local value */}
-            <div className="flex items-end gap-2 mb-2">
-              {assessment.local_value !== null ? (
-                <>
-                  <span
-                    className="text-2xl font-bold font-mono tracking-tight"
-                    style={{ color: pol.color }}
-                  >
-                    {assessment.local_value.toFixed(2)}
-                  </span>
-                  <span className="text-zinc-400 text-[11px] mb-1 font-mono">
-                    {assessment.local_units}
-                  </span>
-                  {assessment.typical_error !== null && (
-                    <span className="text-amber-400 text-[11px] mb-1 font-mono">± {assessment.typical_error}</span>
-                  )}
-                  <span className="text-zinc-500 text-[10px] mb-1">
-                    in this ~{assessment.agent_interpretation.measurement_metadata.spatial_resolution_km} km cell
-                  </span>
-                </>
-              ) : (
-                <span className="text-zinc-500 text-[11px] italic">
-                  No data at this pixel
-                  {assessment.surrounding_statistics.note
-                    ? ` — ${assessment.surrounding_statistics.note}`
-                    : ''}
-                </span>
-              )}
-            </div>
-
-            {/* Surrounding stats grid */}
-            {assessment.surrounding_statistics.mean !== undefined && (
-              <div className="grid grid-cols-4 gap-1 bg-surface rounded-lg p-2 mb-2">
-                {([
-                  { label: 'Mean', v: assessment.surrounding_statistics.mean },
-                  { label: 'Median', v: assessment.surrounding_statistics.median },
-                  { label: 'Max', v: assessment.surrounding_statistics.max },
-                  { label: 'Std', v: assessment.surrounding_statistics.std },
-                ] as const).map(({ label, v }) => (
-                  <div key={label} className="flex flex-col items-center gap-0.5">
-                    <span className="text-[9px] font-mono text-zinc-500 uppercase">{label}</span>
-                    <span className="text-[11px] font-mono text-zinc-200 font-semibold">
-                      {v !== undefined ? v.toFixed(1) : '—'}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-            {assessment.surrounding_statistics.valid_pixel_fraction !== undefined && (
-              <div className="text-[10px] text-zinc-500 font-mono">
-                Coverage:{' '}
-                <span className="text-zinc-300">
-                  {(assessment.surrounding_statistics.valid_pixel_fraction * 100).toFixed(0)}%
-                </span>{' '}
-                of the map within {assessment.analysis_radius_km} km radius ·{' '}
-                <span className="text-zinc-400">{assessment.measurement_type.replace(/_/g, ' ')}</span>
-              </div>
-            )}
-          </>
-        )}
-
-        {!loading && !assessment && !error && (
-          <div className="text-zinc-500 text-[11px] italic">Awaiting date selection…</div>
-        )}
-      </div>
+      {/* The satellite numbers are details once there is a 250 m answer */}
+      {assessment?.cell && !error ? (
+        <details>
+          <summary className="px-4 py-2 border-b border-line text-[10px] text-blue-400 hover:text-blue-300 cursor-pointer">
+            Details: what the satellite saw
+          </summary>
+          {pollutantValue}
+        </details>
+      ) : (
+        pollutantValue
+      )}
 
       {assessment?.ground_station?.reading != null && (
         <div className="px-4 py-3 border-b border-line flex items-baseline gap-2">

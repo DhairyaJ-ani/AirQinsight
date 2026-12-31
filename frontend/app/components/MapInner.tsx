@@ -351,9 +351,6 @@ export default function MapInner({
             const content = `
               <div style="font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; font-size: 11px; padding: 6px 8px; background: var(--color-panel); color: var(--color-fg); border: 1px solid var(--color-line); border-radius: 6px; min-width: 210px;">
                 <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--color-line); padding-bottom: 4px; margin-bottom: 6px;">
-                  <span style="font-size: 9px; font-weight: 700; color: var(--color-indigo-400); text-transform: uppercase; letter-spacing: 0.08em; font-family: ui-monospace, monospace;">
-                    ${selectedPollutant === 'no2' ? 'S5P TROPOMI GRID' : 'CAMS GRID'}
-                  </span>
                   <span style="font-size: 9px; color: var(--color-fg-muted); font-family: ui-monospace, monospace;">
                     ${selectedDate ?? ''}
                   </span>
@@ -367,7 +364,7 @@ export default function MapInner({
                 </div>
               </div>
             `;
-            infoWindowRef.current.setContent(content);
+            infoWindowRef.current.setOptions({ headerContent: selectedPollutant === 'no2' ? 'S5P TROPOMI grid' : 'CAMS grid', content });
             infoWindowRef.current.setPosition(e.latLng || { lat: c.center[0], lng: c.center[1] });
             infoWindowRef.current.open(map);
           }
@@ -448,9 +445,6 @@ export default function MapInner({
           if (infoWindowRef.current) {
             const content = `
               <div style="font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; font-size: 11px; padding: 6px 8px; background: var(--color-panel); color: var(--color-fg); border: 1px solid var(--color-line); border-radius: 6px;">
-                <div style="font-size: 9px; font-weight: 700; color: var(--color-sky-400); text-transform: uppercase; letter-spacing: 0.08em; font-family: ui-monospace, monospace; margin-bottom: 4px;">
-                  ERA5 10m Wind Flow
-                </div>
                 <div style="color: var(--color-fg); font-family: ui-monospace, monospace; font-size: 12px; margin-bottom: 2px;">
                   Speed: <strong>${speed} m/s</strong>
                 </div>
@@ -459,7 +453,7 @@ export default function MapInner({
                 </div>
               </div>
             `;
-            infoWindowRef.current.setContent(content);
+            infoWindowRef.current.setOptions({ headerContent: 'ERA5 10m wind flow', content });
             infoWindowRef.current.open(map, marker);
           }
         });
@@ -518,8 +512,7 @@ export default function MapInner({
         if (infoWindowRef.current) {
           const content = `
             <div style="font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; font-size: 11px; max-width: 250px; padding: 6px 8px; background: var(--color-panel); color: var(--color-fg); border: 1px solid var(--color-line); border-radius: 6px;">
-              <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; border-bottom: 1px solid var(--color-line); padding-bottom: 4px;">
-                <span style="font-weight: 600; color: var(--color-fg);">${escapeHtml(poi.name)}</span>
+              <div style="display: flex; align-items: center; margin-bottom: 4px;">
                 <span style="font-size: 9px; font-family: ui-monospace, monospace; text-transform: uppercase; color: var(--color-fg-muted); background: var(--color-line); padding: 1px 4px; border-radius: 2px;">
                   ${escapeHtml(poi.category.replace('_', ' '))}
                 </span>
@@ -532,7 +525,7 @@ export default function MapInner({
               </div>
             </div>
           `;
-          infoWindowRef.current.setContent(content);
+          infoWindowRef.current.setOptions({ headerContent: poi.name, content });
           infoWindowRef.current.open(map, marker);
         }
       });
@@ -549,9 +542,10 @@ export default function MapInner({
       });
       line.addListener('click', (e: { latLng: unknown }) => {
         if (!infoWindowRef.current) return;
-        infoWindowRef.current.setContent(
-          `<div style="font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11px; padding: 6px 8px; background: var(--color-panel); color: var(--color-fg); border: 1px solid var(--color-line); border-radius: 6px;"><b>${escapeHtml(c.name)}</b><br/><span style="color:var(--color-fg-muted)">${c.kind === 'railway' ? 'Railway corridor' : `Traffic corridor (${escapeHtml(c.kind)})`} · OpenStreetMap</span></div>`
-        );
+        infoWindowRef.current.setOptions({
+          headerContent: c.name,
+          content: `<div style="font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11px; padding: 6px 8px; background: var(--color-panel); color: var(--color-fg); border: 1px solid var(--color-line); border-radius: 6px;"><span style="color:var(--color-fg-muted)">${c.kind === 'railway' ? 'Railway corridor' : `Traffic corridor (${escapeHtml(c.kind)})`} · OpenStreetMap</span></div>`,
+        });
         infoWindowRef.current.setPosition(e.latLng);
         infoWindowRef.current.open(map);
       });
@@ -651,13 +645,12 @@ export default function MapInner({
         if (infoWindowRef.current) {
           const content = `
             <div style="font-family: inherit; font-size: 12px; font-family: monospace; padding: 4px 6px;">
-              <span style="font-weight: 700; color: var(--color-blue-400);">Pinpointed Target</span>
-              <div style="color: var(--color-fg); margin-top: 2px;">
+              <div style="color: var(--color-fg);">
                 ${selectedCoords[0].toFixed(4)}°N, ${selectedCoords[1].toFixed(4)}°E
               </div>
             </div>
           `;
-          infoWindowRef.current.setContent(content);
+          infoWindowRef.current.setOptions({ headerContent: 'Pinpointed target', content });
           infoWindowRef.current.open(map, marker);
         }
       });
