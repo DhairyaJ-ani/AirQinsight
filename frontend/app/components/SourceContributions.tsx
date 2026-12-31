@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { Building, Car, Factory, Loader2, Zap } from 'lucide-react';
 import { POISource } from '@/lib/types';
+import FineCell, { FineCellValue } from './FineCell';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
@@ -10,7 +11,7 @@ interface Contributions {
   sites: { id: string; result: 'supports' | 'possible' | 'unclear' | 'against'; percent: number | null; label: string; text: string }[];
   limits: string;
   /** The downscaled 250 m cell at the pin; null on days without a stored map. */
-  cell: { value: number; average: number; drivers: { label: string; ugm3: number }[] } | null;
+  cell: FineCellValue | null;
 }
 
 interface Props {
@@ -68,7 +69,6 @@ export default function SourceContributions({ lat, lon, date, pollutant, sources
   const data = checkable ? current?.data : null;
   const checks = new Map((data?.sites ?? []).map((x) => [x.id, x]));
   const cell = data?.cell;
-  const largest = Math.max(1, ...(cell?.drivers ?? []).map((d) => Math.abs(d.ugm3)));
 
   return (
     <>
@@ -77,27 +77,7 @@ export default function SourceContributions({ lat, lon, date, pollutant, sources
           <Loader2 className="w-4 h-4 text-blue-400 animate-spin" /> Checking this 250 m cell…
         </p>
       )}
-      {cell && (
-        <div className="p-2.5 rounded bg-surface border border-line space-y-1.5 text-[11px]">
-          <p className="font-medium text-zinc-200">
-            This 250 m cell: {Math.round(cell.value)} µg/m³ NO₂ at ground level (model average {Math.round(cell.average)})
-          </p>
-          {cell.drivers.map((d) => (
-            <div key={d.label}>
-              <div className="flex items-center justify-between gap-2 text-zinc-300">
-                <span>{d.label}</span>
-                <span className={`font-mono font-semibold ${d.ugm3 > 0 ? 'text-rose-400' : 'text-emerald-400'}`}>
-                  {d.ugm3 > 0 ? '+' : ''}{d.ugm3.toFixed(1)}
-                </span>
-              </div>
-              <div className="w-full h-1 bg-hover rounded-full overflow-hidden">
-                <div className={`h-full rounded-full ${d.ugm3 > 0 ? 'bg-rose-500' : 'bg-emerald-500'}`} style={{ width: `${(Math.abs(d.ugm3) / largest) * 100}%` }} />
-              </div>
-            </div>
-          ))}
-          <p className="text-[10px] text-zinc-400">Our model&apos;s explanation. A drone or a sensor here confirms it.</p>
-        </div>
-      )}
+      {cell && <FineCell cell={cell} />}
       {!cell && (!checkable || current) && <p className="text-[11px] text-zinc-400">{summary}</p>}
 
       <div className="space-y-1.5">

@@ -30,6 +30,15 @@ async def test_the_answer_rests_on_two_years_and_names_what_it_measured(auth_cli
     assert agent["confidence_level"] in ("high", "moderate") and "first year" in agent["confidence_reason"]
 
 
+@pytest.mark.asyncio
+async def test_a_site_shows_its_250_m_cell_like_the_pin_does(auth_client):
+    out = await _ask(auth_client, lat=18.983, lon=72.843, date="2026-12-19")
+    assert out["cell"] == site_evidence.cell_drivers(18.983, 72.843, "2026-12-19") and out["cell"]["value"] > 0
+    assert "250 m" in out["agent_interpretation"]["measures"] and "not a measurement" in out["agent_interpretation"]["limitations"][0]
+    pm = await _ask(auth_client, pollutant="pm25")
+    assert pm["cell"] is None and "250 m" not in str(pm["agent_interpretation"])
+
+
 def test_pattern_needs_enough_clear_days_and_counts_them(monkeypatch):
     stack = np.full((30, 5, 5), 100.0)
     stack[:24, 2, 2], stack[24:, 2, 2], stack[:, 0, 0] = 150, 50, np.nan

@@ -18,6 +18,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import LiveStationCheck from './LiveStationCheck';
+import FineCell, { FineCellValue } from './FineCell';
 import { POLLUTANT_DEFS } from './PollutantSelector';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
@@ -36,6 +37,8 @@ interface SourceAssessment {
   pollutant_display: string;
   observation_date: string;
   source_provenance: string;
+  /** The downscaled 250 m cell (NO2); null on days without a stored fine map. */
+  cell: FineCellValue | null;
   local_value: number | null;
   local_units: string;
   /** Tested error of a model estimate; null for a satellite observation. */
@@ -265,11 +268,18 @@ export default function SourcePopup({
         </div>
       </div>
 
+      {assessment?.cell && !error && (
+        <div className="px-4 py-3 border-b border-line">
+          <FineCell cell={assessment.cell} />
+        </div>
+      )}
+
       {/* Pollutant value section */}
       <div className="px-4 py-3 border-b border-line">
         <div className="flex items-center justify-between mb-1.5">
           <span className="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider">
             {assessment?.data_availability === 'estimated' ? 'Estimated' : 'Observed'} {pol.formula}
+            {assessment?.cell && ' · satellite input'}
           </span>
           {loading && <Loader2 className="w-3.5 h-3.5 text-blue-400 animate-spin" />}
         </div>
@@ -477,7 +487,8 @@ export default function SourcePopup({
           <div>
             Resolution:{' '}
             <span className="text-zinc-400">
-              ~{assessment.agent_interpretation.measurement_metadata.spatial_resolution_km} km grid cell
+              {assessment.cell && '250 m estimate, from '}
+              ~{assessment.agent_interpretation.measurement_metadata.spatial_resolution_km} km {assessment.cell ? 'satellite cells' : 'grid cell'}
             </span>
           </div>
           <div className="pt-1 text-zinc-600 italic text-[9px]">

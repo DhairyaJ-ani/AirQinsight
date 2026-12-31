@@ -16,6 +16,7 @@ Scientific safeguards
 
 from __future__ import annotations
 
+import asyncio
 import math
 from typing import Optional
 
@@ -169,6 +170,7 @@ def _build_agent_interpretation(
     evidence: dict | None = None,
     estimated: bool = False,
     station: dict | None = None,
+    fine: dict | None = None,
 ) -> dict:
     """The Analysis Agent's answer: what was measured, the conclusion, each check behind it, and how sure it is."""
     meta = _POLLUTANT_META.get(pollutant, _POLLUTANT_META["no2"])
@@ -178,6 +180,9 @@ def _build_agent_interpretation(
     if satellite:
         measures = ("NO₂ in the whole air column above a ~3.9 km map cell, seen by Sentinel-5P at about 13:30. "
                     "It is not this site's own emission, and not the level at breathing height.")
+        if fine:
+            measures = ("The 250 m figure is our downscaled estimate of NO₂ at ground level in this site's cell. The checks below use two years "
+                        "of Sentinel-5P satellite images, which show NO₂ in the whole air column over ~3.9 km cells at about 13:30.")
     else:
         measures = (f"{pol_disp} at ground level from the CAMS global model, whose cells are ~40 km wide. "
                     "It describes the city, not one site.")
@@ -239,7 +244,9 @@ def _build_agent_interpretation(
         "checks": checks,
         "alternative_explanations": alternatives,
         "limitations": [
-            f"One map cell is ~{cell_km} km wide, so it holds the sum of everything inside it.",
+            *(["The 250 m figure is an estimate from the satellite, roads, buildings and weather, not a measurement at this site. "
+               "At CPCB stations it is typically off by about 20 µg/m³."] if fine else []),
+            f"One {'satellite' if satellite else 'map'} cell is ~{cell_km} km wide, so it holds the sum of everything inside it.",
             *(["On a cloudy day the value is a model estimate. Tested on hidden cloud shapes, it is typically off by "
                f"{upload_data.CLOUDY_ERROR} µmol/m²."] if estimated else []),
             meta["naaqs_note"],
@@ -250,7 +257,8 @@ def _build_agent_interpretation(
             "units": units,
             "source_dataset": meta["source"] + (" (cloudy cell: filled by the model)" if estimated else ""),
             "spatial_resolution_km": cell_km,
-            "coarse_cell_note": f"Value represents a ~{cell_km} km grid cell mean, not a point measurement.",
+            "coarse_cell_note": (f"Downscaled from ~{cell_km} km satellite cells to 250 m: an estimate, not a point measurement." if fine
+                                 else f"Value represents a ~{cell_km} km grid cell mean, not a point measurement."),
         },
     }
 
@@ -301,8 +309,9 @@ async def source_assessment(
         station = nearest(lat, lon, date)
         station["reading"] = stored_day_mean(station["sensor_id"], date)
     evidence = site_evidence.assess(*pixel, date, value, pol_key, source_name) if local_value is not None else None
+    fine = await asyncio.to_thread(site_evidence.cell_drivers, lat, lon, date) if pol_key == "no2" and local_value is not None else None
     interpretation = _build_agent_interpretation(
-        pol_key, source_name, local_value, surrounding, evidence, bool(estimated), station)
+        pol_key, source_name, local_value, surrounding, evidence, bool(estimated), station, fine)
 
     return {
         "source_id": source_id,
@@ -315,6 +324,7 @@ async def source_assessment(
         "observation_date": date,
         "source_location": {"lat": lat, "lon": lon},
         "source_provenance": meta["source"],
+        "cell": fine,  # the downscaled 250 m cell; None on days without a stored fine map
         "local_value": local_value,
         "local_units": meta["units"],
         "typical_error": upload_data.CLOUDY_ERROR if estimated else None,

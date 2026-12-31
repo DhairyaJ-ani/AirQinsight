@@ -91,6 +91,7 @@ The training data and scripts in `backend/cache/national10` (125 MB) and `backen
      Committed, not pushed: aircraft are now in the city split (3.9%), the simulator's fixed part and the texts. The study leaves their NOx blank in its total (Table 3.36), and its Table 3.20
      (9,140 kg a day) swaps the flights: it has 232,247 international and 76,381 domestic; the Airports Authority has 88,617 and 232,646 (Annexure II, March 2019). The figures per flight, 26 and 8.3 kg,
      are the study's. So our shares differ from the printed ones (power 34.8%, vehicles 28.2%): the chat says why.
+     Committed, not pushed: the panel of a clicked site (`SourcePopup.tsx`) shows its 250 m cell first, with the same block as the pin (`FineCell.tsx`); the ~3.9 km satellite value stays below it as the input.
      Andheri's gap to the other stations fell from +40 to +9 ug/m3 in a year: a changed source or a changed instrument, not known.
    - Committed, not pushed: the case file (`app/services/case_service.py`, "Build a case for Trombay on 23 Nov 2025"): measurements, two-year history, places to check with evidence for and against, drone plan,
      what-if, next steps, in three languages and as a PDF. Demo form: `AirQ_Case_File_Request_Form_DEMO.docx`, beside this folder and in `backend/data/sample_inputs`. It says where to look, never who is guilty. It is what sets us apart from MANAS (BMC and IIT Kanpur,
