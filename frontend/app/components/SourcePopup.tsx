@@ -354,20 +354,19 @@ export default function SourcePopup({
         </div>
       </div>
 
-      {assessment?.cell && !error && (
-        <div className="px-4 py-3 border-b border-line">
-          <FineCell cell={assessment.cell} />
-        </div>
-      )}
-
       {/* The satellite numbers are details once there is a 250 m answer */}
       {assessment?.cell && !error ? (
-        <details>
-          <summary className="px-4 py-2 border-b border-line text-[10px] text-blue-400 hover:text-blue-300 cursor-pointer">
-            Details: what the satellite saw
-          </summary>
-          {pollutantValue}
-        </details>
+        <>
+          <div className="px-4 py-3 border-b border-line">
+            <FineCell cell={assessment.cell} />
+          </div>
+          <details>
+            <summary className="px-4 py-2 border-b border-line text-[10px] text-blue-400 hover:text-blue-300 cursor-pointer">
+              Details: what the satellite saw
+            </summary>
+            {pollutantValue}
+          </details>
+        </>
       ) : (
         pollutantValue
       )}

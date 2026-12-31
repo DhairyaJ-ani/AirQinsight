@@ -358,6 +358,8 @@ export default function HomePage() {
         {/* Floating Emission Source Assessment Popup */}
         {activeSource && (
           <SourcePopup
+            // a fresh panel per question, so a late answer never shows under another site's name
+            key={`${activeSource.id}|${activeSource.coordinates}|${selectedPollutant}|${selectedDate}`}
             sourceId={activeSource.id || null}
             sourceName={activeSource.name}
             sourceCategory={activeSource.category}

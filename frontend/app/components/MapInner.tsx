@@ -517,12 +517,9 @@ export default function MapInner({
                   ${escapeHtml(poi.category.replace('_', ' '))}
                 </span>
               </div>
-              <p style="font-size: 10px; color: var(--color-fg); line-height: 1.4; margin-bottom: 6px;">
+              <p style="font-size: 10px; color: var(--color-fg); line-height: 1.4;">
                 ${escapeHtml(poi.details)}
               </p>
-              <div style="display: flex; align-items: center; justify-content: space-between; font-size: 9px; font-family: ui-monospace, monospace; color: var(--color-fg-muted); padding-top: 4px; border-top: 1px solid var(--color-line);">
-                <span style="color: var(--color-blue-400);">Click for AI Source Assessment</span>
-              </div>
             </div>
           `;
           infoWindowRef.current.setOptions({ headerContent: poi.name, content });
