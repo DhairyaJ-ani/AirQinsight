@@ -300,8 +300,8 @@ def _day_check(row: int, col: int, date: str, value: float, pollutant: str) -> d
             "result": "supports" if extra >= CLEAR_PERCENT else "against" if whole > 1.1 or extra <= -CLEAR_PERCENT else "unclear"}
 
 
-def neighbours(row: int, col: int, name: str) -> list[str] | None:
-    """Other mapped sites in the same cell, from the areas already loaded; None when this one was not loaded."""
+def mapped_sites(row: int, col: int) -> list[dict] | None:
+    """[{"name", "lat", "lon"}]: the mapped sites in a cell, from the areas already loaded; None when this one was not loaded."""
     _, stack, transform = _days("no2")
     west, north = transform * (col, row)
     east, south = transform * (col + 1, row + 1)
@@ -309,9 +309,15 @@ def neighbours(row: int, col: int, name: str) -> list[str] | None:
         area = json.loads(path.read_text())
         w, s, e, n = area["bbox"]
         if w <= west and s <= south and e >= east and n >= north:
-            return sorted({p["name"] for p in _emitting(area["points"])
-                           if south <= p["coordinates"][0] < north and west <= p["coordinates"][1] < east} - {name})
+            return [{"name": p["name"], "lat": p["coordinates"][0], "lon": p["coordinates"][1]} for p in _emitting(area["points"])
+                    if south <= p["coordinates"][0] < north and west <= p["coordinates"][1] < east]
     return None
+
+
+def neighbours(row: int, col: int, name: str) -> list[str] | None:
+    """The names of the other mapped sites in the same cell; None when the area was not loaded."""
+    sites = mapped_sites(row, col)
+    return None if sites is None else sorted({s["name"] for s in sites} - {name})
 
 
 def assess(row: int, col: int, date: str, value: float, pollutant: str, name: str) -> dict:

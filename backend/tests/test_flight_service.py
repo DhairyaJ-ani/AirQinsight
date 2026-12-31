@@ -3,6 +3,7 @@
 import pytest
 
 from app.services import flight_service
+from ml_engine.report import flightplan
 
 CALM = (3.0, 270.0)
 
@@ -36,3 +37,15 @@ def test_status(monkeypatch, lat, lon, wind, status):
     out = flight_service.check_flight(lat, lon, "x")
     assert out["status"] == status and out["vlos_ok"] is None
     assert (out["battery_ok"] is None) == (wind is None)
+
+
+@pytest.mark.asyncio
+async def test_the_drone_page_gets_real_targets_and_legal_routes(auth_client):
+    out = (await auth_client.get("/api/v1/drone/targets")).json()
+    assert out["targets"] and not flightplan._airspace(flightplan.HOME, flightplan.HOME)["zone"] == "red"
+    same_day = flight_service.day_targets(out["date"], flight_service.MUMBAI)["targets"]
+    assert [t["name"] for t in out["targets"]] == [t["near"] for t in same_day]
+    for t in out["targets"]:
+        assert flightplan._airspace((t["launch"]["lat"], t["launch"]["lng"]), (t["lat"], t["lng"]))["zone"] != "red"
+    first = (await auth_client.get("/api/v1/drone/target")).json()
+    assert first["name"] == out["targets"][0]["name"]

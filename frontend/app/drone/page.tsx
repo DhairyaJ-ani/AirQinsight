@@ -55,7 +55,7 @@ export default function DronePortalPage() {
               Raspberry Pi Drone Portal
             </h1>
             <p className="text-zinc-400 text-sm mt-0.5">
-              Hardware MSP connection, real-time Haze DCP evaluation, and Cloud-Gap target simulation.
+              Hardware MSP connection, real-time Haze DCP evaluation, and a simulated flight to the places where a drone would add most.
             </p>
           </div>
         </div>
@@ -85,7 +85,7 @@ export default function DronePortalPage() {
         {/* Right Column: Map Simulation */}
         <div className="lg:col-span-2">
           <section className="bg-fg/5 light:bg-panel border border-fg/10 rounded-xl p-5 shadow-lg backdrop-blur-sm h-full flex flex-col">
-            <h2 className="text-sm font-semibold text-fg/60 uppercase tracking-widest mb-4">Cloud-Gap Nav Simulation</h2>
+            <h2 className="text-sm font-semibold text-fg/60 uppercase tracking-widest mb-4">Flight Simulation</h2>
             <div className="flex-1 min-h-[500px] relative rounded-lg overflow-hidden border border-fg/10">
               <SimulationMap isSimulating={isSimulating} />
             </div>

@@ -56,12 +56,14 @@ export default function MspPanel({ isSimulating, manualOverride = false, onSimul
       </div>
       
       <h3 className="text-lg font-medium text-fg mb-1">
-        {isFcActive ? 'FC Connected' : 'FC Disconnected'}
+        {connected ? 'FC Connected' : manualOverride ? 'Simulation only' : 'FC Disconnected'}
       </h3>
       
       <p className="text-zinc-500 text-sm mb-4 max-w-[220px]">
-        {isFcActive 
-          ? 'SpeedyBee F405 V4 detected via MSP. Simulation active.' 
+        {connected
+          ? 'Flight controller detected via MSP. Simulation active.'
+          : manualOverride
+          ? 'No flight controller is connected. Press V to stop.'
           : 'Waiting for USB serial connection on /dev/ttyACM0...'}
       </p>
 
@@ -71,7 +73,7 @@ export default function MspPanel({ isSimulating, manualOverride = false, onSimul
         </div>
       )}
 
-      {isFcActive && (
+      {connected && (
         <div className="flex items-center gap-2 text-xs font-mono text-emerald-400 bg-emerald-400/10 px-3 py-1.5 rounded border border-emerald-400/20 mt-2">
           <Zap className="w-3.5 h-3.5" />
           Receiving Telemetry

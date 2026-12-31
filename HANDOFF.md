@@ -78,9 +78,12 @@ The training data and scripts in `backend/cache/national10` (125 MB) and `backen
      (`case_service.place_facts`: nearest reading, sites for and against, 250 m estimate, cuts) and the day's map.
    - Committed, not pushed: airport rule in one place (`ml_engine/report/flightplan.py`, `_airspace`), used by the chat, case file and PDFs. Source: PIB backgrounder on the Drone
      Rules 2021 (RU-35-01-0053-280122), distances from the airport's edge: 5-8 km needs air traffic control, 8-12 km stay below 60 m. Nearer than 5 km no flight is suggested; the
-     official text gives no 5 km figure for the red zone, it follows from where yellow starts. The edge is taken as 2.5 km from the airport's centre. Rashtriya Chemicals and the
-     Airport Bus Depot are left out for this; Trombay is "with conditions" because BARC is close. Not in the code: the Digital Sky polygons, naval sites, and police bans
-     (one news site reports a ban for 15 December 2026 to 13 January 2027, not confirmed officially). The ground station itself (19.076, 72.878) lies in the red zone.
+     official text gives no 5 km figure for the red zone, it follows from where yellow starts. The edge is taken as 2.5 km from the airport's centre. Mumbai Airport
+     Bus Depot is left out for this; Mumbai Refinery and Trombay are "with conditions" because BARC is about 3 to 4 km away. Not in the code: the Digital Sky polygons, naval sites, and police bans
+     (one news site reports a ban for 15 December 2026 to 13 January 2027, not confirmed officially). The ground station is an example in Thane, outside the red zone: set
+     `DRONE_HOME_LAT`, `DRONE_HOME_LON` and `DRONE_HOME_NAME` to the real one. The `/drone` page flies to the chat's own targets from legal launch points; its invented zones and NO2 values are gone. A flight goes to the named site's own
+     position (`flight_service._aim`), not to the satellite cell's centre; beside a restricted site
+     it launches from 0.5 km away instead of 3 km. The pin panel lists each site's finding from `/analyze/contributions` with a "Why?" option.
    - Committed, not pushed: the case file (`app/services/case_service.py`, "Build a case for Trombay on 23 Nov 2025"): measurements, two-year history, places to check with evidence for and against, drone plan,
      what-if, next steps, in three languages and as a PDF. Demo form: `AirQ_Case_File_Request_Form_DEMO.docx`, beside this folder and in `backend/data/sample_inputs`. It says where to look, never who is guilty. It is what sets us apart from MANAS (BMC and IIT Kanpur,
      75 ground sensors planned, PM2.5 and PM10): they show where it is high, we prepare the inspection. Do not say "only we find the source": MANAS plans that too.
@@ -102,7 +105,7 @@ All suites pass (474 app, 174 model). `./start.sh` was run by a reviewer in a cl
 - Simulator shares are emission shares, not ground-level ones: traffic is probably understated and the power plant overstated. They are Mumbai's, used everywhere.
 - Health text needs a clinician; Hindi and Marathi need a fluent reader.
 - Own licence for map files, DOI; own-data workflow for industry; alerts for health bodies; more cities.
-- `/map` is blank, `/drone` shows simulated values, phone layout is crowded, Login covers the pollutant picker on narrow windows.
+- `/map` is blank, `/drone` is a simulation and its stick positions are random, phone layout is crowded, Login covers the pollutant picker on narrow windows.
 - PDF charts and layout on long texts: only one English report was looked at.
 - Pitch, slide 3: 2.5 km should be 3.9 km; "over 20%" should be "over the limit" (that is what the code does).
 - Proven impact is 0 until the sessions in `PILOT_KIT.md` are held.

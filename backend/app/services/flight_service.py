@@ -18,8 +18,9 @@ log = logging.getLogger(__name__)
 
 WIND_TIMEOUT_S = 12
 TARGETS = 3
+MUMBAI = (72.77, 18.88, 73.12, 19.32)
 APART_KM = 5.0  # between two targets: neighbouring cells show the same plume
-BESIDE_KM = 6.0  # map cells that touch, also at a corner
+BESIDE_KM = 6.0  # to a restricted site: warn, because its closed area is not in our data
 NO_FLY = re.compile(r"atomic|nuclear|naval|navy|military|army|air force|defence|ordnance", re.IGNORECASE)  # never proposed
 EMITTERS = re.compile(r"power|thermal|refiner|petro|chemical|fertili|steel|cement", re.IGNORECASE)  # named first
 UNNAMED = ("Industrial site", "Power plant")
@@ -56,32 +57,34 @@ def wind_now(lat: float, lon: float) -> tuple[float, float] | None:
         return None
 
 
+def _aim(row: int, col: int) -> dict | None:
+    """The mapped site a flight to this cell goes to, {"name", "lat", "lon", "closed"}: a restricted one first (then no flight is
+    proposed), a known emitter, any named one, an unnamed one. None without a mapped site: the cell's centre can lie in the sea."""
+    sites = [{**s, "closed": bool(NO_FLY.search(s["name"]))} for s in site_evidence.mapped_sites(row, col) or []]
+    if not sites:
+        return None
+    site = min(sites, key=lambda s: (not s["closed"], s["name"] in UNNAMED, not EMITTERS.search(s["name"]), s["name"]))
+    return {**site, "name": f"{site['lat']:.3f}°N {site['lon']:.3f}°E"} if site["name"] in UNNAMED else site
+
+
 @functools.lru_cache(maxsize=1)
 def best_target() -> dict | None:
-    """The mapped Mumbai cell most in need of a flight: usually above its surroundings, no CPCB station within
+    """The mapped Mumbai site most in need of a flight: in a cell usually above its surroundings, no CPCB station within
     ``VERIFY_KM``, outside the airports' no-drone zones, highest usual NO2."""
-    stack, transform = site_evidence._history()[1], site_evidence._days("no2")[2]
-    y, x = upload_data.cell_centres(transform, stack.shape[1:])
+    stack = site_evidence._history()[1]
     found = []
     for row in range(stack.shape[1]):
         for col in range(stack.shape[2]):
             kind, above, days = site_evidence.pattern(row, col)
-            station = nearest(float(y[row]), float(x[col]))
-            if (kind == "above" and station["km"] > VERIFY_KM and not in_red_zone({"lat": float(y[row]), "lon": float(x[col])})
-                    and not any(NO_FLY.search(s) for s in site_evidence.neighbours(row, col, "") or [])):
-                found.append((site_evidence._median(stack[:, row, col]), row, col, above, days, station))
-    if not found:
-        return None
-    _, row, col, above, days, station = max(found, key=lambda f: f[0])
-    lat, lon = float(y[row]), float(x[col])
-    sites = [s for s in site_evidence.neighbours(row, col, "") or [] if s not in ("Industrial site", "Power plant")]  # unnamed on the map
-    return {"lat": lat, "lon": lon, "near": sites[0] if sites else f"{lat:.2f}°N {lon:.2f}°E", "above": above, "days": days,
-            "station": station["station"], "km": station["km"]}
-
-
-def _site_name(sites: list[str], lat: float, lon: float) -> str:
-    named = sorted((s for s in sites if s not in UNNAMED), key=lambda s: not EMITTERS.search(s))
-    return named[0] if named else f"{lat:.2f}°N {lon:.2f}°E"
+            site = _aim(row, col) if kind == "above" else None
+            if site is None or site["closed"] or in_red_zone(site):
+                continue
+            station = nearest(site["lat"], site["lon"])
+            if station["km"] > VERIFY_KM:
+                found.append((site_evidence._median(stack[:, row, col]), {
+                    "lat": site["lat"], "lon": site["lon"], "near": site["name"], "above": above, "days": days,
+                    "station": station["station"], "km": station["km"]}))
+    return max(found, key=lambda f: f[0])[1] if found else None
 
 
 def _km(a: dict, b: dict) -> float:
@@ -92,7 +95,7 @@ def day_targets(date: str, area: tuple[float, float, float, float]) -> dict:
     """Where a flight would have added most on a past day in ``area`` (west, south, east, north): {"targets", "no_fly", "red"}.
 
     A place qualifies when it is usually above its surroundings (two years), was seen by the satellite that day above the
-    city's median, and has no CPCB station with a reading that day within ``VERIFY_KM``. Highest first, ``APART_KM`` apart.
+    city's median, and has a mapped site with no CPCB reading that day within ``VERIFY_KM``: the flight goes to that site. Highest first, ``APART_KM`` apart.
     LookupError on a day or in a city without stored maps."""
     if date not in upload_data.available_dates() or not upload_data.covers(area):
         raise LookupError(f"No stored map of this area for {date}")
@@ -110,23 +113,26 @@ def day_targets(date: str, area: tuple[float, float, float, float]) -> dict:
             if cloudy[row, col] or values[row, col] <= city or not (west <= lon <= east and south <= lat <= north):
                 continue
             kind, above, days = site_evidence.pattern(row, col)
-            station = nearest(lat, lon, date)
-            if kind == "above" and station["km"] > VERIFY_KM:
-                found.append({"lat": lat, "lon": lon, "value": float(values[row, col]), "percent": round((values[row, col] / city - 1) * 100),
-                              "above": above, "days": days, "station": station["station"], "km": station["km"],
-                              "sites": site_evidence.neighbours(row, col, "") or []})
-    targets, no_fly, red, closed_cells = [], [], [], []
+            site = _aim(row, col) if kind == "above" else None
+            if site is None:
+                continue
+            station = nearest(site["lat"], site["lon"], date)
+            if station["km"] > VERIFY_KM:
+                found.append({"lat": site["lat"], "lon": site["lon"], "near": site["name"], "closed": site["closed"], "value": float(values[row, col]), "percent": round((values[row, col] / city - 1) * 100),
+                              "above": above, "days": days, "station": station["station"], "km": station["km"]})
+    targets, no_fly, red = [], [], []
     for f in sorted(found, key=lambda f: -f["value"]):
-        if closed := [s for s in f["sites"] if NO_FLY.search(s)]:
-            no_fly.append(closed[0])
-            closed_cells.append((closed[0], f))
+        if f["closed"]:
+            no_fly.append(f)
             continue
         chosen = red if in_red_zone(f) else targets
         if len(chosen) < TARGETS and all(_km(f, t) >= APART_KM for t in chosen):
-            chosen.append({**f, "near": _site_name(f["sites"], f["lat"], f["lon"])})
+            chosen.append(f)
     for t in targets:
-        t["beside"] = next((name for name, cell in closed_cells if _km(t, cell) < BESIDE_KM), None)
-    return {"targets": targets, "no_fly": no_fly, "red": red}
+        beside = [c for c in no_fly if _km(t, c) < BESIDE_KM]
+        t["beside"] = beside[0]["near"] if beside else None
+        t["avoid"] = [(c["lat"], c["lon"]) for c in beside]
+    return {"targets": targets, "no_fly": [c["near"] for c in no_fly], "red": red}
 
 
 def day_mission(date: str, area: tuple[float, float, float, float], place: str) -> dict:
@@ -154,7 +160,7 @@ def day_mission(date: str, area: tuple[float, float, float, float], place: str) 
                      f"surroundings on {t['above']} of {t['days']} clear days; nearest reading: {t['station']}, {t['km']} km away.")
         lines.append((f"Flight {i}: {used['total_time_min']:.0f} minutes, {used['battery']['remaining_pct']}% battery left with that day's wind ({speed:.1f} m/s). "
                       if wind else f"Flight {i}: that day's wind is not stored, so the battery is not checked. ")
-                     + ("" if not flight["relocation"] else f"Launch from {used['distance_km']:.0f} km away. ")
+                     + ("" if not flight["relocation"] else f"Launch from {used['distance_km']:.1g} km away. ")
                      + (f"Airport rule: stay below {used['airspace']['max_agl_m']} m." if ok["airspace_ok"]
                         else f"An airport's edge is about {used['airspace']['distance_km']} km away: air traffic control must allow it."))
         if t["beside"]:
@@ -174,6 +180,26 @@ def day_mission(date: str, area: tuple[float, float, float, float], place: str) 
                      "no-fly zones on the Digital Sky map.")
         lines.append(POLICE)
     return {"lines": lines, "plans": plans, "targets": found["targets"], "closed": bool(found["red"] or found["no_fly"]), "red": bool(found["red"])}
+
+
+@functools.lru_cache(maxsize=1)
+def simulator_targets() -> dict:
+    """{"date", "targets"} for the drone page: the places of the newest stored day with a possible flight, each with its launch point."""
+    for date in reversed(upload_data.available_dates()):
+        mission = day_mission(date, MUMBAI, "Mumbai")
+        if not mission["plans"]:
+            continue
+        found = []
+        for target, flight in zip(mission["targets"], mission["plans"], strict=True):
+            used = flight["relocation"] or flight
+            air = used["airspace"]
+            found.append({"id": f"{target['lat']:.4f},{target['lon']:.4f}", "name": target["near"], "lat": target["lat"], "lng": target["lon"],
+                          "launch": {"lat": used["home"]["lat"], "lng": used["home"]["lon"]}, "radius": used["survey"]["orbit_radius_m"],
+                          "percent": target["percent"], "station": target["station"], "km": target["km"],
+                          "permission": ("Air traffic control must allow it" if air["zone"] == "yellow" else f"Stay below {air['max_agl_m']} m")
+                          + (f". Close to a restricted site ({target['beside']}): check the Digital Sky map" if target["beside"] else "")})
+        return {"date": date, "targets": found}
+    return {"date": None, "targets": []}
 
 
 def checks(plans: list[dict], wind_ms: float | None, haze: dict | None) -> dict:

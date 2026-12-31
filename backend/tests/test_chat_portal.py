@@ -57,7 +57,7 @@ async def test_a_question_about_one_place_is_not_answered_with_the_city_list():
 async def test_where_a_drone_is_needed_searches_the_city_not_the_last_neighbourhood():
     await run_agent("Is a drone needed in Chembur on 2026-11-23?", "drone-city")
     out = (await run_agent("where do we need drone recon find such place and make its report with all stats on the above day", "drone-city"))["response"]
-    assert "**Location:** Mumbai" in out and "2026-11-23" in out and "2 place(s)" in out and "Rashtriya Chemicals" in out
+    assert "**Location:** Mumbai" in out and "2026-11-23" in out and "2 place(s)" in out and "Mumbai Refinery" in out
     assert "forecast" not in out and "generated=" not in out  # nothing the drone PDF does not hold
     await run_agent("Is a drone needed in Chembur on 2026-11-23?", "drone-here")
     assert "**Location:** Chembur" in (await run_agent("where in this area do we need a drone? make a report", "drone-here"))["response"]

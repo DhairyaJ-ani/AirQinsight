@@ -18,9 +18,9 @@ from ..env import setting
 
 EARTH_R = 6_371_000.0
 
-# Ground station: the launch base of the Pi drone portal (SimulationMap MUMBAI_COORD); override per site
-HOME = (float(setting("DRONE_HOME_LAT", "19.0760")), float(setting("DRONE_HOME_LON", "72.8777")))
-HOME_NAME = setting("DRONE_HOME_NAME", "Drone ground station (Pi portal base)")
+# Ground station: an example in Thane, outside the airports' no-drone zones; set the real one in the environment
+HOME = (float(setting("DRONE_HOME_LAT", "19.2183")), float(setting("DRONE_HOME_LON", "72.9781")))
+HOME_NAME = setting("DRONE_HOME_NAME", "Drone ground station (example, Thane)")
 
 # Airframe (a typical 5-inch-class survey quad on a 4S Li-ion/LiPo pack); override with env if different
 DRONE = {
@@ -105,7 +105,7 @@ def _energy_mah(power_w: float, seconds: float) -> float:
 
 
 FORWARD_LAUNCH_KM = 3.0  # forward launch point for sites beyond the battery range of the ground station
-NEAR_LAUNCH_KM = 1.0  # instead, where 3 km would bring the route into a stricter airport zone
+NEAR_LAUNCH_KM = 0.5  # instead, where 3 km would bring the drone into a stricter airport zone or nearer to a restricted site
 
 
 def _airspace(a: tuple[float, float], b: tuple[float, float]) -> dict:
@@ -126,7 +126,7 @@ def in_red_zone(target: dict) -> bool:
 
 def plan(target: dict, wind_ms: float, wind_from_deg: float, static=None, grid=None, haze: dict | None = None,
          home: tuple[float, float] | None = None, home_name: str | None = None, relocate: bool = True) -> dict:
-    """Flight plan from the ground station (or ``home``) to ``target`` ({'lat','lon','near', ...}). When the
+    """Flight plan from the ground station (or ``home``) to ``target`` ({'lat','lon','near', 'avoid': restricted places, ...}). When the
     battery cannot cover the round trip or the way there crosses a no-drone zone, ``relocation`` holds a full plan
     from a forward launch point on the same line, near the site (reached by road)."""
     home = home or HOME
@@ -198,7 +198,8 @@ def plan(target: dict, wind_ms: float, wind_from_deg: float, static=None, grid=N
     if relocate and {"battery", "red_zone"} & set(issues) and distance > FORWARD_LAUNCH_KM * 1000:
         far, close = ((dest[0] + (home[0] - dest[0]) * km * 1000 / distance, dest[1] + (home[1] - dest[1]) * km * 1000 / distance)
                       for km in (FORWARD_LAUNCH_KM, NEAR_LAUNCH_KM))  # points on the home->site line
-        forward = far if _airspace(far, dest)["zone"] == _airspace(close, dest)["zone"] else close
+        nearer = any(_haversine(far, place) < _haversine(dest, place) for place in target.get("avoid") or [])
+        forward = far if not nearer and _airspace(far, dest)["zone"] == _airspace(close, dest)["zone"] else close
         relocation = plan(target, wind_ms, wind_from_deg, static, grid, haze, home=forward,
                           home_name="Forward launch point (by road)", relocate=False)
 

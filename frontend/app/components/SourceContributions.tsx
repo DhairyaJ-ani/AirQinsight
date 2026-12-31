@@ -7,7 +7,8 @@ import { POISource } from '@/lib/types';
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
 interface Contributions {
-  sites: { id: string; result: 'supports' | 'possible' | 'unclear' | 'against'; percent: number | null }[];
+  sites: { id: string; result: 'supports' | 'possible' | 'unclear' | 'against'; percent: number | null; label: string; text: string }[];
+  limits: string;
   /** The downscaled 250 m cell at the pin; null on days without a stored map. */
   cell: { value: number; average: number; drivers: { label: string; ugm3: number }[] } | null;
 }
@@ -65,8 +66,7 @@ export default function SourceContributions({ lat, lon, date, pollutant, sources
 
   const current = answer?.key === key ? answer : null;
   const data = checkable ? current?.data : null;
-  // only a rise that both years of maps show; the rest is not worth a line here
-  const rise = new Map((data?.sites ?? []).filter((x) => x.result === 'supports' || x.result === 'possible').map((x) => [x.id, x.percent]));
+  const checks = new Map((data?.sites ?? []).map((x) => [x.id, x]));
   const cell = data?.cell;
   const largest = Math.max(1, ...(cell?.drivers ?? []).map((d) => Math.abs(d.ugm3)));
 
@@ -101,22 +101,34 @@ export default function SourceContributions({ lat, lon, date, pollutant, sources
       {!cell && (!checkable || current) && <p className="text-[11px] text-zinc-400">{summary}</p>}
 
       <div className="space-y-1.5">
-        {sources.map((src) => (
-          <div key={src.id} className="p-2 rounded bg-surface border border-line space-y-1.5">
-            <div className="flex items-center gap-1.5 font-medium text-zinc-200 min-w-0">
-              <SourceIcon category={src.category} />
-              <span className="truncate" title={src.name}>{src.name}</span>
-            </div>
-            <div className="flex items-center justify-between text-[10px] text-zinc-400 font-mono">
-              <span>{src.distanceKm || 0} km away</span>
-              {rise.has(src.id) ? (
-                <span className="text-amber-400">+{rise.get(src.id)}% NO₂ with wind from here</span>
-              ) : (
+        {sources.map((src) => {
+          const check = checks.get(src.id);
+          const rises = check?.result === 'supports' || check?.result === 'possible'; // both years of maps show it
+          return (
+            <div key={src.id} className="p-2 rounded bg-surface border border-line space-y-1.5">
+              <div className="flex items-center gap-1.5 font-medium text-zinc-200 min-w-0">
+                <SourceIcon category={src.category} />
+                <span className="truncate" title={src.name}>{src.name}</span>
+              </div>
+              <div className="flex items-center justify-between text-[10px] text-zinc-400 font-mono">
+                <span>{src.distanceKm || 0} km away</span>
                 <span className="capitalize">{src.category.replace('_', ' ').toLowerCase()}</span>
+              </div>
+              {check && (
+                <details className="text-[11px]">
+                  <summary className="cursor-pointer text-zinc-300">
+                    <span className={rises ? 'text-amber-400' : ''}>
+                      {rises ? `+${check.percent}% NO₂ with wind from here` : check.label}
+                    </span>
+                    <span className="float-right text-blue-400 underline">Why?</span>
+                  </summary>
+                  <p className="mt-1 text-zinc-400 leading-snug">{check.text}</p>
+                </details>
               )}
             </div>
-          </div>
-        ))}
+          );
+        })}
+        {data && <p className="text-[10px] text-zinc-400">{data.limits}</p>}
       </div>
     </>
   );

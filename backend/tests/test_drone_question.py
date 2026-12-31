@@ -25,8 +25,8 @@ async def test_the_question_gets_the_drone_answer_not_the_general_report():
     assert asked["response"] != general["response"]
     assert asked["drone_result"]["status"] == "recommended" and len(asked["drone_result"]["flight_plans"]) == 2
     planned = [p["target"]["near"] for p in asked["drone_result"]["flight_plans"]]
-    assert "Trombay Thermal Power Station" in planned and "Rashtriya Chemicals & Fertilizers" not in planned
-    assert "only the Central Government can allow drones: Rashtriya Chemicals" in asked["response"]
+    assert planned == ["Mumbai Refinery", "Aditya Birla Science and Technology Company"]
+    assert "only the Central Government can allow drones: ANAM GARMENTS" in asked["response"]
     assert "close to a restricted site (Bhabha" in asked["response"]
     assert all((p["relocation"] or p)["decision"] == "conditional" for p in asked["drone_result"]["flight_plans"])
     assert [c["type"] for c in asked["mission_cards"]] == ["drone", "report"]
@@ -52,7 +52,18 @@ def test_targets_are_dirty_that_day_unmeasured_apart_and_never_a_restricted_site
         for t in found["targets"]:
             assert not flight_service.in_red_zone(t)
             assert t["km"] > flight_service.VERIFY_KM and t["value"] > np.median(values) and t["above"] / t["days"] >= site_evidence.USUALLY
-            assert not any(flight_service.NO_FLY.search(s) for s in t["sites"])
+            assert not flight_service.NO_FLY.search(t["near"])
+            flight = flight_service.plan(t, 1.0, 0.0)
+            launch = (flight["relocation"] or flight)["home"]
+            for place in t["avoid"]:  # at most the short launch distance nearer to a restricted site
+                km = [site_evidence._apart(*place, *p)[0] for p in ((launch["lat"], launch["lon"]), (t["lat"], t["lon"]))]
+                assert km[0] > km[1] - 0.51
+
+
+def test_a_flight_goes_to_the_named_site_not_to_the_cells_centre():
+    target = next(t for t in flight_service.day_targets("2026-12-20", MUMBAI)["targets"] if t["near"] == "Trombay Thermal Power Station")
+    assert (target["lat"], target["lon"]) == pytest.approx((19.0006, 72.8995), abs=1e-3)  # the plant, on land
+    assert target["beside"] and target["km"] > flight_service.VERIFY_KM
 
 
 def test_small_area_other_city_and_unknown_day():
@@ -94,7 +105,7 @@ async def test_the_drone_pdf_is_about_the_flights(auth_client):
         assert response.status_code == 200, response.text
         with pdfplumber.open(io.BytesIO(response.content)) as pdf:
             text = "\n".join(p.extract_text() for p in pdf.pages)
-        assert "Trombay Thermal" in text and "Rashtriya Chemicals" in text
+        assert "Mumbai Refinery" in text and "Aditya Birla" in text
         for place in flight_service.day_mission("2025-11-23", tuple(map(float, body["bbox"].split(","))), "Mumbai")["targets"]:
             assert place["near"] in " ".join(text.split()) and place["near"] in asked["response"]
         assert language != "en" or ("Drone Survey Report" in text and "Weather-adjusted" not in text)

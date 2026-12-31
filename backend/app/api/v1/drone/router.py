@@ -3,12 +3,12 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, W
 from app.dependencies import get_current_user, require_operator
 from app.services.drone_service import (
     check_msp_connection,
-    get_cloud_covered_zones,
     get_drone_attitude,
     get_drone_telemetry,
     calibrate_drone_acc,
     calibrate_drone_mag,
 )
+from app.services.flight_service import simulator_targets
 
 router = APIRouter(prefix="/drone", tags=["drone"])
 
@@ -75,25 +75,22 @@ async def websocket_attitude(websocket: WebSocket):
     except Exception:
         pass
 
-@router.get("/cloud_zones")
-def get_cloud_zones():
+@router.get("/targets")
+def get_targets():
     """
-    Get cloud-covered zones pulled from satellite data/coarse GeoTIFFs.
+    Places where a drone would add most on the newest stored day, each with a launch point outside the airports' no-drone zones.
     """
-    zones = get_cloud_covered_zones()
-    return {"zones": zones}
+    return simulator_targets()
 
 @router.get("/target")
 def get_target():
     """
-    Get the nearest primary cloud-occluded target coordinate for the simulation.
+    The first of those places.
     """
-    zones = get_cloud_covered_zones()
-    if zones:
-        return {"lat": zones[0]["lat"], "lon": zones[0]["lng"]}
-    return {"lat": 19.0760, "lon": 72.8777}
-
-
+    targets = simulator_targets()["targets"]
+    if not targets:
+        raise HTTPException(status_code=404, detail="No place for a drone flight on the stored days")
+    return {"lat": targets[0]["lat"], "lon": targets[0]["lng"], "name": targets[0]["name"]}
 
 
 @router.post("/haze", summary="Analyse a drone camera frame with the Dark Channel Prior and store the reading")
