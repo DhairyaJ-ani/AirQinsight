@@ -110,7 +110,7 @@ def print_summary(r: dict, out_dir: Path) -> None:
     print(" NO2 ENGINE RUN SUMMARY")
     print("=" * 78)
     print(f" Stage 1  gap-fill : {g['cloudy_fraction_in']:.1%} cloudy in -> {g['nan_fraction_out']:.1%} NaN out | "
-          f"RF days {g['rf_days']}, fallback days {g['fallback_days']}")
+          f"model days {g['model_days']} ({g['method']}), fallback days {g['fallback_days']}")
     print(f"          hold-out : {_fmt(r['gapfill_holdout']['all'])}  [umol/m2]")
     from .service import downscale_holdout
 

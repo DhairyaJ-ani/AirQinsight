@@ -331,9 +331,6 @@ async def run_agent(user_query: str, session_id: str, extra_state: dict[str, Any
     if extra_state:
         initial_state.update(extra_state)
 
-    # Run graph — invalidate cache so re-compilation picks up new nodes
-    global _compiled_graph
-    _compiled_graph = None
     graph = get_graph()
     final_state = await graph.ainvoke(initial_state)
 

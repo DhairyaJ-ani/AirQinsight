@@ -6,9 +6,11 @@ from __future__ import annotations
 
 import math
 import re
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import rasterio
 
 
@@ -122,6 +124,45 @@ def read_day(date: str, pollutant: str = "no2") -> tuple[np.ndarray, rasterio.Af
     match = re.search(r"(\d{4}-\d{2}-\d{2})", path.name)
     used = match.group(1) if match else date
     return fill_clouds(arr, transform, used, pol_key), transform, used
+
+
+WIND_FILE = Path(__file__).resolve().parents[2] / "data" / "plume_wind_mumbai.csv"  # ERA5-Land, hourly, area mean
+PLUME_CELLS = 4  # plume cells per satellite pixel side (about 1 km)
+
+
+@lru_cache(maxsize=1)
+def hourly_wind() -> pd.DataFrame:
+    """Hourly ERA5 wind (u10, v10; m/s) and mixing height (blh; m) of the uploaded area and period, in UTC."""
+    return pd.read_csv(WIND_FILE, parse_dates=["time_utc"])
+
+
+@lru_cache(maxsize=12)
+def plume_day(date: str, pollutant: str = "no2") -> tuple[np.ndarray, rasterio.Affine]:
+    """(48 half-hourly fields of the day in UTC, their transform): see ``ml_engine.plume``."""
+    from ml_engine.downscaling.area_kriging import area_to_point, conserve
+    from ml_engine.forecasting.hindcast_satellite import overpass_utc_hour
+    from ml_engine.plume import day_frames
+
+    dates, maps, transform = set(available_dates(pollutant)), {}, None
+    if date not in dates:
+        raise LookupError(f"No {pollutant.upper()} map for {date}")
+    for k in (0, -1, 1):
+        day = str((pd.Timestamp(date) + pd.Timedelta(days=k)).date())
+        if day not in dates:
+            continue
+        arr, t, _ = read_day(day, pollutant)
+        if np.isnan(arr).any():  # fully cloudy and no model estimate
+            if k == 0:
+                raise LookupError(f"Clouds hid the whole area on {date}")
+            continue
+        transform = transform or t
+        maps[day] = conserve(area_to_point(arr.astype(np.float64), PLUME_CELLS), arr, PLUME_CELLS)
+    h, w = maps[date].shape
+    fine = transform * rasterio.Affine.scale(1 / PLUME_CELLS)
+    lat, lon = fine.f + fine.e * h / 2, fine.c + fine.a * w / 2
+    frames = day_frames(maps, date, hourly_wind(), overpass_utc_hour(lon), fine.a * 111_320 * math.cos(math.radians(lat)),
+                        -fine.e * 110_570, pollutant)
+    return np.stack(frames).astype(np.float32), fine
 
 
 def plume_wind(hours: float, shape: tuple[int, int]) -> tuple[np.ndarray, np.ndarray]:

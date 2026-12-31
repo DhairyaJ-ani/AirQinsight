@@ -1,8 +1,8 @@
 import numpy as np
 import pandas as pd
 
-from ml_engine.forecasting.station_convlstm import HISTORY_H, HORIZONS_H, forecast
-from ml_engine.forecasting.station_trees import StationTrees
+from ml_engine.forecasting.station_convlstm import HORIZONS_H, forecast
+from ml_engine.forecasting.station_trees import StationTrees, load, save, usual_hours
 
 LATEST = pd.Timestamp("2026-12-30 16:00")
 STATIONS = pd.DataFrame({"name": [f"S{i}" for i in range(12)], "lat": 19 + np.arange(12) / 60, "lon": 72.8 + np.arange(12) / 60,
@@ -32,12 +32,30 @@ def test_forecast_adds_the_change_and_skips_silent_stations():
         assert all(abs(h["value"] - s["value"] - 4) < 0.11 for h in s["horizons"])
 
 
-def test_only_the_last_24_hours_reach_the_features():
-    model, data = StationTrees(STATIONS), readings(HISTORY_H + 10).to_numpy(np.float32)
-    changed, hours, at = data.copy(), np.arange(HISTORY_H + 10) % 24, np.array([HISTORY_H])
-    changed[HISTORY_H + 1:] = 500  # the future
-    changed[0] = 500  # 24 h old: live forecasts do not have it
+def test_only_the_last_week_reaches_the_features():
+    n = StationTrees.history_h
+    model, data = StationTrees(STATIONS), readings(n + 10).to_numpy(np.float32)
+    changed, hours, at = data.copy(), np.arange(n + 10) % 24, np.array([n])
+    changed[n + 1:] = 500  # the future
+    changed[0] = 500  # older than a week: live forecasts do not have it
     for h in HORIZONS_H:
         np.testing.assert_array_equal(model._features(data, hours, at, h), model._features(changed, hours, at, h))
-        row = data[1:HISTORY_H + 1]  # the live window gives the same features as the training history
-        np.testing.assert_allclose(model._features(data, hours, at, h), model._features(row, hours[1:HISTORY_H + 1], np.array([HISTORY_H - 1]), h))
+        row = data[1:n + 1]  # the live window gives the same features as the training history
+        np.testing.assert_allclose(model._features(data, hours, at, h), model._features(row, hours[1:n + 1], np.array([n - 1]), h))
+
+
+def test_range_contains_the_forecast_and_saved_models_give_the_same_values(tmp_path):
+    import lightgbm as lgb
+    import xgboost as xgb
+
+    data = readings(400)
+    values, hours, at = data.to_numpy(np.float32), data.index.hour.to_numpy(), np.arange(200, 390)
+    model = StationTrees(STATIONS, hourly=usual_hours(values, hours))
+    for h in HORIZONS_H:
+        x, y = model._features(values, hours, at, h).reshape(len(at) * 12, -1), (values[at + h % 6] - values[at]).ravel()
+        model.models.append((xgb.XGBRegressor(n_estimators=5).fit(x, y), lgb.LGBMRegressor(n_estimators=5, verbose=-1).fit(x, y)))
+    save(model, {"spread": [0.3] * 4}, tmp_path / "m.joblib")
+    loaded, info = load(tmp_path / "m.joblib")
+    np.testing.assert_allclose(loaded.predict(values, hours, at), model.predict(values, hours, at), rtol=1e-5)
+    for s in forecast(loaded, info, data)["stations"]:
+        assert all(h["low"] <= h["value"] <= h["high"] for h in s["horizons"])

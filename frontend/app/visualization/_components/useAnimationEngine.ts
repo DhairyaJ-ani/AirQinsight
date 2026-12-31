@@ -2,7 +2,18 @@
 
 import { useState, useRef, useEffect, useCallback } from 'react';
 import type { Frame } from './useGeoTiffLoader';
-import type { AdvectMessage, AdvectResultMessage } from './NavierStokesWorker';
+import type { AdvectMessage, AdvectResultMessage } from './AdvectionWorker';
+
+const FRAME_SECONDS = 30 * 60; // time between two backend frames
+
+/** Real size of a grid cell from the frame's bounds in degrees. */
+function cellSize({ bbox: [west, south, east, north], width, height }: Frame) {
+  const metersPerDegreeLon = 111_320 * Math.cos((((south + north) / 2) * Math.PI) / 180);
+  return {
+    cellWidthMeters: ((east - west) * metersPerDegreeLon) / width,
+    cellHeightMeters: ((north - south) * 110_570) / height,
+  };
+}
 
 export type UseAnimationEngineProps = {
   timestamps: string[];
@@ -65,7 +76,7 @@ export function useAnimationEngine({
           if (frame) {
             onFrameReady(frame.no2, frame.bbox, frame.width, frame.height, ts, 0.0);
           }
-        });
+        }).catch(() => {});
       }
     },
     [timestamps, loadFrame, onFrameReady]
@@ -80,7 +91,7 @@ export function useAnimationEngine({
           if (frame) {
             onFrameReady(frame.no2, frame.bbox, frame.width, frame.height, firstTs, 0.0);
           }
-        });
+        }).catch(() => {});
       }
     }
   }, [timestamps, loadFrame, onFrameReady]);
@@ -127,14 +138,14 @@ export function useAnimationEngine({
       // Resolve keyframe A (current) and keyframe B (subsequent target)
       const tsA = timestamps[idx];
       const nextIdx = (idx + 1) % timestamps.length;
-      const tsB = timestamps[nextIdx];
+      const tsB = nextIdx > idx ? timestamps[nextIdx] : tsA; // the day does not flow back into its own start
 
       const frameA = tsA ? frames.get(tsA) : undefined;
       const frameB = tsB ? frames.get(tsB) : undefined;
 
       // Trigger background loads if frames are missing
-      if (!frameA && tsA) loadFrame(tsA);
-      if (!frameB && tsB) loadFrame(tsB);
+      if (!frameA && tsA) loadFrame(tsA).catch(() => {});
+      if (!frameB && tsB) loadFrame(tsB).catch(() => {});
 
       const worker = workerRef.current;
 
@@ -162,8 +173,8 @@ export function useAnimationEngine({
           width: frameA.width,
           height: frameA.height,
           t: currentT,
-          dt: 0.5,
-          cellSizeMeters: 1000.0,
+          frameSeconds: FRAME_SECONDS,
+          ...cellSize(frameA),
         };
 
         const handleWorkerResponse = (e: MessageEvent<AdvectResultMessage>) => {

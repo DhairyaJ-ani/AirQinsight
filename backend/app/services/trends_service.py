@@ -148,7 +148,7 @@ def _path_to_url(abs_path: str, base: str = "/files") -> str:
     # RUNS_ROOT is backend/outputs/runs; files are served from /files/…
     try:
         rel = Path(abs_path).relative_to(Path(RUNS_ROOT).parent)
-        return f"{base}/{rel}"
+        return f"{base}/{rel.as_posix()}"  # a URL has forward slashes on Windows too
     except ValueError:
         return f"{base}/{Path(abs_path).name}"
 

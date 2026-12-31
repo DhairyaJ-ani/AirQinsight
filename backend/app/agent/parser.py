@@ -10,16 +10,20 @@ import asyncio
 import json
 import logging
 import re
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
+from functools import lru_cache
 from typing import Any
 
 from app.agent import indic
 from app.agent.prompts import INTENT_PROMPT
 from app.agent.state import AgentState
 from app.agent.understanding import ANSWERS, understand
+from ml_engine.cities import ALIASES, city_bbox, list_cities
 from ml_engine.report.chat import REFUSAL
 
 log = logging.getLogger("agent.parser")
+
+IST = timezone(timedelta(hours=5, minutes=30))  # "today" is the day in India; until 05:30 the UTC day is still yesterday
 
 # ── Well-known Indian city bounding boxes ────────────────────────────────────
 CITY_BBOXES: dict[str, dict[str, Any]] = {
@@ -72,27 +76,47 @@ DAY_PATTERN = re.compile(
 
 
 def _detect_city(text: str) -> dict[str, Any] | None:
-    """Return city metadata if we recognise a city name in the text."""
-    lower = text.lower()
-    for city, meta in CITY_BBOXES.items():
-        if city in lower:
-            return {"location": city.title(), **meta}
-    return None
+    """The first city named in the text, as a whole word: one of ours, or any city with a CPCB station."""
+    found = _city_pattern().search(text)
+    if not found:
+        return None
+    name = re.sub(r"\s+", " ", found.group().lower())
+    if name in CITY_BBOXES:
+        return {"location": name.title(), **CITY_BBOXES[name]}
+    west, south, east, north = city_bbox(name)
+    return {"location": name.title(), "bbox": ",".join(f"{v:.3f}" for v in (west, south, east, north)),
+            "lat": round((south + north) / 2, 4), "lon": round((west + east) / 2, 4)}
 
 
-def _detect_intent(text: str) -> str:
-    """Keyword-based intent detection — fast path."""
+@lru_cache(maxsize=1)
+def _city_pattern() -> re.Pattern:
+    names = {*CITY_BBOXES, *list_cities(), *ALIASES}
+    # longest first: "Navi Mumbai" is not Mumbai
+    return re.compile(r"\b(?:" + "|".join(re.escape(n).replace(r"\ ", r"\s+") for n in sorted(names, key=len, reverse=True))
+                      + r")\b", re.IGNORECASE)
+
+
+ACTION_TASKS = ("downscale", "forecast", "report", "hotspot", "analysis")
+
+
+def _keyword_scores(text: str) -> dict[str, int]:
     lower = text.lower()
     scores: dict[str, int] = {}
     for intent, keywords in INTENT_KEYWORDS.items():
         for kw in keywords:
             if re.search(rf"\b{re.escape(kw)}" + (r"\b" if intent == "greeting" else ""), lower):  # not "hi" in "delhi"
                 scores[intent] = scores.get(intent, 0) + 1
+    return scores
+
+
+def _detect_intent(text: str) -> str:
+    """Keyword-based intent detection — fast path."""
+    scores = _keyword_scores(text)
     if not scores:
         return "general_question"
 
     # Action tasks take priority over conversational intents
-    action_tasks = [t for t in ("downscale", "forecast", "report", "hotspot", "analysis") if t in scores]
+    action_tasks = [t for t in ACTION_TASKS if t in scores]
     if set(action_tasks) == {"hotspot", "analysis"}:  # "what if we shut industrial plants": the analysis lists hotspots
         return "analysis"
     if len(action_tasks) > 1:
@@ -109,6 +133,9 @@ def _detect_intent(text: str) -> str:
     return "general_question"
 
 
+_NUMBERS = {w: i for i, w in enumerate("one two three four five six seven eight nine ten eleven twelve".split(), 1)}
+
+
 def _detect_hours(text: str) -> int | None:
     m = HOUR_PATTERN.search(text)
     if m:
@@ -118,13 +145,9 @@ def _detect_hours(text: str) -> int | None:
         return int(m.group(1)) * 24
     # Natural language shortcuts
     lower = text.lower()
-    if "two hour" in lower:
-        return 2
-    if "three hour" in lower:
-        return 3
-    if "six hour" in lower:
-        return 6
-    if "twelve hour" in lower or "half day" in lower:
+    if m := re.search(rf"\b({'|'.join(_NUMBERS)})\s+(hour|day)s?\b", lower):
+        return _NUMBERS[m[1]] * (24 if m[2] == "day" else 1)
+    if "half day" in lower or "half a day" in lower:
         return 12
     if "one day" in lower or "24 hour" in lower or "a day" in lower:
         return 24
@@ -144,7 +167,7 @@ def _named_date(text: str) -> str | None:
     """A date with the month in words; without a year, the latest one that is not more than a week ahead."""
     for pattern in _NAMED_DATES:
         if m := pattern.search(text):
-            today = datetime.now(UTC).date()
+            today = datetime.now(IST).date()
             month, day = _MONTHS.index(m["m"][:3].lower()) + 1, int(m["d"])
             for year in [int(m["y"])] if m["y"] else [today.year + 1, today.year, today.year - 1]:
                 try:
@@ -173,7 +196,7 @@ def _detect_date(text: str) -> str | None:
     if named := _named_date(text):
         return named
     lower = text.lower()
-    today = datetime.now(UTC)
+    today = datetime.now(IST)
     if "today" in lower:
         return today.strftime("%Y-%m-%d")
     if "yesterday" in lower:
@@ -197,6 +220,9 @@ def rule_based_parse(user_message: str, history: list[dict[str, str]] | None = N
     language = _detect_language(user_message)
     user_message = indic.to_english(user_message)
     result: dict[str, Any] = {"intent": _detect_intent(user_message), "language": language}
+    if result["intent"] == "multi_task":
+        scores = _keyword_scores(user_message)
+        result["tasks"] = [t for t in ACTION_TASKS if t in scores]
 
     city = _detect_city(user_message)
     if city:
@@ -265,8 +291,7 @@ def _without_details(text: str) -> str:
     text = re.sub(r"\b(\d{4}-\d{2}-\d{2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{4})\b", " ", text)
     for pattern in _NAMED_DATES:
         text = pattern.sub(" ", text)
-    cities = "|".join(sorted(map(re.escape, CITY_BBOXES), key=len, reverse=True))
-    text = re.sub(rf"\b({cities})\b", "the city", text, flags=re.IGNORECASE)
+    text = _city_pattern().sub("the city", text)
     return re.sub(r"\s+", " ", re.sub(r"\babt\b", "about", text, flags=re.IGNORECASE)).strip(" ,.")
 
 
@@ -302,7 +327,7 @@ async def parse_intent(state: AgentState) -> AgentState:
             parsed["intent"], answer = "off_topic", REFUSAL[parsed["language"]]
         elif parsed["intent"] == "general_question" and label:
             day = parsed.get("observation_date")
-            today = datetime.now(UTC).strftime("%Y-%m-%d")
+            today = datetime.now(IST).strftime("%Y-%m-%d")
             past = day and day < today
             if label == "forecast" and past:
                 label = "analysis"  # "Mumbai air on 1 Nov": how it was

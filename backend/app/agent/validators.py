@@ -72,12 +72,12 @@ def validate_fields(state: AgentState) -> AgentState:
                     state["lon"] = meta["lon"]
                 break
 
-    required = REQUIRED_FIELDS.get(intent, [])
+    tasks = state.get("requested_tasks") or [] if intent == "multi_task" else [intent]
+    live = "forecast" in tasks and live_city(state)  # starts from the latest readings, so it needs no date
+    required = list(dict.fromkeys(f for t in tasks for f in REQUIRED_FIELDS.get(t, [])
+                                  if not (live and t == "forecast" and f == "observation_date")))
     missing = [f for f in required if not state.get(f)]  # type: ignore[arg-type]
-    live = intent == "forecast" and live_city(state)
-    if live and missing == ["observation_date"]:
-        missing = []  # the live station forecast starts from the latest readings
-    too_recent = intent == "forecast" and not live and (state.get("observation_date") or "") >= _yesterday()
+    too_recent = "forecast" in tasks and not live and (state.get("observation_date") or "") >= _yesterday()
     if too_recent:
         missing = [*missing, "observation_date"]  # the satellite map of today or later does not exist yet
 

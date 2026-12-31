@@ -22,6 +22,7 @@ class SessionStore:
         self._lock = threading.Lock()
 
     def get(self, session_id: str) -> dict[str, Any]:
+        self.cleanup()  # nothing else removed old conversations, so memory only grew
         with self._lock:
             entry = self._store.get(session_id)
             if entry is None:

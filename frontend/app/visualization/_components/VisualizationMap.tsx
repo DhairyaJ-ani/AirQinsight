@@ -144,12 +144,12 @@ export default function VisualizationMap() {
   // 1. Initialize Web Worker on client mount
   useEffect(() => {
     try {
-      const worker = new Worker(new URL('./NavierStokesWorker.ts', import.meta.url), {
+      const worker = new Worker(new URL('./AdvectionWorker.ts', import.meta.url), {
         type: 'module',
       });
       workerRef.current = worker;
     } catch (err) {
-      console.error('Failed to initialize NavierStokesWorker:', err);
+      console.error('Failed to initialize AdvectionWorker:', err);
     }
 
     return () => {
@@ -255,7 +255,7 @@ export default function VisualizationMap() {
   }, [theme]);
 
   // 5. Data loader hook for GeoTIFF frame acquisition & caching
-  const { frames, loadFrame } = useGeoTiffLoader(timestamps, datasetId, selectedPollutant);
+  const { frames, loadFrame, error } = useGeoTiffLoader(timestamps, datasetId, selectedPollutant);
 
   // 6. Callback triggered by animation loop whenever advected grid is ready for display
   const handleFrameReady = useCallback(
@@ -273,7 +273,7 @@ export default function VisualizationMap() {
     []
   );
 
-  // 7. Animation Engine hook driving timeline progress and Navier-Stokes worker iterations
+  // 7. Animation Engine hook driving timeline progress and the wind-advection worker
   const { currentIndex, t, seek } = useAnimationEngine({
     timestamps,
     frames,
@@ -321,6 +321,12 @@ export default function VisualizationMap() {
         opacity={opacity}
         pollutant={selectedPollutant}
       />
+
+      {error && (
+        <div role="alert" className="absolute top-20 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 px-4 py-2 rounded-xl bg-panel/95 border border-red-500/40 text-red-300 text-xs shadow-2xl">
+          <AlertTriangle className="w-4 h-4" /> {error}
+        </div>
+      )}
 
       {/* Layer 20: Top Navigation & Multi-Pollutant Control Bar */}
       <div className="absolute top-4 left-4 right-4 z-30 flex flex-wrap items-center justify-between gap-3 pointer-events-none">

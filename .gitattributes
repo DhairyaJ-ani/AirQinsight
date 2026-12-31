@@ -1,0 +1,13 @@
+# Model and data files must reach every computer byte for byte. LightGBM text models store byte offsets, so the
+# Windows line endings Git adds by default make them unreadable (and LightGBM then ends the whole process).
+backend/models/** -text
+backend/ml_engine/pretrained/** -text
+backend/outputs/** -text
+backend/cache/** -text
+*.joblib binary
+*.pkl binary
+*.pt binary
+*.nc binary
+*.npz binary
+*.tif binary
+*.glb binary

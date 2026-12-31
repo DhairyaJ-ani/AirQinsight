@@ -6,6 +6,7 @@ so we never duplicate business logic — we just skip the HTTP layer.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Any
 
@@ -35,20 +36,19 @@ def _demo_user() -> dict:
     }
 
 
-DEFAULT_BBOX = (72.825, 19.015, 72.850, 19.038)  # Shivaji Park, Dadar, Mumbai default
 
 
 def _bbox_parts(bbox_str: Any) -> tuple[float, float, float, float]:
-    """Safely parse comma-separated bbox into a 4-tuple of floats with default fallback."""
-    if not bbox_str:
-        return DEFAULT_BBOX
+    """(west, south, east, north) of a comma-separated box; ValueError when it is not one.
+
+    An unreadable box used to become a park in Mumbai, so the answer was about the wrong place without saying so."""
     try:
-        parts = [float(v.strip()) for v in str(bbox_str).split(",")]
-        if len(parts) == 4:
-            return (parts[0], parts[1], parts[2], parts[3])
-    except (ValueError, AttributeError):
-        pass
-    return DEFAULT_BBOX
+        west, south, east, north = (float(v) for v in str(bbox_str).split(","))
+    except ValueError:
+        raise ValueError(f"Not a valid area: {bbox_str!r} (expected west,south,east,north)") from None
+    if not (-180 <= west < east <= 180 and -90 <= south < north <= 90):
+        raise ValueError(f"Not a valid area: {bbox_str!r} (expected west,south,east,north)")
+    return west, south, east, north
 
 
 # ── Tool implementations ─────────────────────────────────────────────────────
@@ -201,16 +201,17 @@ async def execute_tools(state: AgentState) -> AgentState:
         intent = state.get("intent", "")
         tasks = [intent] if intent in TOOL_MAP else []
 
-    tool_results: dict[str, Any] = state.get("tool_results", {})
+    tool_results: dict[str, Any] = dict(state.get("tool_results", {}))
     executed: list[str] = list(state.get("executed_tools", []))
     artifacts: list[dict[str, str]] = list(state.get("artifacts", []))
 
-    for task_name in tasks:
-        tool_fn = TOOL_MAP.get(task_name)
-        if not tool_fn:
-            continue
-
-        result = await tool_fn(state)
+    known = [t for t in dict.fromkeys(tasks) if t in TOOL_MAP]
+    # Side by side: they do not depend on each other. One failing tool must not lose the others' results.
+    outcomes = await asyncio.gather(*(TOOL_MAP[t](state) for t in known), return_exceptions=True)
+    for task_name, result in zip(known, outcomes):
+        if isinstance(result, Exception):
+            log.error("Tool %s failed: %s", task_name, result)
+            result = {"status": "error", "error": str(result)}
         tool_results[task_name] = result
         executed.append(task_name)
 

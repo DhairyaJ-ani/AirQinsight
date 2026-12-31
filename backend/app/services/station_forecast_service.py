@@ -89,5 +89,9 @@ def forecast_text(bbox: tuple[float, float, float, float], now: datetime) -> tup
                      + ", ".join(f"{_short(s['name'])} ({s['horizons'][ahead[-1]]['value']:.0f})" for s in top) + ".")
     error = near["accuracy"]["rmse"][ahead[-1]]
     lines.append(f"Typical error for one station {times[-1]['hours']} h after its reading: ±{error:.0f} µg/m³.")
+    last = near["station"]["horizons"][ahead[-1]]
+    if len(stations) == 1 and "low" in last:
+        lines.append(f"Likely range at {clock(last['valid_at'])}: {last['low']:.0f} to {last['high']:.0f} µg/m³ "
+                     f"({near['accuracy']['inside_range'][ahead[-1]]:.0%} of the readings on unseen days were inside such a range).")
     change = values[-1] - current
     return "\n".join(lines), "rising" if change > 5 else "falling" if change < -5 else "stable"

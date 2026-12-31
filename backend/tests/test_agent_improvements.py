@@ -1,0 +1,62 @@
+"""Faults found in the assistant's agents: wrong places, tasks that never ran, and unsafe drone clearance."""
+
+import asyncio
+from datetime import datetime, timedelta
+
+import pytest
+
+from app.agent import tools
+from app.agent.parser import IST, _detect_date, rule_based_parse
+from app.agent.specialists import simulator_agent
+from app.agent.validators import validate_fields
+
+
+def test_city_names_are_whole_words_and_the_longest_wins():
+    assert rule_based_parse("NO2 forecast for Navi Mumbai")["location"] == "Navi Mumbai"
+    assert rule_based_parse("hotspots in Agra")["location"] == "Agra"  # any city with a CPCB station
+    assert "location" not in rule_based_parse("Puneet wants a map")
+
+
+def test_a_question_with_two_tasks_runs_both():
+    parsed = rule_based_parse("Show the hotspots and a forecast for Mumbai")
+    assert parsed["intent"] == "multi_task" and parsed["tasks"] == ["forecast", "hotspot"]
+
+
+def test_each_task_of_a_combined_question_asks_for_what_it_needs():
+    state = {"intent": "multi_task", "requested_tasks": ["report", "hotspot"], "user_query": "report and hotspots", "language": "en"}
+    assert set(validate_fields(state)["missing_fields"]) == {"bbox", "observation_date", "location"}
+
+
+def test_hours_in_words_and_today_in_india():
+    assert rule_based_parse("forecast for the next five hours")["forecast_hours"] == 5
+    assert _detect_date("today") == datetime.now(IST).strftime("%Y-%m-%d")
+    assert _detect_date("yesterday") == (datetime.now(IST) - timedelta(days=1)).strftime("%Y-%m-%d")
+
+
+@pytest.mark.parametrize("box", [None, "", "Mumbai", "1,2,3", "73,19,72,20"])
+def test_an_unreadable_area_is_an_error_not_a_park_in_mumbai(box):
+    with pytest.raises(ValueError):
+        tools._bbox_parts(box)
+
+
+@pytest.mark.asyncio
+async def test_tools_run_side_by_side_and_one_failure_keeps_the_rest(monkeypatch):
+    running = asyncio.Event()
+
+    async def waits(state):
+        await asyncio.wait_for(running.wait(), 2)  # only finishes when the other tool runs at the same time
+        return {"status": "success"}
+
+    async def fails(state):
+        running.set()
+        raise RuntimeError("no data")
+
+    monkeypatch.setattr(tools, "TOOL_MAP", {"a": waits, "b": fails})
+    out = (await tools.execute_tools({"requested_tasks": ["a", "b", "a"]}))["tool_results"]
+    assert out["a"]["status"] == "success" and out["b"]["status"] == "error"
+
+
+@pytest.mark.asyncio
+async def test_no_simulation_unless_asked():
+    state = {"user_query": "How is the air in Mumbai on 2025-11-05?", "bbox": "72.77,18.88,73.12,19.32", "observation_date": "2025-11-05"}
+    assert (await simulator_agent(state))["simulator_result"]["evidence"] == ["simulator_agent: no scenario asked for"]
