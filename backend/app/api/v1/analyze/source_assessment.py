@@ -212,14 +212,19 @@ def _build_agent_interpretation(
         elif kind == "below":
             statement = (f"This place is usually cleaner than its surroundings. If {source_name} emits NO₂, it is too little "
                          "to stand out from space.")
+        elif kind == "mixed" and not evidence["clear"]:
+            statement = (f"This place is somewhat more often {evidence['lean']} its surroundings, but not often enough to call it a "
+                         f"lasting pattern. The maps neither point to {source_name} nor rule it out.")
         elif kind == "mixed":
             statement = ("This place is sometimes above and sometimes below its surroundings. There is no lasting sign of "
                          f"{source_name}; weather and city traffic explain the changes better.")
         else:
             statement = "Too few clear days here to see a pattern."
-        level = {"above": "high", "below": "high", "mixed": "moderate"}.get(kind, "low")
-        reason = (f"The answer rests on two months of clear days, not one. In our test, {HELD[kind]}% of places with this "
-                  "pattern in November showed it again in December." if kind else "It needs at least 20 clear days.")
+        clear = bool((evidence or {}).get("clear"))
+        level = "low" if not kind else "high" if clear else "moderate"
+        reason = (f"The answer rests on two years of clear days. In our test, {HELD[clear]}% of places with "
+                  f"{'a pattern as clear as this' if clear else 'such a borderline pattern'} in the first year kept it in the second. "
+                  "This is about the place, not proof against one site." if kind else "It needs at least 20 clear days.")
         alternatives.append("Road traffic, ships and homes also emit NO₂ and are in the same cell.")
         if station and station["reading"] is not None:
             checks.append({"name": "CPCB station that day", "result": "unclear",

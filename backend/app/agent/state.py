@@ -64,6 +64,7 @@ class DroneResult(TypedDict, total=False):
     airspace_ok: bool | None
     battery_ok: bool | None
     weather_ok: bool | None
+    status: str                             # go | no_go | not_needed | permission | check_visibility | not_checked
     decision_reason: str
     evidence: list[str]
     pollutant: str

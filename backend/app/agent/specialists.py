@@ -596,17 +596,33 @@ async def compliance_agent(state: AgentState) -> AgentState:
 # 4. DRONE MISSION AGENT
 # ─────────────────────────────────────────────────────────────────────────────
 
-def _station_day_drone(day: dict) -> str:
-    """Whether a flight would add anything to what the CPCB stations measure."""
+def _station_day_drone(day: dict, bbox: tuple[float, float, float, float], place: str) -> DroneResult:
+    """Where a flight adds to what the CPCB stations measure, and whether it could take off this hour."""
+    from app.services import flight_service
     from ml_engine.report.station_check import VERIFY_KM
 
+    station = day["stations"][0]["name"]
+    nothing = {"deploy": False, "flight_plans": [], "haze_summary": None,
+               "vlos_ok": None, "airspace_ok": None, "battery_ok": None, "weather_ok": None}
     if day["whole_city"]:
-        return (f"{len(day['stations'])} CPCB stations measure {day['city']}. A drone adds most more than {VERIFY_KM:.0f} km from a "
-                "station: ask about one neighbourhood to see whether it has one.")
-    station, km = day["stations"][0]["name"], day["nearest_km"]
-    if km <= VERIFY_KM:
-        return f"No drone needed: {station} CPCB station is {km} km away and measures this area."
-    return f"The nearest CPCB station, {station}, is {km} km away. A drone flight here would add new information."
+        target = flight_service.best_target() if day["city"] == "Mumbai" else None  # the maps cover Mumbai only
+        if target is None:
+            return DroneResult(**nothing, status="not_checked", evidence=["drone_agent: no target"], decision_reason=(
+                f"{len(day['stations'])} CPCB stations measure {day['city']}. A drone adds most more than {VERIFY_KM:.0f} km from a "
+                "station: ask about one neighbourhood to see whether it has one."))
+        lat, lon, near = target["lat"], target["lon"], target["near"]
+        why = (f"{len(day['stations'])} CPCB stations measure {day['city']}. A drone adds most around {near}: usually above its "
+               f"surroundings ({target['above']} of {target['days']} clear days), {target['km']} km from the nearest station.")
+    elif day["nearest_km"] <= VERIFY_KM:
+        return DroneResult(**nothing, status="not_needed", evidence=[f"drone_agent: {station} station covers the area"],
+                           decision_reason=f"No drone needed: {station} CPCB station is {day['nearest_km']} km away and measures this area.")
+    else:
+        lat, lon, near = (bbox[1] + bbox[3]) / 2, (bbox[0] + bbox[2]) / 2, place
+        why = f"The nearest CPCB station, {station}, is {day['nearest_km']} km away. A drone flight here would add new information."
+    flight = flight_service.check_flight(lat, lon, near)
+    return DroneResult(**{**nothing, **{k: flight[k] for k in ("vlos_ok", "airspace_ok", "battery_ok", "weather_ok", "status")}},
+                       decision_reason="\n".join([why, *flight["lines"]]),
+                       evidence=[f"drone_agent: target {near} ({lat:.3f}, {lon:.3f}), status={flight['status']}, wind from NOAA GFS"])
 
 
 async def drone_agent(state: AgentState) -> AgentState:
@@ -623,7 +639,13 @@ async def drone_agent(state: AgentState) -> AgentState:
     # Check if drone deployment is warranted
     needs_drone = classification in ("investigation", "hazardous") and len(anomalies) > 0
     if not needs_drone:
-        day = state.get("station_day")
+        if day := state.get("station_day"):
+            import asyncio
+
+            from app.agent.tools import _bbox_parts
+
+            return {**state, "drone_result": await asyncio.to_thread(
+                _station_day_drone, day, _bbox_parts(state.get("bbox")), state.get("location", "this area"))}
         return {
             **state,
             "drone_result": DroneResult(
@@ -631,8 +653,8 @@ async def drone_agent(state: AgentState) -> AgentState:
                 flight_plans=[],
                 haze_summary=None,
                 vlos_ok=None, airspace_ok=None, battery_ok=None, weather_ok=None,  # not checked without a target
-                decision_reason=(_station_day_drone(day) if day else
-                                 "No area analysis in this request, so no inspection targets were looked for."
+                status="not_checked" if compliance.get("cpcb_status") == "NOT ASSESSED" else "not_needed",
+                decision_reason=("No area analysis in this request, so no inspection targets were looked for."
                                  if compliance.get("cpcb_status") == "NOT ASSESSED" else
                                  "No anomalies requiring physical inspection detected."),
                 evidence=["drone_agent: classification=advisory, no anomalies warrant deployment"],
@@ -652,7 +674,7 @@ async def drone_agent(state: AgentState) -> AgentState:
             **state,
             "drone_result": DroneResult(
                 deploy=False, flight_plans=[], haze_summary=None,
-                vlos_ok=None, airspace_ok=None, battery_ok=None, weather_ok=None,
+                vlos_ok=None, airspace_ok=None, battery_ok=None, weather_ok=None, status="not_needed",
                 decision_reason="\n".join(["No drone needed: a CPCB station is close enough to check.", *check_lines]),
                 evidence=[f"drone_agent: {len(checks)} site(s) verified at CPCB stations"],
             ),
@@ -661,45 +683,32 @@ async def drone_agent(state: AgentState) -> AgentState:
     # Haze data
     haze = data.get("haze")
 
-    # Weather check
-    weather_ok = True
-    if wind_speed is not None and wind_speed > 10:
-        weather_ok = False
+    from app.services.flight_service import checks as flight_checks
 
-    # VLOS check from haze
-    vlos_ok = True
-    if haze and haze.get("latest", {}).get("class") in ("heavy", "severe"):
-        vlos_ok = False
-
-    # Airspace & battery from flight plans
-    airspace_ok = all(
-        fp.get("airspace", {}).get("zone") != "red"
-        for fp in flight_plans
-    )
-    battery_ok = all(
-        fp.get("battery", {}).get("remaining_pct", 100) >= 15
-        for fp in flight_plans
-    )
+    ok = flight_checks(flight_plans, wind_speed, haze)
+    vlos_ok, airspace_ok, battery_ok, weather_ok = (ok[k] for k in ("vlos_ok", "airspace_ok", "battery_ok", "weather_ok"))
 
     # Build decision reason
     reasons = []
-    if not weather_ok:
+    if weather_ok is False:
         reasons.append(f"wind speed {wind_speed:.1f} m/s exceeds 10 m/s limit")
-    if not vlos_ok:
+    if vlos_ok is False:
         reasons.append("heavy haze reduces visibility below VLOS minimum")
-    if not airspace_ok:
-        reasons.append("one or more targets in restricted airspace (red zone)")
-    if not battery_ok:
+    if airspace_ok is False:
+        reasons.append("one or more flights pass within 8 km of an airport: air traffic control must allow them")
+    if battery_ok is False:
         reasons.append("insufficient battery for round trip at one or more targets")
 
-    deploy = weather_ok and vlos_ok and airspace_ok and battery_ok
+    deploy = bool(weather_ok and airspace_ok and battery_ok and vlos_ok is not False)
+    if not deploy and not reasons:
+        reasons.append("wind, battery or airspace could not be checked")
     decision = "GO" if deploy else "NO-GO"
 
     if deploy:
         decision_reason = (
             f"Drone deployment **RECOMMENDED** ({decision}). "
             f"{len(flight_plans)} flight plan(s) generated for {len(flight_plans) or len(anomalies)} anomalous site(s). "
-            f"Wind {wind_speed:.1f} m/s (below 10 m/s limit), visibility suitable for VLOS."
+            f"Wind {wind_speed:.1f} m/s (below 10 m/s limit), {'visibility suitable for VLOS' if vlos_ok else 'visibility not measured, check it on site'}."
         )
     else:
         decision_reason = (
@@ -726,6 +735,7 @@ async def drone_agent(state: AgentState) -> AgentState:
             airspace_ok=airspace_ok,
             battery_ok=battery_ok,
             weather_ok=weather_ok,
+            status="go" if deploy else "no_go",
             decision_reason=decision_reason,
             evidence=evidence,
         ),

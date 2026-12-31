@@ -82,3 +82,17 @@ def test_station_forecast_lines_leave_no_english(language):
                  "• 30 Dec 21:00: 71 µg/m³ (latest reading, 12 h old)"):
         out = translate(line, language)
         assert not any(word in out for word in ("forecast", "average", "stations", "latest", "old")), out
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("language", ["en", "hi", "mr"])
+@pytest.mark.parametrize("wind", [(3.0, 270.0), None])
+async def test_live_question_gets_a_checked_drone_target(monkeypatch, language, wind):
+    from app.services import flight_service
+
+    monkeypatch.setattr(flight_service, "wind_now", lambda *_: wind)
+    day = {"stations": [{"name": "Sion"}] * 3, "city": "Mumbai", "whole_city": True, "nearest_km": 1.0}
+    out = (await drone_agent({"station_day": day}))["drone_result"]
+    assert out["airspace_ok"] is not None and (out["weather_ok"] is None) == (wind is None) and out["deploy"] is False
+    if language != "en":
+        assert not _english(translate(out["decision_reason"], language))
