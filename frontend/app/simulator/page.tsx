@@ -977,7 +977,7 @@ export default function SimulatorPage() {
               </span>
             </div>
             <p className="text-[11px] text-zinc-400 mb-3">
-              Mumbai&apos;s 2023 emission shares (MPCB): traffic 28.2%, industry 16.8%, power 34.8%. Homes and other, 20.2%, stay the same.
+              Mumbai&apos;s 2023 emission shares (MPCB, with aircraft added by us): traffic 27.1%, industry 16.2%, power 33.4%. Homes, aircraft and other, 23.3%, stay the same.
               In the same study&apos;s own model, short-term traffic measures cut NOₓ at the worst traffic spot from 233 to 156 µg/m³, and power plant and
               large-industry measures from 44 to 29 at theirs.
             </p>

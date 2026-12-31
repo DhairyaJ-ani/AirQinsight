@@ -24,7 +24,7 @@ The training data and scripts in `backend/cache/national10` (125 MB) and `backen
    The report also has vehicle NOx for each ward (Table 3.28), not used yet.
 
 ## Done after that (committed, not pushed)
-1. Simulator: the 2023 shares (traffic 28.2%, industry 16.8%, power 34.8%, homes and other 20.2% fixed). Construction no longer changes NO2: the report gives it none.
+1. Simulator: the 2023 shares (first traffic 28.2%, industry 16.8%, power 34.8%, homes and other 20.2% fixed; now with aircraft: 27.1, 16.2, 33.4 and 23.3%). Construction no longer changes NO2: the report gives it none.
 2. Map pin: the 250 m cell's value and what moves it from the model's average (SHAP of the downscaling model), then the listed sites; a wind sign only where both
    years of maps show a rise. The city split left the panel; it is in the chat and in a new sources report ("make a report on the sources of pollution in Mumbai on 23 nov 2025").
 3. Tested, not adopted: hourly readings of 27 CPCB stations by wind direction, to name the side pollution comes from. Rule set before the test: at least 90% of clear signs
@@ -86,8 +86,11 @@ The training data and scripts in `backend/cache/national10` (125 MB) and `backen
      it launches from 0.5 km away instead of 3 km. The pin panel lists each site's finding from `/analyze/contributions` with a "Why?" option.
    - Committed, not pushed: the case file finds more. Hourly NO2 and PM2.5 of 27 CPCB stations for November and December of 2025 and 2026 are stored in
      `ml_engine/pretrained/station_hours_mumbai.npz` (`python -m ml_engine.report.station_hours` rebuilds it from `backend/cache/hindcast`). A pattern is only claimed if both years show it.
-     Also new: aircraft NOx (9,140 kg a day), the ward's vehicle NOx, main roads, and Andheri West as its own place (it has no station; before, it got Andheri East's).
-     Tested and left out: wind direction at the Andheri station, because the two years disagree. Open: the study's city total leaves out aircraft NOx (its Table 3.36 is blank there), so our city split does too.
+     Also new: aircraft NOx (about 5,800 kg a day, our own calculation), the ward's vehicle NOx, main roads, and Andheri West as its own place (it has no station; before, it got Andheri East's).
+     Tested and left out: wind direction at the Andheri station, because the two years disagree.
+     Committed, not pushed: aircraft are now in the city split (3.9%), the simulator's fixed part and the texts. The study leaves their NOx blank in its total (Table 3.36), and its Table 3.20
+     (9,140 kg a day) swaps the flights: it has 232,247 international and 76,381 domestic; the Airports Authority has 88,617 and 232,646 (Annexure II, March 2019). The figures per flight, 26 and 8.3 kg,
+     are the study's. So our shares differ from the printed ones (power 34.8%, vehicles 28.2%): the chat says why.
      Andheri's gap to the other stations fell from +40 to +9 ug/m3 in a year: a changed source or a changed instrument, not known.
    - Committed, not pushed: the case file (`app/services/case_service.py`, "Build a case for Trombay on 23 Nov 2025"): measurements, two-year history, places to check with evidence for and against, drone plan,
      what-if, next steps, in three languages and as a PDF. Demo form: `AirQ_Case_File_Request_Form_DEMO.docx`, beside this folder and in `backend/data/sample_inputs`. It says where to look, never who is guilty. It is what sets us apart from MANAS (BMC and IIT Kanpur,

@@ -170,11 +170,11 @@ INDIC_EXAMPLES: dict[str, list[str]] = {
 ANSWERS: dict[str, str] = {
     "faq:shares": (  # numbers: ml_engine/simulator/scenarios.py SECTOR_SHARES
         "**Where Mumbai city's NOₓ (NO₂ and NO) is emitted**\n"
-        "- Power plant, Trombay: **34.8%**\n- Vehicles: **28.2%** (heavy diesel vehicles alone 16.1%)\n- Cooking fuel in homes: **18.5%**\n"
-        "- Refineries, chemical and fertiliser plants: **15.3%**\n- Smaller industry and other: **3.2%**\n\n"
+        "- Power plant, Trombay: **33.4%**\n- Vehicles: **27.1%** (heavy diesel vehicles alone 15.5%)\n- Cooking fuel in homes: **17.8%**\n"
+        "- Refineries, chemical and fertiliser plants: **14.7%**\n- Aircraft: **3.9%** (our correction)\n- Smaller industry and other: **3.1%**\n\n"
         "These are shares of what is **emitted**. In the air people breathe, vehicles count most: in the study's model they alone reach 215 µg/m³ of NOₓ "
         "at their worst spot, large industry 63, homes and other small sources 54. These peaks are at different spots, so they do not add up.\n\n"
-        "Source: [NEERI and IIT Bombay for MPCB](https://www.mpcb.gov.in/sites/default/files/inline-files/Final_SA%20%26%20EI%20Report_Mumbai.pdf), final report, December 2023, Tables 3.36 and 5.5. It covers Mumbai city only.\n\n"
+        "Source: [NEERI and IIT Bombay for MPCB](https://www.mpcb.gov.in/sites/default/files/inline-files/Final_SA%20%26%20EI%20Report_Mumbai.pdf), final report, December 2023, Tables 3.36 and 5.5. It covers Mumbai city only. **Our correction:** the study's total leaves out aircraft, and its aircraft table swaps international and domestic flights. We counted them again with the [Airports Authority of India's flight numbers](https://www.aai.aero/sites/default/files/traffic-news/Mar2K19Annex2.pdf), about 5,800 kg a day, so these shares differ a little from the printed ones (power plant 34.8%, vehicles 28.2%).\n\n"
         "For one place, pin it on the map: the panel shows what moves NO₂ in that 250 m cell."
     ),
     "faq:no2": (

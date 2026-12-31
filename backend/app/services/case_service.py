@@ -18,15 +18,15 @@ from app.services.simulator_service import simulate
 from ml_engine.report import station_hours
 from ml_engine.report.flightplan import AIRPORTS
 from ml_engine.report.station_check import VERIFY_KM, nearest
+from ml_engine.simulator.scenarios import AIRCRAFT_NOX
 
 SITE_KM = 8.0  # further away, a site says little about one neighbourhood
 SITES = 5
 NEAR_SITES = 8  # sites the satellite cannot separate are only named, in one line
 STATION_KM = 5.0  # without a station in the neighbourhood, the hours of one this near are given, with its distance
 AIRPORT = "Chhatrapati Shivaji Maharaj Intl (BOM)"
-AIRCRAFT_NOX = 9140  # kg a day, both terminals, landing and take-off: MPCB final report, December 2023, Table 3.20
 ROAD_KM = 3.0
-# the same report, Table 3.28: NOx from vehicles in kg a day, (all, heavy diesel)
+# MPCB final report, December 2023, Table 3.28: NOx from vehicles in kg a day, (all, heavy diesel)
 WARD_NOX = {"A": (609, 188), "B": (184, 47), "C": (180, 72), "D": (592, 179), "E": (530, 209), "F/N": (1765, 1056), "F/S": (1057, 542), "G/N": (1367, 719),
             "G/S": (1529, 763), "H/E": (2187, 1054), "H/W": (1043, 516), "K/E": (2529, 1349), "K/W": (2680, 1447), "L": (2565, 1616), "M/E": (1636, 990),
             "M/W": (2150, 1379), "N": (2071, 1217), "P/N": (1518, 863), "P/S": (1769, 1064), "R/C": (2686, 1674), "R/S": (2699, 1734), "R/N": (1233, 744),
@@ -49,8 +49,8 @@ TEXT = {
         "sunday": "- On Sundays it was {a:+.0f}% in {y1} and {b:+.0f}% in {y2} against other days, so what causes it also runs on Sundays. A weak clue: only about 8 Sundays a year.",
         "pm25": "- PM2.5 in Nov-Dec {year}: average **{mean:.0f} µg/m³**, above the limit of 60 on {over} of {days} days (typical Mumbai station: {city:.0f}).",
         "changed": "- **Check this first:** the gap to the other stations went from {a:+.0f} to {b:+.0f} µg/m³ in one year. Either a source nearby changed, or the station's instrument did. Our data cannot tell which.",
-        "airport": "- **Mumbai airport** (centre {km:.1f} km {side}): aircraft give off about **{nox:,} kg of NOₓ a day** (official study of 2023, with 2018-19 flights). Part of it is released high up, during climb and descent, so not all of it reaches the street. Our maps cannot tell its part here.",
-        "ward": "- **Road traffic in ward {ward}:** about **{total:,} kg of NOₓ a day**, {heavy}% of it from heavy diesel vehicles (rank {rank} of 24 wards; same study).",
+        "airport": "- **Mumbai airport** (centre {km:.1f} km {side}): aircraft give off about **{nox:,} kg of NOₓ a day** (our calculation: the airport authority's 2018-19 flights and the official study's figures per flight). Part of it is released high up, during climb and descent, so not all of it reaches the street. Our maps cannot tell its part here.",
+        "ward": "- **Road traffic in ward {ward}:** about **{total:,} kg of NOₓ a day**, {heavy}% of it from heavy diesel vehicles (rank {rank} of 24 wards; official study, 2023).",
         "roads": "- **Main roads and railways nearby:** {rows}.",
         "close": "- **Closer than one satellite cell (3.9 km), so the maps cannot separate them.** Check on the ground: {rows}.",
         "quiet": "- {n} more sites up to {km:.0f} km away were checked: the wind gives no sign that they raise the NO₂ here.",
@@ -92,8 +92,8 @@ TEXT = {
         "sunday": "- रविवार को यह बाकी दिनों के मुकाबले {y1} में {a:+.0f}% और {y2} में {b:+.0f}% था, यानी इसका कारण रविवार को भी चलता है। कमज़ोर संकेत: साल में केवल करीब 8 रविवार।",
         "pm25": "- PM2.5, नवंबर-दिसंबर {year}: औसत **{mean:.0f} µg/m³**, {days} में से {over} दिन 60 की सीमा से ऊपर (मुंबई का सामान्य स्टेशन: {city:.0f})।",
         "changed": "- **पहले यह जाँचें:** बाकी स्टेशनों से अंतर एक साल में {a:+.0f} से {b:+.0f} µg/m³ हो गया। या तो पास का कोई स्रोत बदला, या स्टेशन का उपकरण। हमारे आँकड़े यह नहीं बता सकते कि कौन सा।",
-        "airport": "- **मुंबई हवाई अड्डा** (केंद्र {km:.1f} km {side}): विमान रोज़ करीब **{nox:,} kg NOx** छोड़ते हैं (2023 का सरकारी अध्ययन, 2018-19 की उड़ानें)। इसका कुछ हिस्सा ऊँचाई पर, चढ़ते और उतरते समय निकलता है, इसलिए पूरा सड़क तक नहीं पहुँचता। हमारे नक्शे यहाँ इसका हिस्सा नहीं बता सकते।",
-        "ward": "- **वार्ड {ward} का सड़क यातायात:** रोज़ करीब **{total:,} kg NOx**, जिसका {heavy}% भारी डीज़ल वाहनों से है (24 वार्डों में स्थान {rank}; वही अध्ययन)।",
+        "airport": "- **मुंबई हवाई अड्डा** (केंद्र {km:.1f} km {side}): विमान रोज़ करीब **{nox:,} kg NOx** छोड़ते हैं (हमारी गणना: विमानपत्तन प्राधिकरण की 2018-19 की उड़ानें और सरकारी अध्ययन के प्रति उड़ान आँकड़े)। इसका कुछ हिस्सा ऊँचाई पर, चढ़ते और उतरते समय निकलता है, इसलिए पूरा सड़क तक नहीं पहुँचता। हमारे नक्शे यहाँ इसका हिस्सा नहीं बता सकते।",
+        "ward": "- **वार्ड {ward} का सड़क यातायात:** रोज़ करीब **{total:,} kg NOx**, जिसका {heavy}% भारी डीज़ल वाहनों से है (24 वार्डों में स्थान {rank}; सरकारी अध्ययन, 2023)।",
         "roads": "- **पास की मुख्य सड़कें और रेल लाइनें:** {rows}।",
         "close": "- **एक उपग्रह खाने (3.9 km) से ज़्यादा पास, इसलिए नक्शे इन्हें अलग नहीं कर सकते।** ज़मीन पर जाँचें: {rows}।",
         "quiet": "- {km:.0f} km तक की {n} और जगहें जाँची गईं: हवा से कोई संकेत नहीं कि वे यहाँ NO₂ बढ़ाती हैं।",
@@ -135,8 +135,8 @@ TEXT = {
         "sunday": "- रविवारी ते इतर दिवसांच्या तुलनेत {y1} मध्ये {a:+.0f}% आणि {y2} मध्ये {b:+.0f}% होते, म्हणजे त्याचे कारण रविवारीही सुरू असते. कमकुवत संकेत: वर्षात फक्त सुमारे 8 रविवार.",
         "pm25": "- PM2.5, नोव्हेंबर-डिसेंबर {year}: सरासरी **{mean:.0f} µg/m³**, {days} पैकी {over} दिवस 60 च्या मर्यादेपेक्षा जास्त (मुंबईचे सामान्य स्टेशन: {city:.0f}).",
         "changed": "- **आधी हे तपासा:** इतर स्टेशनांपासूनचा फरक एका वर्षात {a:+.0f} वरून {b:+.0f} µg/m³ झाला. एकतर जवळचा स्रोत बदलला, किंवा स्टेशनचे उपकरण. कोणते ते आमचा डेटा सांगू शकत नाही.",
-        "airport": "- **मुंबई विमानतळ** (केंद्र {km:.1f} km {side}): विमाने रोज सुमारे **{nox:,} kg NOx** सोडतात (2023 चा सरकारी अभ्यास, 2018-19 ची उड्डाणे). त्याचा काही भाग उंचावर, चढताना आणि उतरताना बाहेर पडतो, म्हणून सगळा रस्त्यापर्यंत पोहोचत नाही. आमचे नकाशे इथला त्याचा वाटा सांगू शकत नाहीत.",
-        "ward": "- **प्रभाग {ward} मधील रस्ते वाहतूक:** रोज सुमारे **{total:,} kg NOx**, त्यातील {heavy}% अवजड डिझेल वाहनांमधून (24 प्रभागांत क्रमांक {rank}; तोच अभ्यास).",
+        "airport": "- **मुंबई विमानतळ** (केंद्र {km:.1f} km {side}): विमाने रोज सुमारे **{nox:,} kg NOx** सोडतात (आमची गणना: विमानतळ प्राधिकरणाची 2018-19 ची उड्डाणे आणि सरकारी अभ्यासातील प्रति उड्डाण आकडे). त्याचा काही भाग उंचावर, चढताना आणि उतरताना बाहेर पडतो, म्हणून सगळा रस्त्यापर्यंत पोहोचत नाही. आमचे नकाशे इथला त्याचा वाटा सांगू शकत नाहीत.",
+        "ward": "- **प्रभाग {ward} मधील रस्ते वाहतूक:** रोज सुमारे **{total:,} kg NOx**, त्यातील {heavy}% अवजड डिझेल वाहनांमधून (24 प्रभागांत क्रमांक {rank}; सरकारी अभ्यास, 2023).",
         "roads": "- **जवळचे मुख्य रस्ते आणि रेल्वे मार्ग:** {rows}.",
         "close": "- **एका उपग्रह चौकोनापेक्षा (3.9 km) जवळ, म्हणून नकाशे त्यांना वेगळे करू शकत नाहीत.** जागेवर तपासा: {rows}.",
         "quiet": "- {km:.0f} km पर्यंतची आणखी {n} ठिकाणे तपासली: ती इथला NO₂ वाढवतात असा वाऱ्यातून कोणताही संकेत नाही.",

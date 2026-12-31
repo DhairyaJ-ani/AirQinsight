@@ -114,7 +114,7 @@ async def test_the_case_file_as_pdf(auth_client):
 @pytest.mark.parametrize("language", ["en", "hi", "mr"])
 def test_the_andheri_case_uses_the_hours_the_airport_and_the_ward(language):
     text = "\n".join(case_service.brief("Andheri", "2025-11-23", language)["lines"])
-    for figure in ("121 µg/m³", "20:00", "9,140 kg", "2,529 kg", "Western Express Highway", "MIDC Industrial Estate"):
+    for figure in ("121 µg/m³", "20:00", "5,800 kg", "2,529 kg", "Western Express Highway", "MIDC Industrial Estate"):
         assert figure in text
     assert case_service.TEXT[language]["lead_evening"] in text and (language == "en" or "ₓ" not in text)  # not in the PDF's Devanagari font
 

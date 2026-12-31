@@ -171,19 +171,33 @@ def test_a_sign_of_one_year_mostly_returns_in_the_next():
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("question", ["how much does traffic contribute to NO2 in Mumbai", "what are the sources of pollution in mumbai",
-                                      "मुंबई के प्रदूषण में वाहनों का योगदान कितना है", "मुंबईच्या प्रदूषणाचे स्रोत काय आहेत"])
+                                      "मुंबई के प्रदूषण में वाहनों का योगदान कितना है", "मुंबईच्या प्रदूषणाचे स्रोत काय आहेत",
+                                      "मुंबई में प्रदूषण में यातायात का हिस्सा कितना है", "मुंबईच्या प्रदूषणात वाहतुकीचा वाटा किती आहे"])
 async def test_the_chat_gives_the_published_shares(question):
     answer = (await run_agent(question, f"shares-{hash(question)}"))["response"]
     for sector in ("traffic", "power_plant"):
         assert f"{SECTOR_SHARES[sector]:.1%}" in answer
-    assert "NEERI" in answer and abs(sum(SECTOR_SHARES.values()) - 1) < 1e-9
+    assert "NEERI" in answer and "3.9%" in answer and "5,800 kg" in answer and abs(sum(SECTOR_SHARES.values()) - 1) < 1e-9
+
+
+def test_every_text_shows_the_simulators_shares():
+    from pathlib import Path
+
+    from app.agent import translations
+    from ml_engine.simulator import impact
+
+    page = Path(__file__).parents[2] / "frontend/app/simulator/page.tsx"
+    for path in (impact.__file__, translations.__file__, page):
+        text = Path(path).read_text()
+        assert all(f"{share:.1%}" in text for share in SECTOR_SHARES.values()), path
+        assert not any(old in text for old in ("28.2%", "16.8%", "34.8%", "20.2%")), path
 
 
 @pytest.mark.asyncio
 async def test_no_mumbai_shares_for_other_cities_gases_or_days():
     for question in ("how much does traffic contribute to NO2 in Delhi", "sources of pollution from pm2.5 in Mumbai",
                      "sources of pollution in Mumbai on 21 nov 2025", "what are the data sources and licences"):
-        assert "28.2%" not in ((await parse_intent({"user_query": question})).get("response") or ""), question
+        assert "27.1%" not in ((await parse_intent({"user_query": question})).get("response") or ""), question
 
 
 @pytest.mark.asyncio
@@ -198,13 +212,13 @@ async def test_a_sources_report_holds_shares_and_250_m_hotspots(auth_client, lan
 
     asked = await run_agent(question, f"sources-{language}")
     [report] = asked["artifacts"]
-    assert report["focus"] == "sources" and "28.2%" in asked["response"] and "SHAP" in asked["response"]
+    assert report["focus"] == "sources" and "27.1%" in asked["response"] and "SHAP" in asked["response"]
     assert [c["type"] for c in asked["mission_cards"]] == ["report"]
     body = {"region_name": "Mumbai", "city": "Mumbai", "bbox": report["bbox"], "end_date": "2025-11-23", "language": language, "focus": "sources"}
     response = await auth_client.post("/api/v1/reports/generate", json=body)
     with pdfplumber.open(io.BytesIO(response.content)) as pdf:
         text = "\n".join(p.extract_text() for p in pdf.pages)
-    assert title in text and "28.2%" in text and "**" not in text and "ₓ" not in text
+    assert title in text and "27.1%" in text and "**" not in text and "ₓ" not in text
 
 
 @pytest.mark.asyncio

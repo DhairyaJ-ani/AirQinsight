@@ -18,9 +18,12 @@ from typing import Any
 
 
 # Shares of the NOx emitted in Mumbai city: NEERI and IIT Bombay for MPCB, final report of December 2023, Table 3.36 (p. 3.79).
-# Industry is refineries, chemical and fertiliser plants (15.3 %, printed as "Eat outs" there) and smaller plants (1.5 %).
-# The report has no NOx from construction. "other" (homes, bakeries, open burning) has no lever. Emissions, not ground-level air.
-SECTOR_SHARES = {"traffic": 0.282, "industrial": 0.168, "power_plant": 0.348, "other": 0.202}
+# Industry is refineries, chemical and fertiliser plants (14.7 %, printed as "Eat outs" there) and smaller plants (1.5 %).
+# The report has no NOx from construction. "other" (homes, aircraft, bakeries, open burning) has no lever. Emissions, not ground-level air.
+# Aircraft are our correction: Table 3.36 leaves their NOx blank, and Table 3.20 (9,140 kg a day) swaps the airport's international and domestic flights.
+AIRCRAFT_NOX = 5800  # kg a day: 88,617 international and 232,646 domestic movements in 2018-19 (AAI, March 2019, Annexure II), / 2 / 365, x 26 and 8.3 kg (Annexure I)
+_NOX = {"traffic": 40526.1, "industrial": 22013.4 + 2177.7, "power_plant": 49980.0, "other": 29041.4 + AIRCRAFT_NOX}  # kg a day
+SECTOR_SHARES = {k: v / sum(_NOX.values()) for k, v in _NOX.items()}
 
 
 @dataclass

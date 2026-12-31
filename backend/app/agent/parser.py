@@ -233,7 +233,7 @@ _SEARCH = re.compile(r"\bwhere\b|\bwhich (?:place|area|site|location|part|neighb
 _HERE = re.compile(r"\b(?:here|there|(?:this|that|same) (?:place|area|site|location|neighbou?rhood))\b|यहाँ|यहां|वहाँ|इथे|येथे|तिथे", re.IGNORECASE)
 
 
-_SHARES = re.compile(r"\bcontribut(?:e|es|ion|ions|ing)\b|\bshare of\b|\bsources? of (?:the |air )*(?:no2|no₂|nox|pollution)|योगदान|(?:प्रदूषण|no2).{0,12}(?:स्रोत|स्त्रोत)",
+_SHARES = re.compile(r"\bcontribut(?:e|es|ion|ions|ing)\b|\bshare of\b|\bsources? of (?:the |air )*(?:no2|no₂|nox|pollution)|योगदान|हिस्सा कितना|कितना हिस्सा|वाटा किती|किती वाटा|(?:प्रदूषण|no2).{0,12}(?:स्रोत|स्त्रोत)",
                      re.IGNORECASE)
 
 
