@@ -18,6 +18,7 @@ export interface ChatMessage {
   intent?: string;
   executedTools?: string[];
   artifacts?: Array<{
+    focus?: string;
     type: string;
     url?: string;
     data?: any;

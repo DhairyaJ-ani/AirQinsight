@@ -663,8 +663,36 @@ def _station_day_drone(day: dict, bbox: tuple[float, float, float, float], place
                        evidence=[f"drone_agent: target {near} ({lat:.3f}, {lon:.3f}), status={flight['status']}, wind from NOAA GFS"])
 
 
+async def _asked_day_drone(state: AgentState) -> DroneResult:
+    """The answer to a question about drones on a past day."""
+    import asyncio
+
+    from app.agent.tools import _bbox_parts
+    from app.services import flight_service
+
+    try:
+        mission = await asyncio.to_thread(flight_service.day_mission, state.get("observation_date", "")[:10],
+                                          _bbox_parts(state.get("bbox")), state.get("location", "this area"))
+    except LookupError as exc:
+        log.info("No drone search: %s", exc)
+        return DroneResult(
+            deploy=False, flight_plans=[], haze_summary=None, vlos_ok=None, airspace_ok=None, battery_ok=None, weather_ok=None,
+            status="not_checked", evidence=["drone_agent: no stored map of this day and place"],
+            decision_reason="Places for a drone can only be searched in Mumbai, on a day with a stored map: 1 November to 31 December 2025 "
+                            "or 1 November to 20 December 2026. Name one of these days.")
+    plans = mission["plans"]
+    return DroneResult(
+        deploy=False, day_search=True, flight_plans=plans, haze_summary=None,
+        **(flight_service.checks(plans, max(p["wind"]["speed_ms"] for p in plans), None) if plans else
+           dict.fromkeys(("vlos_ok", "airspace_ok", "battery_ok", "weather_ok"))),
+        status="recommended" if plans else "not_needed", decision_reason="\n".join(mission["lines"]),
+        evidence=[f"drone_agent: {len(plans)} place(s) usually dirty, high that day and without a station reading"])
+
+
 async def drone_agent(state: AgentState) -> AgentState:
     """Determine whether drone deployment is warranted and summarise flight plans."""
+    if state.get("drone_asked") and not state.get("station_day"):
+        return {**state, "drone_result": await _asked_day_drone(state)}
     compliance = state.get("compliance_result") or {}
     analysis = state.get("analysis_result") or {}
     forecast = state.get("forecast_result") or {}

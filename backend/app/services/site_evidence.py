@@ -27,6 +27,19 @@ CLEAR_PERCENT = 10  # smaller differences are within the noise of the map
 REACH = 2  # cells around a place that count as its surroundings (~8 km)
 MIN_DAYS = 20
 MIN_WIND = 1.0  # m/s; weaker wind has no clear direction
+SECTOR = 45  # degrees to each side that count as "from there"
+MIN_SECTOR_DAYS = 15
+RARE = 0.1  # share of windy days below which a side is seldom upwind
+SAME_SIDE = 30  # sites this close in direction cannot be told apart
+CELL_KM = 3.9
+# NOx emitted in Mumbai city by source, %: NEERI and IIT Bombay for MPCB, final report of December 2023, Table 3.36 (p. 3.79).
+# Its row "Eat outs" under point sources holds the refineries, chemical and fertiliser plants (see its Table 3.35 and p. 3.81).
+CITY_SHARES = [("Power plant, Trombay", 34.8), ("Vehicles", 28.2), ("Cooking fuel in homes", 18.5),
+               ("Refineries, chemical and fertiliser plants", 15.3), ("Smaller industry and other", 3.2)]
+CITY_SOURCE = "https://www.mpcb.gov.in/sites/default/files/inline-files/Final_SA%20%26%20EI%20Report_Mumbai.pdf"
+CITY_NOTE = ("Emitted in the whole city, not breathed at this point. In the air people breathe, vehicles count most: in the study's model they alone reach "
+             "215 \u00b5g/m\u00b3 of NO\u2093 at their worst spot, large industry 63, homes and other small sources 54 (Table 5.5, whole year). "
+             "These peaks are at different spots, so they do not add up.")
 
 
 @functools.lru_cache(maxsize=6)
@@ -83,6 +96,131 @@ def pattern(row: int, col: int) -> tuple[str | None, int, int]:
     if days < MIN_DAYS:
         return None, above, days
     return ("above" if above / days >= USUALLY else "below" if above / days <= 1 - USUALLY else "mixed"), above, days
+
+
+@functools.lru_cache(maxsize=1)
+def _relative() -> np.ndarray:
+    """NO2 of each cell / the city's median that day / the cell's usual ratio in that season: 1 = as usual. Without the
+    city's level and the season, what is left can be compared between wind directions. NaN on days less than 60 % clear."""
+    dates, stack, *_ = _history()
+    seasons = np.array([int(d[5:7]) % 12 // 3 for d in dates])
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)  # fully cloudy days
+        city = np.nanmedian(stack.reshape(len(stack), -1), axis=1)
+        city[np.isfinite(stack).mean(axis=(1, 2)) < 0.6] = np.nan
+        out = stack / city[:, None, None]
+        for season in np.unique(seasons):
+            out[seasons == season] /= np.nanmedian(out[seasons == season], axis=0)
+    return out
+
+
+def wind_effect(row: int, col: int, bearing: float, days: np.ndarray | None = None, least: int = MIN_SECTOR_DAYS) -> dict:
+    """{"from_there", "windy": clear windy days with the wind from ``bearing`` (+- 45 deg) and in total, "percent": how much
+    higher NO2 in this cell was on them than on the other windy days, "sure": difference of at least two standard errors};
+    percent is None with fewer than ``least`` days on either side. ``days``: only these (to test one year on another)."""
+    _, _, u, v = _history()
+    speed, came_from = np.hypot(u, v), np.degrees(np.arctan2(-u, -v)) % 360
+    here = _relative()[:, row, col]
+    usable = np.isfinite(here) & (speed >= MIN_WIND)
+    if days is not None:
+        usable &= days
+    sector = np.abs((came_from - bearing + 180) % 360 - 180) <= SECTOR
+    there, other = here[usable & sector], here[usable & ~sector]
+    out = {"from_there": len(there), "windy": int(usable.sum()), "percent": None, "sure": False}
+    if min(len(there), len(other)) >= least:
+        gap, error = there.mean() - other.mean(), math.hypot(there.std(ddof=1) / len(there) ** 0.5, other.std(ddof=1) / len(other) ** 0.5)
+        out.update(percent=round(gap / other.mean() * 100), sure=bool(abs(gap) >= 2 * error))
+    return out
+
+
+def _apart(lat: float, lon: float, lat2: float, lon2: float) -> tuple[float, float]:
+    """(km, bearing in degrees) from the first point to the second"""
+    north, east = (lat2 - lat) * 111.2, (lon2 - lon) * 111.2 * math.cos(math.radians(lat))
+    return math.hypot(north, east), math.degrees(math.atan2(east, north)) % 360
+
+
+def contributions(lat: float, lon: float, date: str, sites: list[dict]) -> dict:
+    """Does the air at a point get dirtier when the wind comes from each site ({id, name, lat, lon})?
+    {"headline", "day", "sites": [{id, result: supports | possible | against | unclear, percent, label, text}], "limits"}.
+    Not a share: the satellite sees everything in a direction together, traffic and homes included."""
+    _, stack, transform = _days("no2")
+    col, row = (math.floor(v) for v in ~transform * (lon, lat))
+    if not (0 <= row < stack.shape[1] and 0 <= col < stack.shape[2]):
+        raise LookupError("The two years of NO2 maps cover Mumbai only")
+    placed = [{**s, "km": km, "bearing": b} for s in sites for km, b in [_apart(lat, lon, s["lat"], s["lon"])]]
+    total_days = len(_history()[0])
+    first = np.arange(total_days) < total_days // 2
+    out = []
+    for s in placed:
+        c, r = (math.floor(v) for v in ~transform * (s["lon"], s["lat"]))
+        if s["km"] < CELL_KM or (r, c) == (row, col):
+            out.append({"id": s["id"], "result": "unclear", "percent": None, "label": "Too close to tell",
+                        "text": f"It is within one ~{CELL_KM} km map cell of this point, so the satellite cannot separate the two."})
+            continue
+        effect, side = wind_effect(row, col, s["bearing"]), upload_data.compass(s["bearing"])
+        n, total, percent = effect["from_there"], effect["windy"], effect["percent"]
+        rare = total >= 10 * MIN_SECTOR_DAYS and n < RARE * total
+        if percent is None or rare:
+            out.append({"id": s["id"], "result": "against" if rare else "unclear", "percent": None,
+                        "label": "Rarely upwind" if rare else "Too few days",
+                        "text": f"The wind came from its side ({side}) on only {n} of {total} windy, clear days, so its air seldom "
+                                "reaches this point around 13:30, when the satellite passes."
+                                + (f" On those few days NO\u2082 here was {abs(percent)}% {'higher' if percent > 0 else 'lower'}." if percent else "") if rare else
+                                f"Too few clear days to compare: {n} of {total} with the wind from its side ({side})."})
+            continue
+        text = (f"With the wind from its side ({side}, {n} of {total} windy days) NO\u2082 here was {abs(percent)}% "
+                f"{'higher' if percent >= 0 else 'lower'} than on the other windy days.")
+        years = [wind_effect(row, col, s["bearing"], half, MIN_SECTOR_DAYS // 2)["percent"] for half in (first, ~first)]
+        if not effect["sure"] or abs(percent) < CLEAR_PERCENT:
+            result, label = "unclear", "No clear sign"
+            text += " That is within the noise."
+        elif any(p is None or p * (1 if percent > 0 else -1) < CLEAR_PERCENT for p in years):
+            result, label = "unclear", "Not confirmed"
+            text += " It does not show in each of the two years on its own, so it may be chance."
+        elif percent < 0:
+            result, label = "against", "Cleaner air from there"
+        else:
+            inside = 0 <= r < stack.shape[1] and 0 <= c < stack.shape[2]
+            kind, above, clear = pattern(r, c) if inside else (None, 0, 0)
+            result, label = ("supports", "Strong sign") if kind == "above" else ("possible", "Weak sign")
+            text += " Both years show it."
+            if kind:
+                text += (f" The site's own cell is dirtier than its surroundings on {above} of {clear} clear days"
+                         + (", so a source is likely there." if kind == "above" else ", so the site itself does not stand out."))
+        near = [o["name"] for o in placed if o is not s and o["km"] >= CELL_KM
+                and abs((o["bearing"] - s["bearing"] + 180) % 360 - 180) <= SAME_SIDE]
+        if near and result in ("supports", "possible"):
+            text += f" Same side as {', '.join(near[:2])}{' and others' if len(near) > 2 else ''}: their effects cannot be separated."
+        out.append({"id": s["id"], "result": result, "percent": percent, "label": label, "text": text})
+    names = {s["id"]: s["name"] for s in sites}
+    order = {"supports": 0, "possible": 1, "unclear": 2, "against": 3}
+    km = {s["id"]: s["km"] for s in placed}
+    out.sort(key=lambda o: (order[o["result"]], -(o["percent"] or 0), km[o["id"]]))
+    signs = [o for o in out if o["result"] in ("supports", "possible")]
+    if signs:
+        likely = [names[o["id"]] for o in signs if o["result"] == "supports"]
+        headline = (f"NO\u2082 here is up to {max(o['percent'] for o in signs)}% higher when the wind comes from the side of the listed sites. "
+                    + (f"Strongest signs: {', '.join(likely[:3])}." if likely else "No single site stands out, and city traffic lies on the same side."))
+    else:
+        headline = "Two years of maps and wind show no clear sign that a listed site raises the NO\u2082 here."
+    return {"headline": headline, "day": _that_day(date, placed), "sites": out,
+            "city": {"shares": [{"name": n, "percent": p} for n, p in CITY_SHARES], "note": CITY_NOTE, "source": CITY_SOURCE},
+            "limits": "Not shares of the pollution: each % covers everything on that side, traffic and homes included. "
+                      "Based on satellite passes around 13:30; nights, when the wind often turns, are not covered."}
+
+
+def _that_day(date: str, placed: list[dict]) -> str | None:
+    """Which sites the wind blew from on the day shown."""
+    dates, _, u10, v10 = _history()
+    if date not in dates:
+        return None
+    u, v = float(u10[dates.index(date)]), float(v10[dates.index(date)])
+    speed, came_from = math.hypot(u, v), math.degrees(math.atan2(-u, -v)) % 360
+    if speed < MIN_WIND:
+        return f"That day: almost no wind ({speed:.1f} m/s), so pollution stayed close to where it was emitted and no side can be named."
+    upwind = [s["name"] for s in placed if abs((s["bearing"] - came_from + 180) % 360 - 180) <= SECTOR]
+    return (f"That day: wind from {upload_data.compass(came_from)} at {speed:.1f} m/s. "
+            + (f"Upwind of here: {', '.join(upwind[:3])}{' and others' if len(upwind) > 3 else ''}." if upwind else "None of the listed sites was upwind."))
 
 
 def is_clear(above: int, days: int) -> bool:

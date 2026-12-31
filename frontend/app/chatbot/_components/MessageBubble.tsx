@@ -168,6 +168,7 @@ function Bubble({ message }: MessageBubbleProps) {
                 date={reportArtifact?.date}
                 bbox={reportArtifact?.bbox}
                 data={reportArtifact?.data}
+                focus={reportArtifact?.focus}
               />
             );
           }

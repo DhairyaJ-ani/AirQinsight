@@ -7,18 +7,15 @@ import {
   TrendingUp,
   AlertTriangle,
   Factory,
-  Car,
-  Zap,
-  Building,
   ShieldCheck,
   Download,
-  Info,
 } from 'lucide-react';
 import { PinpointAttributionResult } from '@/lib/types';
 import StatusBadge from './StatusBadge';
 import DatePicker from '../visualization/_components/DatePicker';
 import { REGULATORY_SCALES, getHazardCategory } from '@/lib/constants';
 import LiveStationCheck from './LiveStationCheck';
+import SourceContributions from './SourceContributions';
 
 interface TrendPanelProps {
   data: PinpointAttributionResult | null;
@@ -56,19 +53,6 @@ export default function TrendPanel({
   const handleHorizonClick = (offset: number) => {
     setSelectedHorizon(offset);
     onTimeSliderChange?.(offset);
-  };
-
-  const getSourceIcon = (category: string) => {
-    switch (category) {
-      case 'TRAFFIC_CORRIDOR':
-        return <Car className="w-3.5 h-3.5 text-blue-400" />;
-      case 'FACTORY':
-        return <Factory className="w-3.5 h-3.5 text-amber-400" />;
-      case 'POWER_PLANT':
-        return <Zap className="w-3.5 h-3.5 text-rose-400" />;
-      default:
-        return <Building className="w-3.5 h-3.5 text-purple-400" />;
-    }
   };
 
   // Find max forecast for relative sparkline bar heights
@@ -269,32 +253,14 @@ export default function TrendPanel({
             <span className="text-[10px] font-mono text-zinc-400">15KM RADIUS</span>
           </div>
 
-          {/* Natural Language Summary */}
-          <div className="p-2.5 rounded bg-blue-950/20 border border-blue-900/40 text-[11px] text-blue-200/90 leading-relaxed flex items-start gap-2">
-            <Info className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
-            <p>{data.summary}</p>
-          </div>
-
-          <div className="space-y-1.5">
-            {data.sources.map((src) => (
-              <div
-                key={src.id}
-                className="p-2 rounded bg-surface border border-line space-y-1.5"
-              >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-1.5 font-medium text-zinc-200 truncate">
-                    {getSourceIcon(src.category)}
-                    <span className="truncate">{src.name}</span>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between text-[10px] text-zinc-400 font-mono">
-                  <span>Proximity: {src.distanceKm || 0} km</span>
-                  <span className="capitalize">{src.category.replace('_', ' ').toLowerCase()}</span>
-                </div>
-              </div>
-            ))}
-          </div>
+          <SourceContributions
+            lat={data.coordinates[0]}
+            lon={data.coordinates[1]}
+            date={selectedDate}
+            pollutant={polKey}
+            sources={data.sources}
+            summary={data.summary}
+          />
         </div>
 
         {/* Regulatory Compliance Verdict */}

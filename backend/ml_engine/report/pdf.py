@@ -446,7 +446,8 @@ def build_pdf(facts: dict, lang: str, narrative: dict | None, language_fallback:
 
     doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=1.8 * cm, rightMargin=1.8 * cm, topMargin=1.6 * cm,
                             bottomMargin=2.0 * cm, title=f"NO2 report {facts['area']['name']} {facts['date']}")
-    story = [Paragraph(L["title"], st["title"]), Paragraph(L["subtitle"], st["subtitle"]), Spacer(1, 8)]
+    flights = facts.get("drone_lines")  # a report about where a drone was needed, not about the whole area
+    story = [Paragraph(tx.DRONE_TITLE[lang] if flights else L["title"], st["title"]), Paragraph(L["subtitle"], st["subtitle"]), Spacer(1, 8)]
 
     meta = [[Paragraph(f"<b>{L['area']}:</b> {escape(facts['area']['name'])}", st["cell"]),
              Paragraph(f"<b>{L['report_date']}:</b> {tx.fmt_date(facts['date'], lang)}", st["cell"])],
@@ -456,6 +457,13 @@ def build_pdf(facts: dict, lang: str, narrative: dict | None, language_fallback:
     mt = Table(meta, colWidths=[page_w / 2] * 2)
     mt.setStyle(TableStyle([("TOPPADDING", (0, 0), (-1, -1), 2), ("BOTTOMPADDING", (0, 0), (-1, -1), 2)]))
     story += [mt, Spacer(1, 8)]
+
+    if flights:
+        story += [Paragraph(escape(line), st["body"]) for line in flights] + _flight_plan_sections(facts, lang, st, page_w)
+        if language_fallback:
+            story.append(Paragraph(tx.T["en"]["lang_fallback"], st["small"]))
+        doc.build(story, onFirstPage=on_page, onLaterPages=on_page)
+        return buf.getvalue()
 
     badge = Table([[Paragraph(f"{L['status']}: {tx.STATUS[lang][tx.shown_status(facts)]}", st["badge"])],
                    [Paragraph(tx.status_text(facts, lang), st["badged"])]], colWidths=[page_w])

@@ -45,6 +45,8 @@ interface AnalysisCardProps {
   date?: string;
   bbox?: string;
   data?: AnalysisData;
+  /** The question was about drones: only the PDF with the flights is offered, not the area's figures. */
+  focus?: string;
 }
 
 const STATUS_CONFIG: Record<string, { label: string; bg: string; text: string; border: string }> = {
@@ -79,9 +81,11 @@ export default function AnalysisCard({
   date = '',
   bbox = '',
   data,
+  focus,
 }: AnalysisCardProps) {
   const t = useCardText();
   const language = useContext(CardLanguage);
+  const isDrone = focus === 'drone';
   const [isDownloading, setIsDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
 
@@ -115,6 +119,7 @@ export default function AnalysisCard({
           end_date: endD,
           language,
           city: location,
+          ...(isDrone ? { focus } : {}),
         }),
       });
 
@@ -128,7 +133,7 @@ export default function AnalysisCard({
       const link = document.createElement('a');
       link.href = url;
       const cleanLoc = location.replace(/[^a-zA-Z0-9]/g, '_');
-      link.download = `NO2_Regulatory_Report_${cleanLoc}_${date || 'analysis'}.pdf`;
+      link.download = `${isDrone ? 'Drone_Survey_Report' : 'NO2_Regulatory_Report'}_${cleanLoc}_${date || 'analysis'}.pdf`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -158,21 +163,21 @@ export default function AnalysisCard({
                 </span>
               )}
             </h4>
-            <p className="text-[10px] text-zinc-400">{t('Regulatory Analysis & Benchmark')}</p>
+            <p className="text-[10px] text-zinc-400">{t(isDrone ? 'Drone Survey Report' : 'Regulatory Analysis & Benchmark')}</p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        {!isDrone && <div className="flex items-center gap-2">
           <span
             className={`text-[10px] font-mono px-2 py-0.5 rounded-full border font-semibold ${statusCfg.bg} ${statusCfg.text} ${statusCfg.border}`}
           >
             {t(statusCfg.label)}
           </span>
-        </div>
+        </div>}
       </div>
 
       {/* Metrics Row */}
-      <div className="p-4 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+      {!isDrone && <div className="p-4 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
         {/* Mean NO2 */}
         <div className="p-2.5 rounded-lg bg-surface border border-line">
           <div className="text-[10px] text-zinc-400 mb-0.5 flex items-center justify-between">
@@ -236,10 +241,10 @@ export default function AnalysisCard({
             {t('near {n}', { n: current?.max_near || 'Traffic Corridor' })}
           </div>
         </div>
-      </div>
+      </div>}
 
       {/* Hotspots Section (if available) */}
-      {data?.hotspots && data.hotspots.length > 0 && (
+      {!isDrone && data?.hotspots && data.hotspots.length > 0 && (
         <div className="px-4 pb-3">
           <div className="text-[11px] font-semibold text-zinc-300 mb-1.5 flex items-center gap-1">
             <AlertTriangle className="w-3 h-3 text-amber-400" />
@@ -265,7 +270,7 @@ export default function AnalysisCard({
       )}
 
       {/* Summary Note */}
-      {data?.texts?.summary && (
+      {!isDrone && data?.texts?.summary && (
         <div className="px-4 pb-3">
           <p className="text-[11px] text-zinc-400 bg-surface/40 p-2.5 rounded-lg border border-line/40 leading-relaxed">
             {data.texts.summary}
@@ -296,7 +301,7 @@ export default function AnalysisCard({
           ) : (
             <>
               <Download className="w-3.5 h-3.5" />
-              {t('Download Official PDF Report')}
+              {t(isDrone ? 'Download Drone Report (PDF)' : 'Download Official PDF Report')}
             </>
           )}
         </button>

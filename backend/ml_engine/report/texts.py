@@ -515,6 +515,8 @@ def anomaly_lines(facts: dict, lang: str) -> list[str]:
     return lines
 
 
+DRONE_TITLE = {"en": "Drone Survey Report: Where a Flight Was Needed", "hi": "ड्रोन सर्वेक्षण रिपोर्ट: उड़ान कहाँ ज़रूरी थी",
+               "mr": "ड्रोन सर्वेक्षण अहवाल: उड्डाण कुठे गरजेचे होते"}
 DRONE_TXT = {
     "en": {
         "h_haze": "Haze (Drone Camera, Dark Channel Prior) with the NO<sub>2</sub> Model",

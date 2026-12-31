@@ -210,6 +210,22 @@ def detect_pollutant(text: str) -> str:
     return next((key for key, words in _POLLUTANTS.items() if re.search(words, text)), "no2")
 
 
+_DRONE = re.compile(r"\b(?:drones?|uavs?)\b|ड्रोन", re.IGNORECASE)
+
+
+def asks_for_drone(text: str) -> bool:
+    return bool(_DRONE.search(text)) and not text.startswith("Request Form Submission")
+
+
+_SHARES = re.compile(r"\bcontribut(?:e|es|ion|ions|ing)\b|\bshare of\b|\bsources? of (?:the |air )*(?:no2|no₂|nox|pollution)|योगदान|(?:प्रदूषण|no2).{0,12}(?:स्रोत|स्त्रोत)",
+                     re.IGNORECASE)
+
+
+def asks_for_shares(text: str) -> bool:
+    """"How much does traffic contribute": NO2 only, the one gas with a published split for Mumbai here."""
+    return bool(_SHARES.search(text)) and detect_pollutant(text) == "no2" and not text.startswith("Request Form Submission")
+
+
 def _detect_language(text: str) -> str:
     lower = text.lower()
     if any(w in lower for w in ("hindi", "हिन्दी", "हिंदी")):
@@ -312,12 +328,18 @@ async def parse_intent(state: AgentState) -> AgentState:
     history = state.get("history", [])
 
     parsed = rule_based_parse(query, history)
+    drone = asks_for_drone(query)
+    if drone and parsed["intent"] in ("general_question", "hotspot") and parsed.get("observation_date"):
+        parsed["intent"] = "analysis"  # "where was a drone needed on 23 Nov": answered from that day's map
 
     details = any(k in parsed for k in ("location", "observation_date", "forecast_hours"))
     asked = _without_details(query)
     prev_intent = state.get("intent", "")
     answer = None
-    if parsed["intent"] == "general_question" and details and prev_intent not in ("", *CONVERSATIONAL) \
+    if asks_for_shares(query) and not drone and "observation_date" not in parsed and parsed.get("location", "Mumbai") == "Mumbai" \
+            and parsed["intent"] != "report":
+        parsed["intent"], answer = "knowledge", indic.ANSWERS.get(parsed["language"], ANSWERS).get("faq:shares", ANSWERS["faq:shares"])
+    elif parsed["intent"] == "general_question" and details and prev_intent not in ("", *CONVERSATIONAL) \
             and _SAME_TASK.match(asked):
         parsed["intent"] = prev_intent
     elif parsed["intent"] == "general_question" or not details:
@@ -369,6 +391,7 @@ async def parse_intent(state: AgentState) -> AgentState:
     elif parsed.get("intent") not in CONVERSATIONAL:
         updates["requested_tasks"] = [parsed["intent"]]
 
+    updates["drone_asked"] = drone and updates["intent"] not in CONVERSATIONAL
     updates["pollutant"] = "no2"  # what the maps hold; only a live forecast can be about another one (forecast_agent)
     updates["status"] = "thinking"
 

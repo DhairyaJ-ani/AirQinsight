@@ -86,6 +86,18 @@ async def analyse_area(
                               language=language)
 
 
+def _drone_mission(region_name: str, bbox: str, date: str, language: str) -> Optional[dict]:
+    """The places and flight plans the drone report is about, worded in ``language``; None without a stored map of the day."""
+    from app.agent.translations import translate
+    from app.services import flight_service
+
+    try:
+        mission = flight_service.day_mission(date, tuple(_parse_bbox(bbox)), region_name)  # the chat's own area, so both name the same places
+    except LookupError:
+        return None
+    return {**mission, "date": date, "lines": [translate(line, language) for line in mission["lines"]]}
+
+
 async def generate_report(
     supabase: Client,
     user_id: str,
@@ -97,6 +109,7 @@ async def generate_report(
     use_ai: bool = True,
     city: Optional[str] = None,
     data_source: Optional[str] = None,
+    focus: Optional[str] = None,
 ) -> StreamingResponse:
     """
     Generate the area NO2 report as a PDF.
@@ -116,13 +129,15 @@ async def generate_report(
         language: "en", "hi" or "mr".
         use_ai: Whether to try the Gemini narrative.
         city: Optional known city name; overrides bbox.
+        focus: "drone" for a report on where a drone was needed that day (the general report when the day has no stored map).
     """
+    drone = await asyncio.to_thread(_drone_mission, region_name, bbox, end_date[:10], language) if focus == "drone" else None
     area = _upload_area(data_source, bbox, city)
     if area:
         try:
             pdf_bytes, meta = await asyncio.to_thread(
                 generate_upload_report, upload_data.period_dir(end_date[:10]), end_date[:10], region_name, language, use_ai,
-                settings.EE_PROJECT, settings.GEMINI_API_KEY, area)
+                settings.EE_PROJECT, settings.GEMINI_API_KEY, area, drone)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc))
         except Exception as exc:  # e.g. no uploaded files
@@ -130,7 +145,7 @@ async def generate_report(
     else:
         pdf_bytes, meta = await _call_engine(
             build_report, bbox, city, date=end_date[:10], area_name=region_name, language=language, use_ai=use_ai,
-            gemini_api_key=settings.GEMINI_API_KEY,
+            gemini_api_key=settings.GEMINI_API_KEY, drone=drone,
         )
 
     await log_activity(

@@ -1,5 +1,5 @@
 from typing import List
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class PinpointRequest(BaseModel):
@@ -19,3 +19,17 @@ class PinpointResponse(BaseModel):
     radius_km: float
     sources: List[PollutionSource]
     summary: str
+
+
+class ListedSite(BaseModel):
+    id: str
+    name: str = Field(max_length=200)
+    lat: float
+    lon: float
+
+
+class ContributionsRequest(BaseModel):
+    lat: float
+    lon: float
+    date: str
+    sites: List[ListedSite] = Field(max_length=50)

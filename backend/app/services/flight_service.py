@@ -5,16 +5,23 @@ from __future__ import annotations
 import functools
 import logging
 import math
+import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 
 from app.services import site_evidence, upload_data
+from ml_engine.report.analysis import NAAQS_24H
 from ml_engine.report.flightplan import DRONE, plan
-from ml_engine.report.station_check import VERIFY_KM, nearest
+from ml_engine.report.station_check import VERIFY_KM, measured, nearest
 
 log = logging.getLogger(__name__)
 
 WIND_TIMEOUT_S = 12
+TARGETS = 3
+APART_KM = 5.0  # between two targets: neighbouring cells show the same plume
+NO_FLY = re.compile(r"atomic|nuclear|naval|navy|military|army|air force|defence|ordnance", re.IGNORECASE)  # never proposed
+EMITTERS = re.compile(r"power|thermal|refiner|petro|chemical|fertili|steel|cement", re.IGNORECASE)  # named first
+UNNAMED = ("Industrial site", "Power plant")
 _POOL = ThreadPoolExecutor(1)
 
 
@@ -66,6 +73,79 @@ def best_target() -> dict | None:
     sites = [s for s in site_evidence.neighbours(row, col, "") or [] if s not in ("Industrial site", "Power plant")]  # unnamed on the map
     return {"lat": lat, "lon": lon, "near": sites[0] if sites else f"{lat:.2f}°N {lon:.2f}°E", "above": above, "days": days,
             "station": station["station"], "km": station["km"]}
+
+
+def _site_name(sites: list[str], lat: float, lon: float) -> str:
+    named = sorted((s for s in sites if s not in UNNAMED), key=lambda s: not EMITTERS.search(s))
+    return named[0] if named else f"{lat:.2f}°N {lon:.2f}°E"
+
+
+def day_targets(date: str, area: tuple[float, float, float, float]) -> dict:
+    """Where a flight would have added most on a past day in ``area`` (west, south, east, north): {"targets", "no_fly"}.
+
+    A place qualifies when it is usually above its surroundings (two years), was seen by the satellite that day above the
+    city's median, and has no CPCB station with a reading that day within ``VERIFY_KM``. Highest first, ``APART_KM`` apart.
+    LookupError on a day or in a city without stored maps."""
+    if date not in upload_data.available_dates() or not upload_data.covers(area):
+        raise LookupError(f"No stored map of this area for {date}")
+    values, transform, _ = upload_data.read_day(date)
+    cloudy, city = upload_data.cloudy("no2", date), float(site_evidence._median(values.ravel()))
+    y, x = upload_data.cell_centres(transform, values.shape)
+    west, south, east, north = area
+    found = []
+    for row, lat in enumerate(map(float, y)):
+        for col, lon in enumerate(map(float, x)):
+            if cloudy[row, col] or values[row, col] <= city or not (west <= lon <= east and south <= lat <= north):
+                continue
+            kind, above, days = site_evidence.pattern(row, col)
+            station = nearest(lat, lon, date)
+            if kind == "above" and station["km"] > VERIFY_KM:
+                found.append({"lat": lat, "lon": lon, "value": float(values[row, col]), "percent": round((values[row, col] / city - 1) * 100),
+                              "above": above, "days": days, "station": station["station"], "km": station["km"],
+                              "sites": site_evidence.neighbours(row, col, "") or []})
+    targets, no_fly = [], []
+    for f in sorted(found, key=lambda f: -f["value"]):
+        if closed := [s for s in f["sites"] if NO_FLY.search(s)]:
+            no_fly.append(closed[0])
+        elif len(targets) < TARGETS and all(site_evidence._apart(f["lat"], f["lon"], t["lat"], t["lon"])[0] >= APART_KM for t in targets):
+            targets.append({**f, "near": _site_name(f["sites"], f["lat"], f["lon"])})
+    return {"targets": targets, "no_fly": no_fly}
+
+
+def day_mission(date: str, area: tuple[float, float, float, float], place: str) -> dict:
+    """The answer to "where was a drone needed that day": {"lines", "plans", "targets"}, with the wind of that day."""
+    found = day_targets(date, area)
+    day = datetime.fromisoformat(date).strftime("%d %b %Y")
+    lines, plans = [], []
+    if found["targets"]:
+        lines.append(f"On {day} a drone flight would have added most at {len(found['targets'])} place(s) in {place}. Each is usually dirtier than its "
+                     f"surroundings, was above the city's median that day, and had no CPCB reading within {VERIFY_KM:.0f} km.")
+    else:
+        lines.append(f"On {day} no place in {place} met all three conditions for a flight: usually dirtier than its surroundings, above the "
+                     f"city's median that day in a clear satellite view, and no CPCB reading within {VERIFY_KM:.0f} km.")
+    for i, t in enumerate(found["targets"], start=1):
+        wind = upload_data.era5_wind(date, [t["lat"]], [t["lon"]])
+        u, v = (float(w.ravel()[0]) for w in wind) if wind else (0.0, 0.0)
+        speed, came_from = math.hypot(u, v), math.degrees(math.atan2(-u, -v)) % 360
+        flight = plan(t, speed, came_from)
+        plans.append(flight)
+        used = flight["relocation"] or flight
+        ok = checks([flight], speed if wind else None, None)
+        lines.append(f"{i}. Around {t['near']} ({t['lat']:.3f}°N, {t['lon']:.3f}°E): {t['percent']}% above the city's median in the satellite view; dirtier than its "
+                     f"surroundings on {t['above']} of {t['days']} clear days; nearest reading: {t['station']}, {t['km']} km away.")
+        lines.append((f"Flight {i}: {used['total_time_min']:.0f} minutes, {used['battery']['remaining_pct']}% battery left with that day's wind ({speed:.1f} m/s). "
+                      if wind else f"Flight {i}: that day's wind is not stored, so the battery is not checked. ")
+                     + ("" if not flight["relocation"] else f"Launch from {used['distance_km']:.0f} km away. ")
+                     + ("No airport within 8 km." if ok["airspace_ok"] else f"An airport is {used['airspace']['distance_km']} km away: air traffic control must allow it."))
+    if found["no_fly"]:
+        lines.append(f"Left out although it also met the conditions, because it is a restricted site: {', '.join(dict.fromkeys(found['no_fly']))}.")
+    high = [f"{name} ({value:.0f})" for name, value in measured(date, area) if value > NAAQS_24H]
+    if high:
+        lines.append(f"Above the 80 µg/m³ limit at CPCB stations that day: {', '.join(high)}. The level there is already measured, so look for the source on the ground.")
+    if found["targets"]:
+        lines.append("The names are landmarks, not proven sources: one satellite cell is about 3.9 km wide, so a flight has to find the exact spot. Before flying, check the wind, the visibility and the "
+                     "no-fly zones on the Digital Sky map.")
+    return {"lines": lines, "plans": plans, "targets": found["targets"]}
 
 
 def checks(plans: list[dict], wind_ms: float | None, haze: dict | None) -> dict:

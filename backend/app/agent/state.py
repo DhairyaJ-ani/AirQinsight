@@ -57,6 +57,7 @@ class ComplianceResult(TypedDict, total=False):
 
 class DroneResult(TypedDict, total=False):
     """Output of the Drone Mission Agent."""
+    day_search: bool                          # places were searched on the day's stored map, because the user asked
     deploy: bool
     flight_plans: list[dict[str, Any]]
     haze_summary: dict[str, Any] | None
@@ -170,6 +171,7 @@ class AgentState(TypedDict, total=False):
     observation_date: str                 # YYYY-MM-DD
     forecast_duration: int                # hours (3 | 6 | 12 | 24)
     requested_tasks: list[str]            # e.g. ["downscale", "forecast", "report"]
+    drone_asked: bool                     # the question is about drones: the answer leads with where one is needed
     additional_notes: str
     language: Literal["en", "hi", "mr"]
 

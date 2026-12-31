@@ -224,6 +224,13 @@ async def mission_controller(state: AgentState) -> AgentState:
         headline = "24-hour air-quality limits not checked in this request"
     elif risk_level == "low" and compliance.get("who_status") == "EXCEEDED":
         risk_level, headline = "moderate", "Above the WHO guideline for 24 hours"
+    # A question about drones on a stored day is answered with the drone part; the area's analysis stays in the general report
+    drone_only = bool(drone.get("day_search"))
+    if drone_only:
+        plans = len(drone.get("flight_plans", []))
+        risk_level = "moderate" if plans else "low"
+        headline = f"Drone flight suggested at {plans} place(s)" if plans else "No drone flight needed"
+        analysis, forecast, compliance, ensemble, xai, simulator = {}, {}, {}, {}, {}, {}
     status_label = RISK_LABELS.get(risk_level, risk_level)
 
     # Build the evidence chain
@@ -255,7 +262,7 @@ async def mission_controller(state: AgentState) -> AgentState:
 
     # Compose the unified response
     response_parts = []
-    response_parts.append(f"## {status_label} — {headline}\n")
+    response_parts.append(f"## 🛩️ {headline}\n" if drone_only else f"## {status_label} — {headline}\n")
     response_parts.append(f"**Location:** {location}\n")
     asked = detect_pollutant(state.get("user_query", ""))
     if asked != state.get("pollutant", "no2"):
@@ -303,7 +310,10 @@ async def mission_controller(state: AgentState) -> AgentState:
 
     # Report section
     if report.get("generated"):
-        response_parts.append(f"### 📄 Report\n{report.get('summary', 'Report generated.')}\n")
+        summary = ("The PDF below holds these places, a flight plan for each and the pre-flight checklist." if drone_only and drone.get("flight_plans")
+                   else report.get("summary", "Report generated."))
+        report = {**report, "summary": summary}
+        response_parts.append(f"### 📄 Report\n{summary}\n")
 
     # Recommended actions
     if recommended_actions:
@@ -322,7 +332,7 @@ async def mission_controller(state: AgentState) -> AgentState:
         )
 
     # Build mission cards for the frontend
-    cards = [_status_card(risk_level, headline, location)]
+    cards = [] if drone_only else [_status_card(risk_level, headline, location)]
     for builder, data in [
         (_ensemble_card, ensemble),
         (_xai_card, xai),

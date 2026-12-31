@@ -303,6 +303,7 @@ function DroneCard({ card }: { card: MissionCard }) {
     go: ['GO', 'text-emerald-400 bg-emerald-500/15'],
     no_go: ['NO-GO', 'text-rose-400 bg-rose-500/15'],
     not_needed: ['Not needed', 'text-emerald-400 bg-emerald-500/15'],
+    recommended: ['Flight suggested', 'text-amber-400 bg-amber-500/15'],
     permission: ['Needs permission', 'text-amber-400 bg-amber-500/15'],
     check_visibility: ['Check visibility', 'text-amber-400 bg-amber-500/15'],
   } as Record<string, [string, string]>)[card.status] ?? ['Not checked', 'text-zinc-400 bg-zinc-500/15'];

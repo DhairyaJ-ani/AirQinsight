@@ -221,6 +221,8 @@ async def execute_tools(state: AgentState) -> AgentState:
                 "date": state.get("observation_date", ""),
                 "bbox": state.get("bbox", ""),
             }
+            if state.get("drone_asked"):
+                artifact["focus"] = "drone"  # its PDF is about the flights
             data = result.get("data", {})
             if isinstance(data, dict):
                 artifact["data"] = data

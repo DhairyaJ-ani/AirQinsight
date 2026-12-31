@@ -14,6 +14,15 @@ The training data and scripts in `backend/cache/national10` (125 MB) and `backen
 7. The bundled model runs are found by content, so they work on another computer. Their two folders in `backend/outputs/runs`
    must be committed with the rest (see `.gitignore`).
 
+## Done on 31 December 2026, afternoon (committed, not pushed)
+1. A chat question about drones on a past day gets its own answer, card and PDF: up to three places, a flight plan each, restricted sites left out.
+2. Map pin: each listed site shows how much NO2 rises there with the wind from its side (two years of maps), and below the headline the published
+   split of Mumbai city's NOx emissions. The chat gives the same split ("how much does traffic contribute"; English, Hindi, Marathi).
+   Source: NEERI and IIT Bombay for MPCB, December 2023, Tables 3.36 and 5.5 (`CITY_SHARES` in `site_evidence.py`): https://www.mpcb.gov.in/sites/default/files/inline-files/Final_SA%20%26%20EI%20Report_Mumbai.pdf
+   It replaced a 2018 note by the same institutes with a very different split (refineries 52.0%, power 23.4%, vehicles 13.9%); expect the question.
+   These are emissions, not what people breathe at a point. The report's own model overestimates the yearly NOx at four of its five sites (1.1 to 1.7 times).
+   The report also has vehicle NOx for each ward (Table 3.28), not used yet.
+
 ## Checked
 All suites pass (177 + 144 app, 91 + 83 model). A clean copy of what git would ship passes the app tests.
 
@@ -27,7 +36,8 @@ All suites pass (177 + 144 app, 91 + 83 model). A clean copy of what git would s
   Do not repeat this without new data (more cities, or sensors placed together to compare them).
 - Hosting: the demo user works from localhost only, on purpose. Docker or a server needs Supabase login or a decision to open the demo.
   `FRONTEND_URLS` and `NEXT_PUBLIC_API_URL` are ready. No Docker files, no CI.
-- Simulator shares (38/32/15/15) need a measured NO2 source for Mumbai (check the MPCB emissions inventory).
+- Simulator shares (38/32/15/15) are still assumed. The inventory now shown at a map pin differs (industry and power 51.6%, vehicles 28.2% of NOx emitted), but it
+  counts emissions, not ground-level air, so decide how to use it before changing the simulator.
 - Health text needs a clinician; Hindi and Marathi need a fluent reader.
 - Own licence for map files, DOI; own-data workflow for industry; alerts for health bodies; more cities.
 - `/map` is blank, `/drone` shows simulated values, phone layout is crowded, Login covers the pollutant picker on narrow windows.
