@@ -19,6 +19,18 @@ neighbourhoods, and it found none of the 57 station readings above the CPCB limi
 - `/api/v1/evidence/geotiff?date=2026-12-19`: ground-level map (band 1) and typical error (band 2)
 - `/api/v1/historical/{dataset}/{pollutant}/{date}/geotiff`: satellite and CAMS input of a day
 
+## Columns of the CSV
+| Column | Meaning |
+|---|---|
+| `period`, `date` | season, and the day in Indian time |
+| `sensor_id`, `station`, `lat`, `lon` | OpenAQ sensor number, station name and owner, position in degrees (WGS84) |
+| `cpcb_ugm3` | measured NO₂, daily mean of at least 12 hours, µg/m³ |
+| `map_ugm3` | the map's value in the cell that holds the station, µg/m³ |
+| `error_ugm3` | map minus station |
+| `cpcb_source`, `map_source`, `model_run` | where both values come from, and the ID of the model run |
+
+Left out: days on which a sensor's daily mean stayed within 1 µg/m³ for five days or more, because real air varies more than that.
+
 ## Two-year check of one place
 ```python
 import json, urllib.parse, urllib.request

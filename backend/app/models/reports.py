@@ -13,7 +13,7 @@ class ReportRequest(BaseModel):
     city: Optional[str] = None  # a known city name overrides bbox (shared, cached city areas)
     # "upload": report on end_date of the uploaded daily data (backend/data/test_data), the data the map shows
     data_source: Optional[Literal["upload"]] = None
-    focus: Optional[Literal["drone"]] = None  # a report about where a drone was needed that day, with the flight plans
+    focus: Optional[Literal["drone", "sources"]] = None  # only where a drone was needed that day, or only what adds NO2
 
 
 class ChatMessage(BaseModel):

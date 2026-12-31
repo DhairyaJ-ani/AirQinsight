@@ -35,11 +35,14 @@ async def test_questions_of_each_stakeholder(question, says):
 
 @pytest.mark.asyncio
 async def test_every_station_has_its_record_of_high_days(auth_client):
+    from ml_engine.report import accuracy
+
     rows = (await auth_client.get("/api/v1/evidence/stations")).json()
     scores = {s["period"]: s for s in (await auth_client.get("/api/v1/evidence/accuracy")).json()["scores"]}
     for period, s in scores.items():
         mine = [r for r in rows if r["period"] == period]
-        assert (len(mine), sum(r["days_above"] for r in mine)) == (s["stations"], s["above_limit"])
+        enough = accuracy.pairs()[lambda p: p["period"] == period].groupby("station").size() >= accuracy.MIN_DAYS
+        assert (len(mine), sum(r["days_above"] for r in mine)) == (enough.sum(), s["above_limit"])
 
 
 def test_days_with_a_stuck_sensor_are_left_out(tmp_path):

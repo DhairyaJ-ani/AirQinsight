@@ -19,7 +19,7 @@ from scipy import ndimage
 
 from ..forecasting.config import ForecastConfig, PhysicsConfig
 from .impact import ImpactComparison, compute_impact
-from .scenarios import PRESET_SCENARIOS, SimulationScenario
+from .scenarios import PRESET_SCENARIOS, SECTOR_SHARES, SimulationScenario
 
 log = logging.getLogger(__name__)
 
@@ -92,10 +92,10 @@ class ScenarioSimulator:
 
         # 2. Sectoral emission multiplier
         eff_sector_factor = (
-            0.38 * scenario.traffic_emission_factor
-            + 0.32 * scenario.industrial_emission_factor
-            + 0.15 * scenario.power_plant_emission_factor
-            + 0.15 * scenario.construction_emission_factor
+            SECTOR_SHARES["traffic"] * scenario.traffic_emission_factor
+            + SECTOR_SHARES["industrial"] * scenario.industrial_emission_factor
+            + SECTOR_SHARES["power_plant"] * scenario.power_plant_emission_factor
+            + SECTOR_SHARES["other"]
         )
 
         # 3. Meteorological dispersion scaling

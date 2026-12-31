@@ -17,6 +17,8 @@ from typing import Any
 from app.agent import indic
 from app.agent.prompts import INTENT_PROMPT
 from app.agent.state import AgentState
+from app.agent import emergency, places
+from app.services import upload_data
 from app.agent.understanding import ANSWERS, answer_text, understand
 from ml_engine.report.chat import REFUSAL
 
@@ -78,17 +80,23 @@ def _detect_city(text: str) -> dict[str, Any] | None:
     for city, meta in CITY_BBOXES.items():
         if city in lower:
             return {"location": city.title(), **meta}
-    return None
+    named = places.find(text)
+    return places.area(named[0]) if named else None
 
 
-def _detect_intent(text: str) -> str:
-    """Keyword-based intent detection — fast path."""
+def _keyword_scores(text: str) -> dict[str, int]:
     lower = text.lower()
     scores: dict[str, int] = {}
     for intent, keywords in INTENT_KEYWORDS.items():
         for kw in keywords:
             if re.search(rf"\b{re.escape(kw)}" + (r"\b" if intent == "greeting" else ""), lower):  # not "hi" in "delhi"
                 scores[intent] = scores.get(intent, 0) + 1
+    return scores
+
+
+def _detect_intent(text: str) -> str:
+    """Keyword-based intent detection — fast path."""
+    scores = _keyword_scores(text)
     if not scores:
         return "general_question"
 
@@ -96,6 +104,8 @@ def _detect_intent(text: str) -> str:
     action_tasks = [t for t in ("downscale", "forecast", "report", "hotspot", "analysis") if t in scores]
     if set(action_tasks) == {"hotspot", "analysis"}:  # "what if we shut industrial plants": the analysis lists hotspots
         return "analysis"
+    if set(action_tasks) == {"hotspot", "report"}:  # "a report on the sources of pollution": the report lists hotspots
+        return "report"
     if len(action_tasks) > 1:
         return "multi_task"
     if len(action_tasks) == 1:
@@ -240,6 +250,8 @@ def rule_based_parse(user_message: str, history: list[dict[str, str]] | None = N
     language = _detect_language(user_message)
     user_message = indic.to_english(user_message)
     result: dict[str, Any] = {"intent": _detect_intent(user_message), "language": language}
+    if result["intent"] == "multi_task":  # "map and report": both have to run
+        result["tasks"] = [t for t in ("downscale", "forecast", "hotspot", "analysis", "report") if t in _keyword_scores(user_message)]
 
     city = _detect_city(user_message)
     if city:
@@ -308,7 +320,7 @@ def _without_details(text: str) -> str:
     text = re.sub(r"\b(\d{4}-\d{2}-\d{2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{4})\b", " ", text)
     for pattern in _NAMED_DATES:
         text = pattern.sub(" ", text)
-    cities = "|".join(sorted(map(re.escape, CITY_BBOXES), key=len, reverse=True))
+    cities = "|".join(sorted(map(re.escape, [*CITY_BBOXES, *(p.lower() for p in places.PLACES)]), key=len, reverse=True))
     text = re.sub(rf"\b({cities})\b", "the city", text, flags=re.IGNORECASE)
     return re.sub(r"\s+", " ", re.sub(r"\babt\b", "about", text, flags=re.IGNORECASE)).strip(" ,.")
 
@@ -317,6 +329,45 @@ def _without_details(text: str) -> str:
 _SAME_TASK = re.compile(r"^(?:(?:what|how|about|use|try|and|or|for|on|in|at|the|city|date|now|same|please|ok|instead|then|"
                         r"also|with|do|it|is|today|yesterday|tomorrow|और|का|की|के|में|को|क्या|लिए|आणि|काय|साठी|मध्ये)"
                         r"(?![\w\u0900-\u097F])[\s,.?!।]*)*$", re.IGNORECASE)
+
+
+_OFTEN, _OVER = r"(?:most often|how often|how many days|(?:the )?most days|most frequently)", r"(?:limit|above|over|exceed\w*|cross\w*|breach\w*|80)"
+_HOW_OFTEN = re.compile(rf"\b{_OFTEN}\b.*\b{_OVER}\b|\b{_OVER}\b.*\b{_OFTEN}\b", re.IGNORECASE)
+_WHAT_IF = re.compile(r"\b(?:cut|reduc\w*|lower\w*|less|fewer|drop\w*|shut\w*|clos\w*|ban\w*)\b.*\d ?(?:%|percent)|\d ?(?:%|percent) (?:less|fewer|cut|reduction|drop)", re.IGNORECASE)
+_POLICY = re.compile(r"\b(?:ban|restrict\w*|trucks?|odd.even|low.emission|no.entry)\b", re.IGNORECASE)
+_LASTING = re.compile(r"\b(?:dirt\w*|clean\w*|two years|clear days|regularly|usually|always)\b", re.IGNORECASE)
+_OTHER_POLLUTANT = re.compile(r"\b(?:pm ?2\.?5|pm ?10|ozone|o3|so2|co)\b", re.IGNORECASE)
+ONLY_NO2 = {
+    "en": "You asked about **{p}**. I have this answer for **NO₂ only**:\n\n",
+    "hi": "आपने **{p}** के बारे में पूछा। यह जवाब मेरे पास **केवल NO₂** के लिए है:\n\n",
+    "mr": "तुम्ही **{p}** बद्दल विचारले. हे उत्तर माझ्याकडे **फक्त NO₂ साठी** आहे:\n\n",
+}
+ONE_DAY = {
+    "en": "I answer for **one day at a time**, and your question names more than one. Ask for one of them, for example *\"Mumbai on 23 Nov 2025\"*.\n\nFor all days together, ask *\"which stations are most often above the limit\"* or open `/accuracy`.",
+    "hi": "मैं **एक बार में एक दिन** का जवाब देता हूँ, और आपके सवाल में एक से ज़्यादा तारीख़ें हैं। कृपया एक तारीख़ चुनें। सभी दिनों के लिए `/accuracy` खोलें।",
+    "mr": "मी **एका वेळी एका दिवसाचे** उत्तर देतो, आणि तुमच्या प्रश्नात एकापेक्षा जास्त तारखा आहेत. कृपया एक तारीख निवडा. सर्व दिवसांसाठी `/accuracy` उघडा.",
+}
+
+
+ONLY_MUMBAI = {
+    "en": "The ranking of stations by days above the limit covers **Mumbai only** (November and December 2025 and 2026). For the hours ahead in Delhi, ask *\"NO2 forecast for Delhi\"*.",
+    "hi": "सीमा से ऊपर के दिनों के हिसाब से स्टेशनों की सूची **केवल मुंबई** के लिए है।",
+    "mr": "मर्यादेपेक्षा जास्त दिवसांनुसार स्टेशनांची यादी **फक्त मुंबईसाठी** आहे.",
+}
+
+
+def _all_dates(text: str) -> set[str]:
+    text = indic.to_english(text)
+    named = {f"{m['d'].zfill(2)} {m['m'][:3].lower()} {m['y'] or ''}" for m in _NAMED_DATES[0].finditer(text)}
+    return named | set(re.findall(r"\b\d{4}-\d{2}-\d{2}\b", text))
+
+
+def _faq(label: str, parsed: dict[str, Any]) -> str:
+    text = indic.ANSWERS.get(parsed["language"], ANSWERS).get(label, ANSWERS[label])
+    city = parsed.get("location", "")
+    if label == "faq:priority" and city not in ("", "Mumbai", *places.PLACES):  # the ranking is of Mumbai's stations
+        return (answer_text("{no2_now}", parsed["language"], city) + ONLY_MUMBAI[parsed["language"]]).strip()
+    return answer_text(text, parsed["language"], "Mumbai" if city in places.PLACES else city)
 
 
 async def parse_intent(state: AgentState) -> AgentState:
@@ -328,7 +379,12 @@ async def parse_intent(state: AgentState) -> AgentState:
     history = state.get("history", [])
 
     parsed = rule_based_parse(query, history)
+    if urgent := emergency.answer(query, parsed["language"]):
+        return {**state, "intent": "knowledge", "response": urgent, "language": parsed["language"], "requested_tasks": [],
+                "sources_asked": False, "drone_asked": False, "pollutant": "no2", "status": "thinking"}
     drone = asks_for_drone(query)
+    named = places.find(query)
+    in_mumbai = parsed.get("location", "Mumbai") in ("Mumbai", *places.PLACES)
     if drone and parsed["intent"] in ("general_question", "hotspot") and parsed.get("observation_date"):
         parsed["intent"] = "analysis"  # "where was a drone needed on 23 Nov": answered from that day's map
 
@@ -336,18 +392,34 @@ async def parse_intent(state: AgentState) -> AgentState:
     asked = _without_details(query)
     prev_intent = state.get("intent", "")
     answer = None
-    if asks_for_shares(query) and not drone and "observation_date" not in parsed and parsed.get("location", "Mumbai") == "Mumbai" \
-            and parsed["intent"] != "report":
+    if asks_for_shares(query) and not drone and "observation_date" not in parsed and in_mumbai and parsed["intent"] != "report":
         parsed["intent"], answer = "knowledge", indic.ANSWERS.get(parsed["language"], ANSWERS).get("faq:shares", ANSWERS["faq:shares"])
+    elif _HOW_OFTEN.search(query) and in_mumbai and not named:  # a count over all days, whatever dates it names
+        parsed["intent"], answer = "knowledge", _faq("faq:priority", parsed)
+    elif parsed["intent"] != "report" and not query.startswith("Request Form Submission") and len(_all_dates(query)) > 1:
+        parsed["intent"], answer = "knowledge", ONE_DAY[parsed["language"]]
     elif parsed["intent"] == "general_question" and details and prev_intent not in ("", *CONVERSATIONAL) \
             and _SAME_TASK.match(asked):
         parsed["intent"] = prev_intent
-    elif parsed["intent"] == "general_question" or not details:
+    elif len(named) > 1 and "observation_date" in parsed and parsed["intent"] in ("general_question", "analysis", "hotspot", "downscale"):
+        parsed["intent"], answer = "knowledge", places.on_day(named, parsed["observation_date"], parsed["language"])
+    elif _WHAT_IF.search(query) and parsed["intent"] in ("general_question", "analysis", "hotspot", "forecast"):
+        parsed["intent"] = "analysis"  # the simulator runs beside the analysis of a day
+        if "observation_date" not in parsed and not state.get("observation_date") and in_mumbai:
+            parsed["observation_date"] = upload_data.available_dates()[-1]  # the latest stored map; the answer names its day
+    elif named and _LASTING.search(query) and "observation_date" not in parsed and parsed["intent"] not in ("report", "forecast"):
+        parsed["intent"], answer = "knowledge", places.answer(named, parsed["language"])
+    elif named and _POLICY.search(query) and "observation_date" not in parsed and parsed["intent"] != "report":
+        parsed["intent"], answer = "knowledge", places.answer(named, parsed["language"]) + "\n\n" + _faq("faq:measures", parsed)
+    elif parsed["intent"] == "general_question" or not details or (
+            "observation_date" not in parsed and parsed["intent"] in ("analysis", "hotspot", "downscale")):  # before asking for a date
         label, score = await asyncio.to_thread(
             understand, asked, "location" in parsed)
         if label in ANSWERS and (parsed["intent"] == "general_question" or score >= MIN_FAQ_SCORE):
-            parsed["intent"], answer = "knowledge", answer_text(
-                indic.ANSWERS.get(parsed["language"], ANSWERS).get(label, ANSWERS[label]))
+            parsed["intent"], answer = "knowledge", _faq(label, parsed)
+        elif named and not drone and "observation_date" not in parsed and "forecast_hours" not in parsed and label != "forecast" \
+                and not re.search(r"what.?if|simulat|scenario|\d ?%", query, re.IGNORECASE):
+            parsed["intent"], answer = "knowledge", places.answer(named, parsed["language"])
         elif parsed["intent"] == "general_question" and label == "off_topic":
             parsed["intent"], answer = "off_topic", REFUSAL[parsed["language"]]
         elif parsed["intent"] == "general_question" and label:
@@ -362,6 +434,10 @@ async def parse_intent(state: AgentState) -> AgentState:
             parsed["intent"] = label
         elif parsed["intent"] == "general_question":
             parsed = {**parsed, **await gemini_parse(query, history)}
+
+    other = _OTHER_POLLUTANT.search(query)
+    if answer and other and "NO₂" in answer and "PM2.5" not in answer:
+        answer = ONLY_NO2[parsed["language"]].format(p=other[0].upper()) + answer
 
     # Merge parsed fields into state
     updates: dict[str, Any] = {"intent": parsed.get("intent", "general_question")}
@@ -391,6 +467,8 @@ async def parse_intent(state: AgentState) -> AgentState:
     elif parsed.get("intent") not in CONVERSATIONAL:
         updates["requested_tasks"] = [parsed["intent"]]
 
+    updates["sources_asked"] = updates["intent"] == "report" and not drone and asks_for_shares(query) \
+        and (updates.get("location") or state.get("location")) == "Mumbai"  # the shares are of Mumbai
     updates["drone_asked"] = drone and updates["intent"] not in CONVERSATIONAL
     updates["pollutant"] = "no2"  # what the maps hold; only a live forecast can be about another one (forecast_agent)
     updates["status"] = "thinking"

@@ -1,27 +1,15 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Building, Car, Factory, Info, Loader2, Zap } from 'lucide-react';
+import { Building, Car, Factory, Loader2, Zap } from 'lucide-react';
 import { POISource } from '@/lib/types';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
-interface SiteSign {
-  id: string;
-  result: 'supports' | 'possible' | 'unclear' | 'against';
-  /** How much higher NO2 is with the wind from this site's side; null when it cannot be compared. */
-  percent: number | null;
-  label: string;
-  text: string;
-}
-
 interface Contributions {
-  headline: string;
-  day: string | null;
-  sites: SiteSign[];
-  limits: string;
-  /** Published split of what the whole city emits. */
-  city: { shares: { name: string; percent: number }[]; note: string; source: string };
+  sites: { id: string; result: 'supports' | 'possible' | 'unclear' | 'against'; percent: number | null }[];
+  /** The downscaled 250 m cell at the pin; null on days without a stored map. */
+  cell: { value: number; average: number; drivers: { label: string; ugm3: number }[] } | null;
 }
 
 interface Props {
@@ -33,13 +21,6 @@ interface Props {
   /** Shown when there is nothing to check (other pollutants, other cities). */
   summary: string;
 }
-
-const TONE: Record<SiteSign['result'], { text: string; bar: string }> = {
-  supports: { text: 'text-rose-400', bar: 'bg-rose-500' },
-  possible: { text: 'text-amber-400', bar: 'bg-amber-500' },
-  unclear: { text: 'text-zinc-400', bar: 'bg-zinc-500' },
-  against: { text: 'text-emerald-400', bar: 'bg-emerald-500' },
-};
 
 function SourceIcon({ category }: { category: string }) {
   switch (category) {
@@ -54,7 +35,7 @@ function SourceIcon({ category }: { category: string }) {
   }
 }
 
-/** The Analysis Agent's check of each listed site: is the air here dirtier when the wind comes from it? */
+/** What moves NO2 in the pinned 250 m cell (SHAP of the downscaling model), then the listed sites around it. */
 export default function SourceContributions({ lat, lon, date, pollutant, sources, summary }: Props) {
   const [answer, setAnswer] = useState<{ key: string; data: Contributions | null } | null>(null);
   const checkable = pollutant === 'no2' && !!date && sources.length > 0;
@@ -84,93 +65,58 @@ export default function SourceContributions({ lat, lon, date, pollutant, sources
 
   const current = answer?.key === key ? answer : null;
   const data = checkable ? current?.data : null;
-  const signs = new Map((data?.sites ?? []).map((s) => [s.id, s]));
-  const rank = new Map((data?.sites ?? []).map((s, i) => [s.id, i]));
-  const ordered = data ? [...sources].sort((a, b) => (rank.get(a.id) ?? 99) - (rank.get(b.id) ?? 99)) : sources;
+  // only a rise that both years of maps show; the rest is not worth a line here
+  const rise = new Map((data?.sites ?? []).filter((x) => x.result === 'supports' || x.result === 'possible').map((x) => [x.id, x.percent]));
+  const cell = data?.cell;
+  const largest = Math.max(1, ...(cell?.drivers ?? []).map((d) => Math.abs(d.ugm3)));
 
   return (
     <>
-      <div className="p-2.5 rounded bg-blue-950/20 border border-blue-900/40 text-[11px] text-blue-200/90 leading-relaxed flex items-start gap-2">
-        {checkable && !current ? (
-          <Loader2 className="w-4 h-4 text-blue-400 shrink-0 mt-0.5 animate-spin" />
-        ) : (
-          <Info className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
-        )}
-        <div className="space-y-1">
-          <p>
-            {checkable && !current ? 'Checking two years of maps and wind…' : data ? data.headline : summary}
-            {checkable && current && !data && ' The check of each site is not available for this place right now.'}
-          </p>
-          {data?.day && <p>{data.day}</p>}
-          {data && <p className="text-[10px] text-zinc-400">{data.limits}</p>}
-        </div>
-      </div>
-
-      {data && (
+      {checkable && !current && (
+        <p className="flex items-center gap-2 text-[11px] text-zinc-400">
+          <Loader2 className="w-4 h-4 text-blue-400 animate-spin" /> Checking this 250 m cell…
+        </p>
+      )}
+      {cell && (
         <div className="p-2.5 rounded bg-surface border border-line space-y-1.5 text-[11px]">
-          <p className="font-medium text-zinc-200">What emits NOₓ in Mumbai city</p>
-          {data.city.shares.map((share) => (
-            <div key={share.name}>
+          <p className="font-medium text-zinc-200">
+            This 250 m cell: {Math.round(cell.value)} µg/m³ NO₂ at ground level (model average {Math.round(cell.average)})
+          </p>
+          {cell.drivers.map((d) => (
+            <div key={d.label}>
               <div className="flex items-center justify-between gap-2 text-zinc-300">
-                <span>{share.name}</span>
-                <span className="font-mono font-semibold">{share.percent.toFixed(1)}%</span>
+                <span>{d.label}</span>
+                <span className={`font-mono font-semibold ${d.ugm3 > 0 ? 'text-rose-400' : 'text-emerald-400'}`}>
+                  {d.ugm3 > 0 ? '+' : ''}{d.ugm3.toFixed(1)}
+                </span>
               </div>
               <div className="w-full h-1 bg-hover rounded-full overflow-hidden">
-                <div className="h-full rounded-full bg-blue-500" style={{ width: `${share.percent}%` }} />
+                <div className={`h-full rounded-full ${d.ugm3 > 0 ? 'bg-rose-500' : 'bg-emerald-500'}`} style={{ width: `${(Math.abs(d.ugm3) / largest) * 100}%` }} />
               </div>
             </div>
           ))}
-          <p className="text-[10px] text-zinc-400 leading-snug">
-            {data.city.note}{' '}
-            <a href={data.city.source} target="_blank" rel="noreferrer" className="text-blue-400 hover:text-blue-300">
-              NEERI and IIT Bombay for MPCB, December 2023
-            </a>
-          </p>
+          <p className="text-[10px] text-zinc-400">Our model&apos;s explanation. A drone or a sensor here confirms it.</p>
         </div>
       )}
+      {!cell && (!checkable || current) && <p className="text-[11px] text-zinc-400">{summary}</p>}
 
-      {data && <p className="text-[11px] font-medium text-zinc-200">NO₂ rise here with the wind from each site</p>}
       <div className="space-y-1.5">
-        {ordered.map((src) => {
-          const sign = signs.get(src.id);
-          return (
-            <div key={src.id} className="p-2 rounded bg-surface border border-line space-y-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 font-medium text-zinc-200 min-w-0">
-                  <SourceIcon category={src.category} />
-                  <span className="truncate" title={src.name}>{src.name}</span>
-                </div>
-                {sign && (
-                  <span className={`font-mono font-semibold text-[11px] shrink-0 ${TONE[sign.result].text}`}>
-                    {sign.percent !== null ? `${sign.percent > 0 ? '+' : ''}${sign.percent}%` : '—'}
-                  </span>
-                )}
-              </div>
-
-              {sign && sign.percent !== null && sign.percent > 0 && (
-                <div className="w-full h-1 bg-hover rounded-full overflow-hidden">
-                  <div className={`h-full rounded-full ${TONE[sign.result].bar}`} style={{ width: `${Math.min(100, sign.percent)}%` }} />
-                </div>
-              )}
-
-              <div className="flex items-center justify-between text-[10px] text-zinc-400 font-mono">
-                <span>Proximity: {src.distanceKm || 0} km</span>
-                {sign ? (
-                  <span className={TONE[sign.result].text}>{sign.label}</span>
-                ) : (
-                  <span className="capitalize">{src.category.replace('_', ' ').toLowerCase()}</span>
-                )}
-              </div>
-
-              {sign && (
-                <details className="text-[10px] text-zinc-400 leading-snug">
-                  <summary className="cursor-pointer text-blue-400 hover:text-blue-300">Why</summary>
-                  <p className="mt-1">{sign.text}</p>
-                </details>
+        {sources.map((src) => (
+          <div key={src.id} className="p-2 rounded bg-surface border border-line space-y-1.5">
+            <div className="flex items-center gap-1.5 font-medium text-zinc-200 min-w-0">
+              <SourceIcon category={src.category} />
+              <span className="truncate" title={src.name}>{src.name}</span>
+            </div>
+            <div className="flex items-center justify-between text-[10px] text-zinc-400 font-mono">
+              <span>{src.distanceKm || 0} km away</span>
+              {rise.has(src.id) ? (
+                <span className="text-amber-400">+{rise.get(src.id)}% NO₂ with wind from here</span>
+              ) : (
+                <span className="capitalize">{src.category.replace('_', ' ').toLowerCase()}</span>
               )}
             </div>
-          );
-        })}
+          </div>
+        ))}
       </div>
     </>
   );

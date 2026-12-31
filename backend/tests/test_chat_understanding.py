@@ -12,7 +12,8 @@ QUESTIONS = {
     "analysis": ["tell me abt stats on mumbai, at 23 nov 2025", "tell me abt stats on mumbai, at 23 nov 2025 abt no2",
                  "how bad was the pollution in Mumbai on 5 November 2025?", "mumbai no2 numbers 12 dec 2025 pls",
                  "hey can u tell me the pollution reading of mumbai for 14 nov 2025", "is the no2 in delhi above the legal limit",
-                 "was the air clean in mumbai on Nov 20, 2025", "can my kids play outside in Mumbai today?"],
+                 "was the air clean in mumbai on Nov 20, 2025"],
+    "knowledge": ["can my kids play outside in Mumbai today?"],  # health advice, led by today's PM2.5
     "forecast": ["will the air get better in Delhi tomorrow?", "what's the no2 going to be tonight in mumbai"],
     "hotspot": ["which part of Mumbai had the dirtiest air on 5 nov 2025", "what's making the air in mumbai so bad"],
     "report": ["i want an official document to send to the municipality about mumbai"],

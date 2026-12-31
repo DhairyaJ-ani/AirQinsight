@@ -977,7 +977,9 @@ export default function SimulatorPage() {
               </span>
             </div>
             <p className="text-[11px] text-zinc-400 mb-3">
-              Assumed shares, not measured here: traffic 38%, industry 32%, power 15%, construction 15%.
+              Mumbai&apos;s 2023 emission shares (MPCB): traffic 28.2%, industry 16.8%, power 34.8%. Homes and other, 20.2%, stay the same.
+              In the same study&apos;s own model, short-term traffic measures cut NOₓ at the worst traffic spot from 233 to 156 µg/m³, and power plant and
+              large-industry measures from 44 to 29 at theirs.
             </p>
 
             {/* Vehicular Traffic */}
@@ -1052,7 +1054,7 @@ export default function SimulatorPage() {
             {/* Construction Dust & Heavy Equipment */}
             <div className="space-y-1">
               <div className="flex justify-between text-xs">
-                <span className="text-zinc-300">Construction Activity</span>
+                <span className="text-zinc-300">Construction Activity (dust, no NO₂ effect)</span>
                 <span className="font-mono text-amber-400 font-semibold">
                   {Math.round(constructionEmission * 100)}%
                 </span>

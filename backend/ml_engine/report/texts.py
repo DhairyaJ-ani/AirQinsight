@@ -213,13 +213,13 @@ BAND = {
     "mr": {"normal": "सामान्य", "moderate": "मध्यम", "unhealthy": "आरोग्यास अपायकारक", "hazardous": "धोकादायक"},
 }
 BAND_ADVICE = {  # SRS section 3.3 guidance
-    "en": {"normal": "Air quality is satisfactory.", "moderate": "Acceptable; sensitive individuals should take caution.",
+    "en": {"normal": "Below the CPCB daily limit of 80 on the map, which can miss high readings; WHO's guideline is 25.", "moderate": "Acceptable; sensitive individuals should take caution.",
            "unhealthy": "Prolonged exposure causes respiratory discomfort.",
            "hazardous": "Trigger industrial and traffic reduction alerts."},
-    "hi": {"normal": "वायु गुणवत्ता संतोषजनक है।", "moderate": "स्वीकार्य; संवेदनशील लोगों को सावधानी बरतनी चाहिए।",
+    "hi": {"normal": "नक्शे पर CPCB की दैनिक सीमा 80 से नीचे; नक्शा ऊँची रीडिंग चूक सकता है। WHO का दिशानिर्देश 25 है।", "moderate": "स्वीकार्य; संवेदनशील लोगों को सावधानी बरतनी चाहिए।",
            "unhealthy": "लंबे समय तक संपर्क में रहने से साँस लेने में तकलीफ़ होती है।",
            "hazardous": "औद्योगिक और यातायात कटौती की चेतावनी जारी करें।"},
-    "mr": {"normal": "हवेची गुणवत्ता समाधानकारक आहे.", "moderate": "स्वीकारार्ह; संवेदनशील व्यक्तींनी काळजी घ्यावी.",
+    "mr": {"normal": "नकाशावर CPCB च्या दैनिक मर्यादेपेक्षा (80) कमी; नकाशा जास्त रीडिंग चुकवू शकतो. WHO ची मार्गदर्शक पातळी 25 आहे.", "moderate": "स्वीकारार्ह; संवेदनशील व्यक्तींनी काळजी घ्यावी.",
            "unhealthy": "दीर्घकाळ संपर्कामुळे श्वसनास त्रास होतो.",
            "hazardous": "औद्योगिक व वाहतूक कपात इशारे जारी करा."},
 }
@@ -440,7 +440,7 @@ ANOMALY = {
     "en": {
         "h": "Unusual Activity and Likely Causes",
         "intro": "Places that break the CPCB limit or rise far above their own recent levels on this day, checked against the wind: NO<sub>2</sub> that is much higher than the air arriving from upwind is being produced locally.",
-        "none": "No unusual activity: no place exceeds the 80 {ug} limit or rises far above its own levels of the previous days.",
+        "none": "The map shows no place above the 80 {ug} limit or far above its own previous days. The map can miss high readings: CPCB stations decide, see the first page.",
         "col_place": "Location", "col_value": "Today ({ug})", "col_base": "Usual (7 days)", "col_up": "Upwind air",
         "col_flag": "Flags",
         "exceedance": "Above CPCB limit", "spike": "Unusual spike", "local_source": "Local source (against the flow)",
@@ -459,7 +459,7 @@ ANOMALY = {
     "hi": {
         "h": "असामान्य गतिविधि और संभावित कारण",
         "intro": "वे स्थान जो इस दिन CPCB सीमा को पार करते हैं या अपने हाल के स्तर से बहुत ऊपर उठते हैं, हवा की दिशा के साथ जाँचे गए: जो NO<sub>2</sub> ऊपरी हवा (upwind) से आने वाली हवा से बहुत अधिक है, वह स्थानीय रूप से बन रहा है।",
-        "none": "कोई असामान्य गतिविधि नहीं: कोई भी स्थान 80 {ug} सीमा को पार नहीं करता और न ही अपने पिछले दिनों के स्तर से बहुत ऊपर उठता है।",
+        "none": "नक्शे पर कोई भी स्थान 80 {ug} की सीमा या अपने पिछले दिनों के स्तर से बहुत ऊपर नहीं है। नक्शा ऊँची रीडिंग चूक सकता है: फ़ैसला CPCB स्टेशन करते हैं, पहला पन्ना देखें।",
         "col_place": "स्थान", "col_value": "आज ({ug})", "col_base": "सामान्य (7 दिन)", "col_up": "ऊपरी हवा",
         "col_flag": "संकेत",
         "exceedance": "CPCB सीमा से ऊपर", "spike": "असामान्य उछाल", "local_source": "स्थानीय स्रोत (हवा के विपरीत)",
@@ -478,7 +478,7 @@ ANOMALY = {
     "mr": {
         "h": "असामान्य हालचाली आणि संभाव्य कारणे",
         "intro": "या दिवशी CPCB मर्यादा ओलांडणारी किंवा स्वतःच्या अलीकडील पातळीपेक्षा खूप वाढलेली ठिकाणे, वाऱ्याच्या दिशेसह तपासलेली: वाऱ्याच्या वरच्या बाजूने (upwind) येणाऱ्या हवेपेक्षा खूप जास्त असलेले NO<sub>2</sub> स्थानिकरित्या निर्माण होत आहे.",
-        "none": "कोणतीही असामान्य हालचाल नाही: कोणतेही ठिकाण 80 {ug} मर्यादा ओलांडत नाही किंवा मागील दिवसांच्या पातळीपेक्षा खूप वाढत नाही.",
+        "none": "नकाशावर कोणतेही ठिकाण 80 {ug} मर्यादेच्या किंवा स्वतःच्या मागील दिवसांच्या पातळीच्या खूप वर नाही. नकाशा जास्त रीडिंग चुकवू शकतो: निर्णय CPCB स्टेशन देतात, पहिले पान पहा.",
         "col_place": "ठिकाण", "col_value": "आज ({ug})", "col_base": "नेहमीचे (7 दिवस)", "col_up": "वरची हवा",
         "col_flag": "संकेत",
         "exceedance": "CPCB मर्यादेपेक्षा जास्त", "spike": "असामान्य वाढ", "local_source": "स्थानिक स्रोत (वाऱ्याच्या विरुद्ध)",
@@ -515,8 +515,17 @@ def anomaly_lines(facts: dict, lang: str) -> list[str]:
     return lines
 
 
-DRONE_TITLE = {"en": "Drone Survey Report: Where a Flight Was Needed", "hi": "ड्रोन सर्वेक्षण रिपोर्ट: उड़ान कहाँ ज़रूरी थी",
-               "mr": "ड्रोन सर्वेक्षण अहवाल: उड्डाण कुठे गरजेचे होते"}
+FOCUS_TITLE = {
+    "drone": {"en": "Drone Survey Report: Where a Flight Was Needed", "hi": "ड्रोन सर्वेक्षण रिपोर्ट: उड़ान कहाँ ज़रूरी थी",
+              "mr": "ड्रोन सर्वेक्षण अहवाल: उड्डाण कुठे गरजेचे होते"},
+    "sources": {"en": "Pollution Sources Report: What Adds NO<sub>2</sub>", "hi": "प्रदूषण स्रोत रिपोर्ट: NO<sub>2</sub> किससे बढ़ता है",
+                "mr": "प्रदूषण स्रोत अहवाल: NO<sub>2</sub> कशामुळे वाढतो"},
+}
+SOURCES_HOTSPOTS = {
+    "en": "**Highest 250 m cells that day, and what moves each from the model's average of {base} µg/m³.** This is our model's explanation (SHAP): it shows where to look. A drone or a sensor on the spot has to confirm it.",
+    "hi": "**उस दिन के सबसे ऊँचे 250 m खाने, और मॉडल के औसत {base} µg/m³ से हर एक को क्या बदलता है।** यह हमारे मॉडल की व्याख्या (SHAP) है: यह बताती है कि कहाँ देखना है। पुष्टि ड्रोन या मौके के सेंसर से होगी।",
+    "mr": "**त्या दिवशीचे सर्वाधिक 250 m चौकोन, आणि मॉडेलच्या {base} µg/m³ सरासरीपासून प्रत्येकाला काय बदलते.** हे आमच्या मॉडेलचे स्पष्टीकरण (SHAP) आहे: कुठे पाहायचे ते यातून कळते. खात्री ड्रोन किंवा जागेवरील सेन्सरने करावी लागते.",
+}
 DRONE_TXT = {
     "en": {
         "h_haze": "Haze (Drone Camera, Dark Channel Prior) with the NO<sub>2</sub> Model",

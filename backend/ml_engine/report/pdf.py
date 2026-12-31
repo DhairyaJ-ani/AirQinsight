@@ -446,8 +446,8 @@ def build_pdf(facts: dict, lang: str, narrative: dict | None, language_fallback:
 
     doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=1.8 * cm, rightMargin=1.8 * cm, topMargin=1.6 * cm,
                             bottomMargin=2.0 * cm, title=f"NO2 report {facts['area']['name']} {facts['date']}")
-    flights = facts.get("drone_lines")  # a report about where a drone was needed, not about the whole area
-    story = [Paragraph(tx.DRONE_TITLE[lang] if flights else L["title"], st["title"]), Paragraph(L["subtitle"], st["subtitle"]), Spacer(1, 8)]
+    flights = facts.get("drone_lines")  # a report about drone flights or sources only, not about the whole area
+    story = [Paragraph(tx.FOCUS_TITLE[facts["focus"]][lang] if flights else L["title"], st["title"]), Paragraph(L["subtitle"], st["subtitle"]), Spacer(1, 8)]
 
     meta = [[Paragraph(f"<b>{L['area']}:</b> {escape(facts['area']['name'])}", st["cell"]),
              Paragraph(f"<b>{L['report_date']}:</b> {tx.fmt_date(facts['date'], lang)}", st["cell"])],

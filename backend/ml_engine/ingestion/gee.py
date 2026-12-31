@@ -76,8 +76,10 @@ DAYS_PER_REQUEST = 20
 
 
 def initialize(project: str | None = None, service_account: str | None = None, key_file: str | None = None,
-               interactive: bool = True) -> None:
-    """Initialise Earth Engine with a service account or the user's stored OAuth credentials."""
+               interactive: bool = False) -> None:
+    """Initialise Earth Engine with a service account or the user's stored OAuth credentials.
+
+    ``interactive`` opens a browser login when there are none: for command-line tools only, a server must not wait for one."""
     import ee
     import truststore
 
@@ -97,8 +99,8 @@ def initialize(project: str | None = None, service_account: str | None = None, k
         return
     try:
         ee.Initialize(project=project)
-    except Exception:  # no stored credentials yet -> interactive browser flow, then retry
-        if not interactive:  # a server must not wait for a browser login
+    except Exception:  # no stored credentials yet
+        if not interactive:
             raise
         ee.Authenticate()
         ee.Initialize(project=project)

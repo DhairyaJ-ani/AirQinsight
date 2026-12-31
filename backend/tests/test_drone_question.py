@@ -9,6 +9,7 @@ from app.agent.graph import run_agent
 from app.agent.parser import asks_for_drone, parse_intent
 from app.agent.translations import translate
 from app.services import flight_service, site_evidence, upload_data
+from ml_engine.simulator.scenarios import SECTOR_SHARES
 
 MUMBAI = (72.77, 18.88, 73.12, 19.32)
 ASKED = "on 23 nov 2025 find where drone rec is needed make a report for that"
@@ -120,7 +121,8 @@ async def test_contributions_say_how_much_and_what_they_are_not(auth_client):
     by_id = {s["id"]: s for s in out["sites"]}
     assert by_id["d"]["percent"] >= 10 and by_id["d"]["result"] in ("supports", "possible")
     assert by_id["m"]["percent"] is None and by_id["m"]["label"] == "Rarely upwind"
-    assert out["city"]["shares"][0]["percent"] == 34.8 and "do not add up" in out["city"]["note"]
+    moved = sum(d["ugm3"] for d in out["cell"]["drivers"])  # the parts add up to the 250 m value on the map
+    assert len(out["cell"]["drivers"]) == 5 and abs(out["cell"]["average"] + moved - out["cell"]["value"]) < 0.4
     assert "Not shares" in out["limits"] and "almost no wind" in out["day"]
     near = (await auth_client.post("/api/v1/analyze/contributions", json={**body, "lat": 19.04, "lon": 72.85})).json()
     assert next(s for s in near["sites"] if s["id"] == "d")["label"] == "Too close to tell"
@@ -144,9 +146,9 @@ def test_a_sign_of_one_year_mostly_returns_in_the_next():
                                       "मुंबई के प्रदूषण में वाहनों का योगदान कितना है", "मुंबईच्या प्रदूषणाचे स्रोत काय आहेत"])
 async def test_the_chat_gives_the_published_shares(question):
     answer = (await run_agent(question, f"shares-{hash(question)}"))["response"]
-    for _, percent in site_evidence.CITY_SHARES:
-        assert f"{percent}%" in answer
-    assert "NEERI" in answer and abs(sum(p for _, p in site_evidence.CITY_SHARES) - 100) < 0.05
+    for sector in ("traffic", "power_plant"):
+        assert f"{SECTOR_SHARES[sector]:.1%}" in answer
+    assert "NEERI" in answer and abs(sum(SECTOR_SHARES.values()) - 1) < 1e-9
 
 
 @pytest.mark.asyncio
@@ -154,3 +156,32 @@ async def test_no_mumbai_shares_for_other_cities_gases_or_days():
     for question in ("how much does traffic contribute to NO2 in Delhi", "sources of pollution from pm2.5 in Mumbai",
                      "sources of pollution in Mumbai on 21 nov 2025", "what are the data sources and licences"):
         assert "28.2%" not in ((await parse_intent({"user_query": question})).get("response") or ""), question
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("language,question,title", [
+    ("en", "make a report on the sources of pollution in Mumbai on 23 nov 2025", "Pollution Sources Report"),
+    ("hi", "मुंबई में 23 नवंबर 2025 के प्रदूषण के स्रोत की रिपोर्ट बनाओ", "NEERI"),
+])
+async def test_a_sources_report_holds_shares_and_250_m_hotspots(auth_client, language, question, title):
+    import io
+
+    import pdfplumber
+
+    asked = await run_agent(question, f"sources-{language}")
+    [report] = asked["artifacts"]
+    assert report["focus"] == "sources" and "28.2%" in asked["response"] and "SHAP" in asked["response"]
+    assert [c["type"] for c in asked["mission_cards"]] == ["report"]
+    body = {"region_name": "Mumbai", "city": "Mumbai", "bbox": report["bbox"], "end_date": "2025-11-23", "language": language, "focus": "sources"}
+    response = await auth_client.post("/api/v1/reports/generate", json=body)
+    with pdfplumber.open(io.BytesIO(response.content)) as pdf:
+        text = "\n".join(p.extract_text() for p in pdf.pages)
+    assert title in text and "28.2%" in text and "**" not in text and "ₓ" not in text
+
+
+@pytest.mark.asyncio
+async def test_mumbai_shares_are_not_offered_for_another_city():
+    from app.agent.parser import parse_intent
+
+    asked = await parse_intent({"user_query": "make a report on the sources of pollution in Delhi on 23 nov 2025", "conversation_history": []})
+    assert asked["intent"] == "report" and not asked["sources_asked"]

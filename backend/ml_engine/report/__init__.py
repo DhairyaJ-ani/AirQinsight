@@ -163,8 +163,8 @@ def generate_report(bbox=None, date=None, city=None, area_name=None, language="e
                     ee_project=None, source="gee", gemini_api_key=None, drone=None) -> tuple[bytes, dict]:
     """PDF bytes + metadata (status, narrative source, language actually used, notice). Always returns a
     document: with the model's map for the date, else its latest stored map of the area, else the standards
-    and health guidance; the Gemini narrative is optional on top of the built-in templates. With ``drone`` ({date, lines,
-    plans} of that day) the report is about those flights only."""
+    and health guidance; the Gemini narrative is optional on top of the built-in templates. With ``drone`` ({kind, date,
+    lines, plans} of that day) the report holds only those lines and flight plans (kind "drone" or "sources")."""
     if language not in LANGUAGES:
         raise ValueError(f"language must be one of {sorted(LANGUAGES)}")
     started = time.monotonic()
@@ -188,7 +188,7 @@ def _render(facts, notice, name: str, language: str, use_ai: bool, gemini_api_ke
 
     meta.update(status=shown_status(facts), area_mean=facts["current"]["mean"], date=facts["date"])
     if drone and facts["date"] == drone["date"]:
-        facts = {**facts, "drone_lines": drone["lines"], "flight_plans": drone["plans"], "station_checks": []}
+        facts = {**facts, "drone_lines": drone["lines"], "focus": drone["kind"], "flight_plans": drone["plans"], "station_checks": []}
         use_ai = False  # nothing in it is written by Gemini
     narrative = None
     if use_ai:

@@ -18,6 +18,7 @@ import rasterio
 
 from app.services import upload_data
 from app.services.pois_service import CACHE_DIR, _emitting
+from ml_engine.report.texts import DRIVER
 
 USUALLY = 0.65  # share of clear days that makes a pattern
 CLEARLY = 0.05  # this far from the limits of a pattern, it is clear
@@ -32,14 +33,8 @@ MIN_SECTOR_DAYS = 15
 RARE = 0.1  # share of windy days below which a side is seldom upwind
 SAME_SIDE = 30  # sites this close in direction cannot be told apart
 CELL_KM = 3.9
-# NOx emitted in Mumbai city by source, %: NEERI and IIT Bombay for MPCB, final report of December 2023, Table 3.36 (p. 3.79).
-# Its row "Eat outs" under point sources holds the refineries, chemical and fertiliser plants (see its Table 3.35 and p. 3.81).
-CITY_SHARES = [("Power plant, Trombay", 34.8), ("Vehicles", 28.2), ("Cooking fuel in homes", 18.5),
-               ("Refineries, chemical and fertiliser plants", 15.3), ("Smaller industry and other", 3.2)]
-CITY_SOURCE = "https://www.mpcb.gov.in/sites/default/files/inline-files/Final_SA%20%26%20EI%20Report_Mumbai.pdf"
-CITY_NOTE = ("Emitted in the whole city, not breathed at this point. In the air people breathe, vehicles count most: in the study's model they alone reach "
-             "215 \u00b5g/m\u00b3 of NO\u2093 at their worst spot, large industry 63, homes and other small sources 54 (Table 5.5, whole year). "
-             "These peaks are at different spots, so they do not add up.")
+LOCAL_DRIVERS = ("roads", "urban", "population", "power_plants")  # what stands on the ground; the rest is the air above and the weather
+WIDER = {"en": "City air and weather", "hi": "शहर की हवा और मौसम", "mr": "शहराची हवा आणि हवामान"}
 
 
 @functools.lru_cache(maxsize=6)
@@ -139,6 +134,27 @@ def _apart(lat: float, lon: float, lat2: float, lon2: float) -> tuple[float, flo
     return math.hypot(north, east), math.degrees(math.atan2(east, north)) % 360
 
 
+def driver_rows(drivers: list[dict], language: str = "en") -> list[dict]:
+    """[{"label", "ugm3"}]: what moves the 250 m estimate of a cell from the model's average, largest first."""
+    rows = [{"label": DRIVER[language][d["key"]], "ugm3": round(d["shap"], 1)} for d in drivers if d["key"] in LOCAL_DRIVERS]
+    wider = sum(d["shap"] for d in drivers if d["key"] not in LOCAL_DRIVERS)
+    return sorted([{"label": WIDER[language], "ugm3": round(wider, 1)}, *rows], key=lambda r: -r["ugm3"])
+
+
+def cell_drivers(lat: float, lon: float, date: str) -> dict | None:
+    """The downscaled ground-level NO2 of the 250 m cell at a point and what moves it: {"value", "average", "drivers"}; None without a map."""
+    from app.services.simulator_service import _find_run
+    from ml_engine.xai.surface_shap import explain_hotspots
+
+    try:
+        run_dir, day = _find_run(date, (lon - 0.01, lat - 0.01, lon + 0.01, lat + 0.01))
+        explained = explain_hotspots(run_dir, day, points=((lat, lon),))
+    except LookupError:
+        return None
+    cell = next((h for h in explained["hotspots"] if h["point"] == 0), None)
+    return cell and {"value": cell["value"], "average": explained["base_value"], "drivers": driver_rows(cell["drivers"])}
+
+
 def contributions(lat: float, lon: float, date: str, sites: list[dict]) -> dict:
     """Does the air at a point get dirtier when the wind comes from each site ({id, name, lat, lon})?
     {"headline", "day", "sites": [{id, result: supports | possible | against | unclear, percent, label, text}], "limits"}.
@@ -204,7 +220,7 @@ def contributions(lat: float, lon: float, date: str, sites: list[dict]) -> dict:
     else:
         headline = "Two years of maps and wind show no clear sign that a listed site raises the NO\u2082 here."
     return {"headline": headline, "day": _that_day(date, placed), "sites": out,
-            "city": {"shares": [{"name": n, "percent": p} for n, p in CITY_SHARES], "note": CITY_NOTE, "source": CITY_SOURCE},
+            "cell": cell_drivers(lat, lon, date),
             "limits": "Not shares of the pollution: each % covers everything on that side, traffic and homes included. "
                       "Based on satellite passes around 13:30; nights, when the wind often turns, are not covered."}
 

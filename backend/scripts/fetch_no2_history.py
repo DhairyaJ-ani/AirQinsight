@@ -26,7 +26,7 @@ def part(dates: pd.DatetimeIndex) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
 
 
 def main(start: str, end: str) -> None:
-    gee.initialize()
+    gee.initialize(interactive=True)
     dates = pd.date_range(start, end)
     chunks = [dates[i:i + 60] for i in range(0, len(dates), 60)]
     with ThreadPoolExecutor(4) as pool:

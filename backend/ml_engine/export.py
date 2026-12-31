@@ -23,7 +23,7 @@ warnings.filterwarnings("ignore", category=PendingDeprecationWarning, module="ri
 # SRS section 3.3 NO2 regulatory scale (ug/m^3).
 HAZARD_BANDS = [
     {"code": 1, "category": "Normal", "color": "#2e7d32", "min": 0.0, "max": 40.0,
-     "advice": "Air quality is satisfactory."},
+     "advice": "Below the CPCB daily limit (80); above 25 it exceeds the WHO guideline."},
     {"code": 2, "category": "Moderate", "color": "#f9a825", "min": 40.0, "max": 80.0,
      "advice": "Acceptable; sensitive individuals take caution."},
     {"code": 3, "category": "Unhealthy", "color": "#ef6c00", "min": 80.0, "max": 180.0,

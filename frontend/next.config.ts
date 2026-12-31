@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   devIndicators: false,
+  // the old map page is replaced by the home page
+  redirects: async () => [{ source: '/map', destination: '/', permanent: false }],
   allowedDevOrigins: [
     "192.168.29.159",
     "192.168.29.159:3000",

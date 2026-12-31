@@ -248,7 +248,7 @@ export default function TrendPanel({
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5 font-semibold text-zinc-200">
               <Factory className="w-3.5 h-3.5 text-rose-400" />
-              <span>Listed Nearby Sources</span>
+              <span>What Adds NO₂ Here</span>
             </div>
             <span className="text-[10px] font-mono text-zinc-400">15KM RADIUS</span>
           </div>

@@ -39,8 +39,18 @@ def scores() -> list[dict]:
 def as_text() -> str:
     return "\n".join(
         f"- **{s['period']}** ({s['stations']} CPCB stations, {s['station_days']} station days): off by {s['mean_error']} µg/m³ on "
-        f"average. Match with good and bad days {s['match_days']}, with cleaner and dirtier places {s['match_places']} (1 is perfect). "
+        f"average (RMSE {s['rmse']}; always answering the average would give {s['error_of_average']}). Match with good and bad days {s['match_days']}, with cleaner and dirtier places {s['match_places']} (1 is perfect). "
         f"It found {s['above_limit_found']} of {s['above_limit']} readings above the CPCB limit." for s in scores())
+
+
+def years() -> dict:
+    """Station and map averages of both years on the same days (1 Nov-20 Dec) and stations."""
+    d = pairs()[lambda p: p["date"].str[5:] <= "12-20"]
+    d = d[d.groupby(["sensor_id", d["date"].str[5:]])["period"].transform("nunique") == 2]
+    mean = d.groupby(["period", "sensor_id"])[["cpcb_ugm3", "map_ugm3"]].mean().groupby("period").mean()
+    (before, map_before), (after, map_after) = mean.to_numpy()
+    return {"years_n": d["sensor_id"].nunique(), "years_before": before, "years_after": after,
+            "years_map_before": map_before, "years_map_after": map_after}
 
 
 def record() -> pd.DataFrame:

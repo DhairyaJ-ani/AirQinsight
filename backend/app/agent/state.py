@@ -172,6 +172,7 @@ class AgentState(TypedDict, total=False):
     forecast_duration: int                # hours (3 | 6 | 12 | 24)
     requested_tasks: list[str]            # e.g. ["downscale", "forecast", "report"]
     drone_asked: bool                     # the question is about drones: the answer leads with where one is needed
+    sources_asked: bool                   # a report about what adds NO2, not about the whole area
     additional_notes: str
     language: Literal["en", "hi", "mr"]
 

@@ -166,11 +166,11 @@ def compute_impact(
         recommendation = (
             f"**What-if result:** the highest value on the map drops by {abs(peak_change):.1f} µg/m³"
             + (f", with {-pop_change:,d} fewer residents above the CPCB limit." if pop_change and pop_change < 0 else ".")
-            + " It assumes traffic makes 38%, industry 32%, power plants 15% and construction 15% of the local NO₂, the same everywhere; these shares are not measured for this place."
+            + " It uses Mumbai's 2023 NOx emission shares everywhere: traffic 28.2%, industry 16.8%, power plants 34.8%, homes and other 20.2% (unchanged). Construction adds dust, not NO₂. At ground level traffic may count for more and the power plant for less."
         )
     else:
         recommendation = (
-            "**What-if result:** the highest value on the map does not drop in this scenario. It assumes traffic makes 38%, industry 32%, power plants 15% and construction 15% of the local NO₂, the same everywhere; these shares are not measured for this place."
+            "**What-if result:** the highest value on the map does not drop in this scenario. It uses Mumbai's 2023 NOx emission shares everywhere: traffic 28.2%, industry 16.8%, power plants 34.8%, homes and other 20.2% (unchanged). Construction adds dust, not NO₂. At ground level traffic may count for more and the power plant for less."
         )
 
     return ImpactComparison(

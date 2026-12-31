@@ -158,6 +158,9 @@ def _station_day_result(day: dict) -> AnomalyResult:
         evidence=[f"analysis_agent: {len(stations)} CPCB station(s), 24 h to {day['until']}, mean={day['mean']} µg/m³"])
 
 
+NO_MAP = "No map is stored for this place and day. Ready to use: Mumbai, 1 November to 31 December 2025 and 1 November to 20 December 2026. Other places and days need a Google Earth Engine login."
+
+
 async def analysis_agent(state: AgentState) -> AgentState:
     """Interpret analysis.py results into structured explanations."""
     tool_results = state.get("tool_results", {})
@@ -175,7 +178,7 @@ async def analysis_agent(state: AgentState) -> AgentState:
         return {
             **state,
             "analysis_result": AnomalyResult(
-                hotspots=[], anomalies=[], summary="No analysis data available.",
+                hotspots=[], anomalies=[], summary=NO_MAP if raw.get("status") == "error" else "No analysis data available.",
                 severity="normal", affected_area_km2=0, population_exposed=None,
                 sources=[], evidence=["analysis_agent: no raw data from analysis tool"],
             ),

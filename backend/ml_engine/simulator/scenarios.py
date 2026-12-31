@@ -17,6 +17,12 @@ from dataclasses import dataclass, field
 from typing import Any
 
 
+# Shares of the NOx emitted in Mumbai city: NEERI and IIT Bombay for MPCB, final report of December 2023, Table 3.36 (p. 3.79).
+# Industry is refineries, chemical and fertiliser plants (15.3 %, printed as "Eat outs" there) and smaller plants (1.5 %).
+# The report has no NOx from construction. "other" (homes, bakeries, open burning) has no lever. Emissions, not ground-level air.
+SECTOR_SHARES = {"traffic": 0.282, "industrial": 0.168, "power_plant": 0.348, "other": 0.202}
+
+
 @dataclass
 class SimulationScenario:
     """Parameters for a what-if scenario run."""

@@ -84,7 +84,7 @@ def fetch_hourly_met(bbox, start: str, end: str, cache_dir: str | Path = "cache/
     if path.exists():
         return pd.read_csv(path, parse_dates=["time_utc"])
     path.parent.mkdir(parents=True, exist_ok=True)
-    gee.initialize()
+    gee.initialize(interactive=True)
     import ee
 
     region = ee.Geometry.Rectangle(list(bbox))

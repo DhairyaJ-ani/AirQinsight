@@ -242,6 +242,9 @@ export default function ChatWindow({
             <Send className="w-4 h-4" />
           </button>
         </form>
+        <p className="mt-1.5 text-center text-xs text-fg-muted">
+          Trouble breathing or another emergency? <a href="tel:108" className="font-semibold text-red-400 underline">Call 108</a>. Do not wait for this chat.
+        </p>
       </div>
     </div>
   );

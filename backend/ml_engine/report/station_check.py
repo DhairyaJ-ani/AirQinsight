@@ -10,6 +10,7 @@ import logging
 import math
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from ..env import offline
@@ -20,6 +21,7 @@ STATIONS_CSV = Path(__file__).resolve().parents[1] / "pretrained" / "cpcb_no2_st
 DAILY_CSVS = [STATIONS_CSV.with_name(f"cpcb_no2_daily_{year}.csv") for year in (2025, 2026)]  # daily means of these stations on the days of the uploaded maps
 VERIFY_KM = 2.0  # stations this close still differ by ~20 ug/m3 on the same day, so this measures the area, not the exact spot; an urban background station stands for 0.5-4 km around it ("neighbourhood scale", US EPA 40 CFR 58 App. D)
 STUCK_DAYS = 5  # the same average this many days running is a stuck sensor, not air
+STUCK_RANGE = 1.0  # ug/m3; daily averages of real air vary more than this within five days
 MIN_HOURS = 12  # fewer hourly readings are no 24-hour average
 
 
@@ -28,9 +30,19 @@ def stations() -> pd.DataFrame:
     return pd.read_csv(STATIONS_CSV)
 
 
+def _flat(d: pd.DataFrame) -> pd.Series:
+    """Days inside any run of ``STUCK_DAYS`` readings that stay within ``STUCK_RANGE``."""
+    def one(v: pd.Series) -> pd.Series:
+        r = v.rolling(STUCK_DAYS)
+        ends = ((r.max() - r.min()) < STUCK_RANGE).astype(int)
+        return ends[::-1].rolling(STUCK_DAYS, min_periods=1).max()[::-1].astype(bool)
+    return d.groupby("sensor_id")["no2"].transform(one).astype(bool)
+
+
 def readings(path: Path) -> pd.DataFrame:
     """One period's daily station averages, without the days on which a sensor was stuck."""
     d = pd.read_csv(path).sort_values(["sensor_id", "date"])
+    d = d[~_flat(d)]
     same = (d["no2"] != d.groupby("sensor_id")["no2"].shift()).cumsum()
     return d[d.groupby(same)["no2"].transform("size") < STUCK_DAYS]
 
@@ -54,6 +66,14 @@ def measured(date: str, bbox: tuple[float, float, float, float]) -> list[tuple[s
     s = s[s["lon"].between(west - pad, east + pad) & s["lat"].between(south - pad, north + pad)]
     found = [(name.split(",")[0], stored_day_mean(int(i), date)) for i, name in zip(s["sensor_id"], s["name"])]
     return sorted(((n, v) for n, v in found if v is not None), key=lambda f: -f[1])
+
+
+def near_place(name: str, lat: float, lon: float, km: float) -> list[dict]:
+    """Every station within ``km`` of a place or named after it, nearest first (two stations of one place can disagree)."""
+    s = stations()
+    away = np.hypot((s["lat"] - lat) * 110.57, (s["lon"] - lon) * 111.32 * math.cos(math.radians(lat)))
+    s = s.assign(km=away.round(1))[(away <= km) | s["name"].str.startswith(name + ",")].sort_values("km")
+    return [{"sensor_id": int(r.sensor_id), "station": r.name_, "km": r.km} for r in s.rename(columns={"name": "name_"}).itertuples()]
 
 
 def nearest(lat: float, lon: float, date: str | None = None) -> dict:

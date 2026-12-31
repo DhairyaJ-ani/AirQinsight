@@ -11,12 +11,14 @@ The controller:
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Any
 
 from app.agent.parser import detect_pollutant
 from app.agent.state import AgentState, MissionBrief
 from app.agent.translations import translate, translate_card
+from app.services.reports_service import sources_brief
 from app.services.station_forecast_service import NAMES
 
 log = logging.getLogger("agent.mission_controller")
@@ -231,6 +233,10 @@ async def mission_controller(state: AgentState) -> AgentState:
         risk_level = "moderate" if plans else "low"
         headline = f"Drone flight suggested at {plans} place(s)" if plans else "No drone flight needed"
         analysis, forecast, compliance, ensemble, xai, simulator = {}, {}, {}, {}, {}, {}
+    sources_only = bool(state.get("sources_asked") and report.get("generated"))
+    if sources_only:
+        risk_level, headline = "low", "What adds NO₂ here"
+        analysis, forecast, compliance, drone, ensemble, xai, simulator = {}, {}, {}, {}, {}, {}, {}
     status_label = RISK_LABELS.get(risk_level, risk_level)
 
     # Build the evidence chain
@@ -262,8 +268,10 @@ async def mission_controller(state: AgentState) -> AgentState:
 
     # Compose the unified response
     response_parts = []
-    response_parts.append(f"## 🛩️ {headline}\n" if drone_only else f"## {status_label} — {headline}\n")
+    response_parts.append(f"## 🛩️ {headline}\n" if drone_only else f"## 🏭 {headline}\n" if sources_only else f"## {status_label} — {headline}\n")
     response_parts.append(f"**Location:** {location}\n")
+    if state.get("observation_date") and "forecast" not in (state.get("requested_tasks") or []):  # it may be a default the user did not type
+        response_parts.append(f"**Date:** {state['observation_date']}\n")
     asked = detect_pollutant(state.get("user_query", ""))
     if asked != state.get("pollutant", "no2"):
         response_parts.append(f"This analysis is about NO₂: there are no {NAMES[asked]} maps in the chat. "
@@ -272,7 +280,7 @@ async def mission_controller(state: AgentState) -> AgentState:
     # Downscaling ensemble
     if ensemble:
         response_parts.append(
-            "**How far to trust the map:** against CPCB stations it was off by 14 to 17 µg/m³ on average (Nov-Dec 2025 and 2026). "
+            "**How far to trust the map:** against CPCB stations it was off by 13 to 16 µg/m³ on average (Nov-Dec 2025 and 2026). "
             "It follows good and bad days, but it cannot rank neighbourhoods and it missed all 57 station readings above the limit.\n"
         )
 
@@ -308,10 +316,15 @@ async def mission_controller(state: AgentState) -> AgentState:
     if drone.get("decision_reason"):
         response_parts.append(f"### 🛩️ Drone Assessment\n{drone['decision_reason']}\n")
 
+    if sources_only:
+        response_parts.append("\n".join(await asyncio.to_thread(sources_brief, state.get("bbox", ""), state.get("observation_date", "")[:10], state.get("language", "en"))) + "\n")
+
     # Report section
     if report.get("generated"):
         summary = ("The PDF below holds these places, a flight plan for each and the pre-flight checklist." if drone_only and drone.get("flight_plans")
                    else report.get("summary", "Report generated."))
+        if sources_only:
+            summary = "The PDF below holds these shares and hotspots."
         report = {**report, "summary": summary}
         response_parts.append(f"### 📄 Report\n{summary}\n")
 
@@ -332,7 +345,7 @@ async def mission_controller(state: AgentState) -> AgentState:
         )
 
     # Build mission cards for the frontend
-    cards = [] if drone_only else [_status_card(risk_level, headline, location)]
+    cards = [] if drone_only or sources_only else [_status_card(risk_level, headline, location)]
     for builder, data in [
         (_ensemble_card, ensemble),
         (_xai_card, xai),

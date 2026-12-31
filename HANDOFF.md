@@ -7,7 +7,7 @@ The training data and scripts in `backend/cache/national10` (125 MB) and `backen
 1. 2026 days (1 Nov-20 Dec) beside 2025 for six pollutants, with their own model run.
 2. CPCB stations decide past-day verdicts in the chat and PDF reports; the map alone never says "within limits". WHO is in the headline.
 3. Removed: made-up wind in Plume Flow and simulator, synthetic plume on errors, copied "ensemble" endpoint, fixed culprit names.
-4. Simulator uses the percentage asked for and says that its sector shares are assumed.
+4. Simulator uses the percentage asked for and says where its sector shares come from.
 5. Chat answers accuracy, sources, CSV, ward priority and health questions (English, Hindi, Marathi).
 6. Plume Flow shows each CPCB station's days above 80 µg/m³ / days measured (NO2 satellite days); it no longer asks for the same frame
    thousands of times. `/accuracy` page, `/api/v1/evidence/*` downloads, `DATASET_CARD.md`, `PILOT_KIT.md`, corrected documents.
@@ -18,13 +18,47 @@ The training data and scripts in `backend/cache/national10` (125 MB) and `backen
 1. A chat question about drones on a past day gets its own answer, card and PDF: up to three places, a flight plan each, restricted sites left out.
 2. Map pin: each listed site shows how much NO2 rises there with the wind from its side (two years of maps), and below the headline the published
    split of Mumbai city's NOx emissions. The chat gives the same split ("how much does traffic contribute"; English, Hindi, Marathi).
-   Source: NEERI and IIT Bombay for MPCB, December 2023, Tables 3.36 and 5.5 (`CITY_SHARES` in `site_evidence.py`): https://www.mpcb.gov.in/sites/default/files/inline-files/Final_SA%20%26%20EI%20Report_Mumbai.pdf
+   Source: NEERI and IIT Bombay for MPCB, December 2023, Tables 3.36 and 5.5 (`SECTOR_SHARES` in `ml_engine/simulator/scenarios.py`): https://www.mpcb.gov.in/sites/default/files/inline-files/Final_SA%20%26%20EI%20Report_Mumbai.pdf
    It replaced a 2018 note by the same institutes with a very different split (refineries 52.0%, power 23.4%, vehicles 13.9%); expect the question.
    These are emissions, not what people breathe at a point. The report's own model overestimates the yearly NOx at four of its five sites (1.1 to 1.7 times).
    The report also has vehicle NOx for each ward (Table 3.28), not used yet.
 
+## Done after that (committed, not pushed)
+1. Simulator: the 2023 shares (traffic 28.2%, industry 16.8%, power 34.8%, homes and other 20.2% fixed). Construction no longer changes NO2: the report gives it none.
+2. Map pin: the 250 m cell's value and what moves it from the model's average (SHAP of the downscaling model), then the listed sites; a wind sign only where both
+   years of maps show a rise. The city split left the panel; it is in the chat and in a new sources report ("make a report on the sources of pollution in Mumbai on 23 nov 2025").
+3. Tested, not adopted: hourly readings of 27 CPCB stations by wind direction, to name the side pollution comes from. Rule set before the test: at least 90% of clear signs
+   return in the other half of the days, at most 10% false signs with mismatched wind. Result: 40% and 49% return, 13.4% false. Do not tune it again on October 2025-December 2026.
+4. Tested, not adopted: other grid sizes. The same map averaged over wider cells, against CPCB stations (RMSE; match between places):
+
+   | | 250 m | 500 m | 1 km | 3.9 km |
+   |---|---|---|---|---|
+   | Nov-Dec 2025 | 21.65; 0.05 | 21.16; 0.17 | 21.01; 0.23 | 21.42; 0.13 |
+   | Nov-Dec 2026 | 16.50; 0.10 | 15.82; 0.31 | 15.59; 0.38 | 15.16; 0.45 |
+
+   So a grid finer than 250 m would add detail that is not real. Averaging over about 1.3 km was then tested on data not looked at before: Mumbai other months
+   17.76 -> 17.56 and -0.07 -> 0.10, but Delhi 34.68 -> 34.65 and 0.22 -> 0.20, so it failed the rule and the map stays as it is.
+   Rerun from `backend`: `PYTHONPATH=. .venv/bin/python cache/national10/scripts/ladder.py` and `hold.py` (seconds).
+5. Chat: ward ranking of vehicle NOx (MPCB Table 3.28), what lowers NOx most (Tables 6.1 and 6.3), the last 24 hours at CPCB stations in the inspection and
+   health answers; "map and report" now runs both. `./start.sh` installs and starts everything.
+6. After three independent reviews (setup, researcher, social impact):
+   - Chat: someone who cannot breathe gets 108 first and nothing else (`app/agent/emergency.py`; English, Hindi, Marathi). Health answers use the city named, never Mumbai's readings by default.
+   - Chat: 21 Mumbai neighbourhoods (`app/agent/places.py`) with their CPCB station within 2 km and the two-year satellite check; this year against last; "I cannot know this" for deaths and
+     court questions; a question that names several dates is told that one day is answered at a time.
+   - Station days on which a sensor stays within 1 ug/m3 for five days are left out (`_flat` in `station_check.py`): Mahape completely, most of Powai, parts of six others.
+     Scores now: 2025 RMSE 21.8 (the average alone: 21.7), 2026 RMSE 16.3 (16.0); still 0 of 50 and 0 of 7. The table in item 4 was made before this filter.
+   - PDF reports no longer say "satisfactory". The map's direction between the years is wrong (CPCB 37.6 -> 34.4, map 33.3 -> 35.2, same 22 stations and days).
+   - Setup: the server never opens a Google login; pages with a Google map say when the key is missing; `/map` leads to the home page; the example file has no Earth Engine project of ours.
+   - Second round of the same reviews: software for the slide-4 goals 43% -> 48% on average, value for a researcher 5 -> 6 of 10, proven impact 0% (no outside user yet). Setup was 6 of 10
+     before its fixes and was not scored again. What the second round found was then fixed (not scored again): emergencies missed or false (`tests/test_emergency.py`, 25 + 25 wordings of our own;
+     a doctor should extend them) plus a fixed "Call 108" line under the chat box; both Bandra Kurla Complex stations shown; the PDF no longer says "no place exceeds the limit" when only the map says so;
+     questions with the word "map" or "exposed" are understood before a date is asked for; a what-if without a date uses the latest stored day and names it.
+   - Still open from the reviews: weekday against weekend, ship share, highest reading of a month, a flag column in the CSV in place of left-out rows, a licence for the map files.
+   - The Gemini key in `backend/.env` was refused (401) on 31 December 2026; the chat works without it.
+7. The team is building sensors for buses and other vehicles. Place them beside a CPCB station first; readings between stations are what the map lacks.
+
 ## Checked
-All suites pass (177 + 144 app, 91 + 83 model). A clean copy of what git would ship passes the app tests.
+All suites pass (455 app, 174 model). `./start.sh` was run by a reviewer in a clean copy on macOS; Windows and Linux were not tried.
 
 ## Not solved
 - **The map misses high readings and cannot rank places.** Adding station readings (kriging, each station hidden in turn) did not
@@ -36,8 +70,7 @@ All suites pass (177 + 144 app, 91 + 83 model). A clean copy of what git would s
   Do not repeat this without new data (more cities, or sensors placed together to compare them).
 - Hosting: the demo user works from localhost only, on purpose. Docker or a server needs Supabase login or a decision to open the demo.
   `FRONTEND_URLS` and `NEXT_PUBLIC_API_URL` are ready. No Docker files, no CI.
-- Simulator shares (38/32/15/15) are still assumed. The inventory now shown at a map pin differs (industry and power 51.6%, vehicles 28.2% of NOx emitted), but it
-  counts emissions, not ground-level air, so decide how to use it before changing the simulator.
+- Simulator shares are emission shares, not ground-level ones: traffic is probably understated and the power plant overstated. They are Mumbai's, used everywhere.
 - Health text needs a clinician; Hindi and Marathi need a fluent reader.
 - Own licence for map files, DOI; own-data workflow for industry; alerts for health bodies; more cities.
 - `/map` is blank, `/drone` shows simulated values, phone layout is crowded, Login covers the pollutant picker on narrow windows.
