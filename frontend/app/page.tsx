@@ -123,7 +123,7 @@ export default function HomePage() {
 
   // Keep trendData updated when selectedPollutant changes
   useEffect(() => {
-    if (!selectedCoords) return;
+    if (!selectedCoords || activeSource) return; // a site's panel is open in its place
     setTrendData(calculateAttribution(selectedCoords[0], selectedCoords[1], selectedLocationName, selectedPollutant));
   }, [selectedPollutant]);
 
@@ -180,6 +180,7 @@ export default function HomePage() {
     );
     const name = region?.name || 'Selected Benchmark Region';
     setSelectedLocationName(name);
+    setActiveSource(null);
     setTrendData(calculateAttribution(coords[0], coords[1], name, selectedPollutant));
   };
 
@@ -189,6 +190,7 @@ export default function HomePage() {
     setMapZoom(14); // Fixed locality level
     setSelectedCoords(coords);
     setSelectedLocationName(name);
+    setActiveSource(null);
     setTrendData(calculateAttribution(coords[0], coords[1], name, selectedPollutant));
   };
 
@@ -198,6 +200,7 @@ export default function HomePage() {
     setMapCenter(coords);
     const customName = `Pinpoint (${coords[0].toFixed(3)}°N, ${coords[1].toFixed(3)}°E)`;
     setSelectedLocationName(customName);
+    setActiveSource(null);
     setTrendData(calculateAttribution(coords[0], coords[1], customName, selectedPollutant));
   };
 
@@ -346,7 +349,10 @@ export default function HomePage() {
           mapTypeId={mapTypeId}
           selectedDate={datesReady ? selectedDate || undefined : ''}
           selectedPollutant={selectedPollutant}
-          onSelectSource={(source) => setActiveSource(source)}
+          onSelectSource={(source) => {
+            setActiveSource(source);
+            setTrendData(null); // one panel at a time
+          }}
         />
 
         {/* Floating Emission Source Assessment Popup */}
