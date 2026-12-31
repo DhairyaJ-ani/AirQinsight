@@ -1,0 +1,760 @@
+{
+  "source": "files",
+  "config": {
+    "bbox": [
+      72.77,
+      18.865000000000002,
+      73.11999999999999,
+      19.32
+    ],
+    "start_date": "2025-11-01",
+    "end_date": "2025-12-31",
+    "coarse_res_deg": 0.03499999999999975,
+    "refine_factor": 14,
+    "s5p_product": "OFFL",
+    "qa_threshold": 0.75,
+    "max_cloud_fraction": 0.3,
+    "min_valid_subpixel_fraction": 0.5,
+    "crs": "EPSG:4326",
+    "output_dir": "outputs\\runs\\files_ca6d518bf160b71f",
+    "model_dir": "outputs\\runs\\files_ca6d518bf160b71f\\models",
+    "cache_dir": "cache",
+    "station_hours": [
+      12,
+      16
+    ],
+    "surface_model_path": "D:\\AirQinsight\\backend\\ml_engine\\pretrained\\no2_surface_24h.joblib",
+    "fetch_osm_roads": false,
+    "gapfill": {
+      "method": "kriging",
+      "min_clear_pixels": 50,
+      "min_day_coverage": 0.2,
+      "rf_estimators": 200,
+      "rf_max_depth": 18,
+      "rf_min_samples_leaf": 2,
+      "iterations": 3,
+      "mosaic_windows_days": [
+        7,
+        15,
+        31
+      ],
+      "holdout_fraction": 0.1,
+      "random_state": 42
+    },
+    "downscale": {
+      "n_estimators": 800,
+      "max_depth": 6,
+      "learning_rate": 0.05,
+      "subsample": 0.8,
+      "colsample_bytree": 0.8,
+      "min_child_weight": 3.0,
+      "early_stopping_rounds": 50,
+      "validation_fraction": 0.2,
+      "backprojection_iterations": 5,
+      "detail_weight": 0.15,
+      "random_state": 42
+    },
+    "dispersion": {
+      "horizons_h": [
+        1.0,
+        3.0,
+        6.0
+      ],
+      "diffusivity_m2_s": 50.0,
+      "lifetime_h": 4.0,
+      "dt_s": 300.0,
+      "emission_mode": "persistent"
+    },
+    "validation": {
+      "cv_folds": 5,
+      "future_days_fraction": 0.2,
+      "min_r2": 0.6,
+      "max_rmse_ugm3": 15.0
+    }
+  },
+  "grids": {
+    "coarse": {
+      "west": 72.77,
+      "north": 19.32,
+      "res": 0.03499999999999975,
+      "width": 10,
+      "height": 13,
+      "crs": "EPSG:4326"
+    },
+    "fine": {
+      "west": 72.77,
+      "north": 19.32,
+      "res": 0.002499999999999982,
+      "width": 140,
+      "height": 182,
+      "crs": "EPSG:4326"
+    }
+  },
+  "gapfill_holdout": {
+    "all": {
+      "n": 1699,
+      "r2": 0.7272269575484891,
+      "rmse": 30.195261776778658,
+      "mae": 19.039763245764764,
+      "mbe": -2.6412777439939616,
+      "pearson_r": 0.854171331409066
+    },
+    "n_holdout": 1699,
+    "model": {
+      "n": 1699,
+      "r2": 0.7272269575484891,
+      "rmse": 30.195261776778658,
+      "mae": 19.039763245764764,
+      "mbe": -2.6412777439939616,
+      "pearson_r": 0.854171331409066
+    },
+    "design": "patches in the shape of real clouds",
+    "scattered_pixels": {
+      "n": 711,
+      "r2": 0.9440988095152355,
+      "rmse": 12.438749898623273,
+      "mae": 8.408363974145978,
+      "mbe": -0.8328537659454417,
+      "pearson_r": 0.9718328356658453
+    }
+  },
+  "gapfill": {
+    "method": "space-time kriging",
+    "days": 61,
+    "model_days": 61,
+    "fallback_days": 0,
+    "cloudy_fraction_in": 0.09306431273644389,
+    "nan_fraction_out": 0.0,
+    "pixels_by_method": {
+      "observed": 7192,
+      "model_imputed": 738,
+      "median_mosaic": 0,
+      "climatology_or_spatial": 0
+    },
+    "covariance": {
+      "day_var": 0.0064,
+      "day_len": 20.0,
+      "local_var": 0.0895,
+      "space_len": 5.5211,
+      "local_len": 0.6047,
+      "noise": 0.0019
+    },
+    "mean_error_filled_umol_m2": 21.895030619571397
+  },
+  "ensemble_downscaler": {
+    "feature_names": [
+      "elevation",
+      "slope",
+      "ndvi",
+      "built_up",
+      "road_density",
+      "night_lights",
+      "ghsl_built",
+      "population",
+      "power_plants",
+      "u10",
+      "v10",
+      "wind_speed",
+      "blh",
+      "sp",
+      "t2m",
+      "no2_ring",
+      "no2_day_mean",
+      "doy_sin",
+      "doy_cos"
+    ],
+    "static_features": [
+      "elevation",
+      "slope",
+      "ndvi",
+      "built_up",
+      "road_density",
+      "night_lights",
+      "ghsl_built",
+      "population",
+      "power_plants"
+    ],
+    "refine_factor": 14,
+    "n_trees_xgb": 334,
+    "n_trees_rf": 100,
+    "n_trees_lgb": 115,
+    "n_train_samples": 7192,
+    "weights": {
+      "xgboost": 0.05,
+      "random_forest": 0.25,
+      "lightgbm": 0.7
+    },
+    "temporal_holdout_ensemble": {
+      "n": 1555,
+      "r2": 0.9305408855883132,
+      "rmse": 15.146798103570777,
+      "mae": 10.922043024637157,
+      "mbe": 0.006100596144737813,
+      "pearson_r": 0.964722328511793
+    },
+    "model_holdouts": {
+      "xgboost": {
+        "n": 1555,
+        "r2": 0.9265146225253521,
+        "rmse": 15.579613532287183,
+        "mae": 11.22279860689709,
+        "mbe": -0.40189869012863305,
+        "pearson_r": 0.9625819712362953
+      },
+      "random_forest": {
+        "n": 1555,
+        "r2": 0.9262619558639187,
+        "rmse": 15.60637444159367,
+        "mae": 11.259068161468123,
+        "mbe": -0.03679391576487158,
+        "pearson_r": 0.9625959498286999
+      },
+      "lightgbm": {
+        "n": 1555,
+        "r2": 0.9301641990732796,
+        "rmse": 15.187814174569237,
+        "mae": 10.946509118039224,
+        "mbe": 0.05056270821348336,
+        "pearson_r": 0.9645406046581309
+      }
+    },
+    "validation_disagreement": 2.4936536659334956,
+    "feature_importance": {
+      "no2_ring": 0.5556802153587341,
+      "no2_day_mean": 0.08481137454509735,
+      "night_lights": 0.07713919878005981,
+      "ndvi": 0.049604907631874084,
+      "power_plants": 0.044397030025720596,
+      "slope": 0.04247663915157318,
+      "population": 0.03426620364189148,
+      "road_density": 0.01506261620670557,
+      "u10": 0.013683291152119637,
+      "ghsl_built": 0.010256431065499783,
+      "wind_speed": 0.010093445889651775,
+      "blh": 0.009490973316133022,
+      "built_up": 0.009469482116401196,
+      "sp": 0.007984427735209465,
+      "v10": 0.007633112370967865,
+      "t2m": 0.007569700479507446,
+      "doy_sin": 0.007532675750553608,
+      "doy_cos": 0.006711385678499937,
+      "elevation": 0.006136897951364517
+    },
+    "config": {
+      "n_estimators": 800,
+      "max_depth": 6,
+      "learning_rate": 0.05,
+      "subsample": 0.8,
+      "colsample_bytree": 0.8,
+      "min_child_weight": 3.0,
+      "early_stopping_rounds": 50,
+      "validation_fraction": 0.2,
+      "backprojection_iterations": 5,
+      "detail_weight": 0.15,
+      "random_state": 42
+    },
+    "target_units": "umol m-2",
+    "spread_pct_by_day": {
+      "2025-11-01": 2.3,
+      "2025-11-02": 2.6,
+      "2025-11-03": 2.0,
+      "2025-11-04": 3.4,
+      "2025-11-05": 2.2,
+      "2025-11-06": 2.0,
+      "2025-11-07": 1.5,
+      "2025-11-08": 1.8,
+      "2025-11-09": 1.9,
+      "2025-11-10": 2.5,
+      "2025-11-11": 1.7,
+      "2025-11-12": 1.7,
+      "2025-11-13": 1.5,
+      "2025-11-14": 1.9,
+      "2025-11-15": 2.0,
+      "2025-11-16": 1.7,
+      "2025-11-17": 1.9,
+      "2025-11-18": 1.6,
+      "2025-11-19": 2.4,
+      "2025-11-20": 2.3,
+      "2025-11-21": 2.3,
+      "2025-11-22": 1.8,
+      "2025-11-23": 1.6,
+      "2025-11-24": 1.9,
+      "2025-11-25": 2.3,
+      "2025-11-26": 2.0,
+      "2025-11-27": 1.9,
+      "2025-11-28": 2.3,
+      "2025-11-29": 1.4,
+      "2025-11-30": 1.3,
+      "2025-12-01": 2.5,
+      "2025-12-02": 1.9,
+      "2025-12-03": 1.5,
+      "2025-12-04": 1.6,
+      "2025-12-05": 1.8,
+      "2025-12-06": 1.5,
+      "2025-12-07": 1.7,
+      "2025-12-08": 1.5,
+      "2025-12-09": 1.4,
+      "2025-12-10": 1.5,
+      "2025-12-11": 1.8,
+      "2025-12-12": 1.9,
+      "2025-12-13": 2.0,
+      "2025-12-14": 1.5,
+      "2025-12-15": 1.5,
+      "2025-12-16": 1.6,
+      "2025-12-17": 2.3,
+      "2025-12-18": 2.2,
+      "2025-12-19": 2.1,
+      "2025-12-20": 1.7,
+      "2025-12-21": 1.7,
+      "2025-12-22": 2.0,
+      "2025-12-23": 1.6,
+      "2025-12-24": 1.6,
+      "2025-12-25": 1.6,
+      "2025-12-26": 1.7,
+      "2025-12-27": 1.8,
+      "2025-12-28": 1.9,
+      "2025-12-29": 1.9,
+      "2025-12-30": 1.8,
+      "2025-12-31": 2.1
+    }
+  },
+  "pretrained_surface_model": {
+    "source": "D:\\AirQinsight\\backend\\ml_engine\\pretrained\\no2_surface_24h.joblib",
+    "model": "xgb_full",
+    "calibration": {
+      "city": "mumbai",
+      "bbox": [
+        72.77,
+        18.88,
+        73.12,
+        19.32
+      ],
+      "factor": 0.735,
+      "stations": 26,
+      "days": 288,
+      "first_day": "2025-03-17",
+      "last_day": "2026-11-21",
+      "validation": {
+        "design": "left-out stations in left-out periods (6 periods)",
+        "n": 5401,
+        "before": {
+          "rmse": 18.9,
+          "bias": 7.9
+        },
+        "after": {
+          "rmse": 16.8,
+          "bias": -0.5
+        }
+      }
+    }
+  },
+  "dispersion": {
+    "base_time": "2025-12-31",
+    "mean_u_ms": 2.976485252380371,
+    "mean_v_ms": 0.08136866986751556,
+    "mean_speed_ms": 2.977597239062706,
+    "plume_heading_deg": 88.43408579691987,
+    "drift_km_per_hour": 10.719350060625741,
+    "horizon_domain_mean_ugm3": {
+      "1.0": 27.625579833984375,
+      "3.0": 28.158103942871094,
+      "6.0": 28.488473892211914
+    }
+  },
+  "timings_s": {
+    "ingest": 1.69,
+    "gapfill_validation": 35.0,
+    "gapfill": 4.95,
+    "downscale_train": 33.38,
+    "downscale_inference": 68.38,
+    "surface_model": 8.1,
+    "dispersion": 0.54,
+    "export": 8.26
+  },
+  "outputs": {
+    "coarse_raw_nc": "outputs\\runs\\files_ca6d518bf160b71f\\coarse_raw.nc",
+    "gapfilled_nc": "outputs\\runs\\files_ca6d518bf160b71f\\coarse_gapfilled.nc",
+    "column_fine_nc": "outputs\\runs\\files_ca6d518bf160b71f\\no2_column_fine.nc",
+    "surface_nc": "outputs\\runs\\files_ca6d518bf160b71f\\no2_surface_fine.nc",
+    "static_nc": "outputs\\runs\\files_ca6d518bf160b71f\\static_fine.nc",
+    "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\no2_raw_coarse_2025-12-31.tif",
+    "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\no2_gapfilled_coarse_2025-12-31.tif",
+    "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\no2_surface_fine_2025-12-31.tif",
+    "forecast_tif": "outputs\\runs\\files_ca6d518bf160b71f\\no2_forecast_2025-12-31.tif",
+    "surface_csv": "outputs\\runs\\files_ca6d518bf160b71f\\no2_surface_fine_2025-12-31.csv",
+    "surface_points_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\no2_surface_points_2025-12-31.geojson",
+    "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\no2_hazard_bands_2025-12-31.geojson",
+    "wind_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\wind_vectors_2025-12-31.geojson",
+    "forecast_hazard_1h_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\no2_hazard_bands_2025-12-31_plus1h.geojson",
+    "forecast_hazard_3h_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\no2_hazard_bands_2025-12-31_plus3h.geojson",
+    "forecast_hazard_6h_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\no2_hazard_bands_2025-12-31_plus6h.geojson",
+    "daily": {
+      "2025-11-01": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-01\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-01\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-01\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-01\\no2_hazard_bands.geojson"
+      },
+      "2025-11-02": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-02\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-02\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-02\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-02\\no2_hazard_bands.geojson"
+      },
+      "2025-11-03": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-03\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-03\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-03\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-03\\no2_hazard_bands.geojson"
+      },
+      "2025-11-04": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-04\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-04\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-04\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-04\\no2_hazard_bands.geojson"
+      },
+      "2025-11-05": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-05\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-05\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-05\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-05\\no2_hazard_bands.geojson"
+      },
+      "2025-11-06": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-06\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-06\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-06\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-06\\no2_hazard_bands.geojson"
+      },
+      "2025-11-07": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-07\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-07\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-07\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-07\\no2_hazard_bands.geojson"
+      },
+      "2025-11-08": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-08\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-08\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-08\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-08\\no2_hazard_bands.geojson"
+      },
+      "2025-11-09": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-09\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-09\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-09\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-09\\no2_hazard_bands.geojson"
+      },
+      "2025-11-10": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-10\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-10\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-10\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-10\\no2_hazard_bands.geojson"
+      },
+      "2025-11-11": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-11\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-11\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-11\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-11\\no2_hazard_bands.geojson"
+      },
+      "2025-11-12": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-12\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-12\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-12\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-12\\no2_hazard_bands.geojson"
+      },
+      "2025-11-13": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-13\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-13\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-13\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-13\\no2_hazard_bands.geojson"
+      },
+      "2025-11-14": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-14\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-14\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-14\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-14\\no2_hazard_bands.geojson"
+      },
+      "2025-11-15": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-15\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-15\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-15\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-15\\no2_hazard_bands.geojson"
+      },
+      "2025-11-16": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-16\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-16\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-16\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-16\\no2_hazard_bands.geojson"
+      },
+      "2025-11-17": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-17\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-17\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-17\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-17\\no2_hazard_bands.geojson"
+      },
+      "2025-11-18": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-18\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-18\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-18\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-18\\no2_hazard_bands.geojson"
+      },
+      "2025-11-19": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-19\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-19\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-19\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-19\\no2_hazard_bands.geojson"
+      },
+      "2025-11-20": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-20\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-20\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-20\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-20\\no2_hazard_bands.geojson"
+      },
+      "2025-11-21": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-21\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-21\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-21\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-21\\no2_hazard_bands.geojson"
+      },
+      "2025-11-22": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-22\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-22\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-22\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-22\\no2_hazard_bands.geojson"
+      },
+      "2025-11-23": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-23\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-23\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-23\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-23\\no2_hazard_bands.geojson"
+      },
+      "2025-11-24": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-24\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-24\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-24\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-24\\no2_hazard_bands.geojson"
+      },
+      "2025-11-25": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-25\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-25\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-25\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-25\\no2_hazard_bands.geojson"
+      },
+      "2025-11-26": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-26\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-26\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-26\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-26\\no2_hazard_bands.geojson"
+      },
+      "2025-11-27": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-27\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-27\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-27\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-27\\no2_hazard_bands.geojson"
+      },
+      "2025-11-28": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-28\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-28\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-28\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-28\\no2_hazard_bands.geojson"
+      },
+      "2025-11-29": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-29\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-29\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-29\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-29\\no2_hazard_bands.geojson"
+      },
+      "2025-11-30": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-30\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-30\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-30\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-11-30\\no2_hazard_bands.geojson"
+      },
+      "2025-12-01": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-01\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-01\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-01\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-01\\no2_hazard_bands.geojson"
+      },
+      "2025-12-02": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-02\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-02\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-02\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-02\\no2_hazard_bands.geojson"
+      },
+      "2025-12-03": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-03\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-03\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-03\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-03\\no2_hazard_bands.geojson"
+      },
+      "2025-12-04": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-04\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-04\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-04\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-04\\no2_hazard_bands.geojson"
+      },
+      "2025-12-05": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-05\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-05\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-05\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-05\\no2_hazard_bands.geojson"
+      },
+      "2025-12-06": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-06\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-06\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-06\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-06\\no2_hazard_bands.geojson"
+      },
+      "2025-12-07": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-07\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-07\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-07\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-07\\no2_hazard_bands.geojson"
+      },
+      "2025-12-08": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-08\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-08\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-08\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-08\\no2_hazard_bands.geojson"
+      },
+      "2025-12-09": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-09\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-09\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-09\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-09\\no2_hazard_bands.geojson"
+      },
+      "2025-12-10": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-10\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-10\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-10\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-10\\no2_hazard_bands.geojson"
+      },
+      "2025-12-11": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-11\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-11\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-11\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-11\\no2_hazard_bands.geojson"
+      },
+      "2025-12-12": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-12\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-12\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-12\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-12\\no2_hazard_bands.geojson"
+      },
+      "2025-12-13": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-13\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-13\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-13\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-13\\no2_hazard_bands.geojson"
+      },
+      "2025-12-14": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-14\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-14\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-14\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-14\\no2_hazard_bands.geojson"
+      },
+      "2025-12-15": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-15\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-15\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-15\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-15\\no2_hazard_bands.geojson"
+      },
+      "2025-12-16": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-16\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-16\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-16\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-16\\no2_hazard_bands.geojson"
+      },
+      "2025-12-17": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-17\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-17\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-17\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-17\\no2_hazard_bands.geojson"
+      },
+      "2025-12-18": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-18\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-18\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-18\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-18\\no2_hazard_bands.geojson"
+      },
+      "2025-12-19": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-19\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-19\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-19\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-19\\no2_hazard_bands.geojson"
+      },
+      "2025-12-20": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-20\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-20\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-20\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-20\\no2_hazard_bands.geojson"
+      },
+      "2025-12-21": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-21\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-21\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-21\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-21\\no2_hazard_bands.geojson"
+      },
+      "2025-12-22": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-22\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-22\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-22\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-22\\no2_hazard_bands.geojson"
+      },
+      "2025-12-23": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-23\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-23\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-23\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-23\\no2_hazard_bands.geojson"
+      },
+      "2025-12-24": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-24\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-24\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-24\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-24\\no2_hazard_bands.geojson"
+      },
+      "2025-12-25": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-25\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-25\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-25\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-25\\no2_hazard_bands.geojson"
+      },
+      "2025-12-26": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-26\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-26\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-26\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-26\\no2_hazard_bands.geojson"
+      },
+      "2025-12-27": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-27\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-27\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-27\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-27\\no2_hazard_bands.geojson"
+      },
+      "2025-12-28": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-28\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-28\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-28\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-28\\no2_hazard_bands.geojson"
+      },
+      "2025-12-29": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-29\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-29\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-29\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-29\\no2_hazard_bands.geojson"
+      },
+      "2025-12-30": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-30\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-30\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-30\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-30\\no2_hazard_bands.geojson"
+      },
+      "2025-12-31": {
+        "surface_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-31\\no2_surface_fine.tif",
+        "raw_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-31\\no2_raw_coarse.tif",
+        "gapfilled_tif": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-31\\no2_gapfilled_coarse.tif",
+        "hazard_geojson": "outputs\\runs\\files_ca6d518bf160b71f\\daily\\2025-12-31\\no2_hazard_bands.geojson"
+      }
+    }
+  }
+}

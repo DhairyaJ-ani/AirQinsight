@@ -125,13 +125,8 @@ def simulate(body: SimulatorRunRequest) -> dict[str, Any]:
     bounds, (dx, dy) = tuple(float(v) for v in grid.bbox), grid.pixel_size_m()
     H, W = base_field.shape
 
-    # Wind at the satellite overpass (~13:30 local) from the same wind cycle Plume Flow and the forecast use
-    try:
-        wind_u, wind_v = (np.asarray(a, dtype=np.float32) for a in upload_data.plume_wind(13.5, (H, W)))
-    except Exception as e:  # noqa: BLE001 - keep the simulator usable without it
-        log.warning("Plume wind unavailable (%s); using a light south-westerly", e)
-        wind_u = np.full((H, W), 2.5, dtype=np.float32)
-        wind_v = np.full((H, W), 1.8, dtype=np.float32)
+    # The day's ERA5 wind at the satellite overpass (~13:30 local)
+    wind_u, wind_v = upload_data.day_wind(map_date, grid.y, grid.x)
 
     # Facilities at their real map positions on the simulation grid
     facility_positions = _grid_positions(body.node_overrides, bounds, H, W)

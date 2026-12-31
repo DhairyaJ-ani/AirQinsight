@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends
 
 from app.core.config import get_supabase
 from app.dependencies import get_current_user
-from app.models.analyze import PinpointRequest, PinpointResponse
+from app.models.analyze import ContributionsRequest, PinpointRequest, PinpointResponse
 from app.services import analyze_service
 from app.api.v1.analyze import source_assessment as _sa_module
 
@@ -34,6 +34,31 @@ async def pinpoint(
     return await analyze_service.pinpoint_sources(
         supabase, user_id, body.lat, body.lon, body.radius_km
     )
+
+
+@router.post(
+    "/contributions",
+    summary="Does the NO2 at a point rise when the wind comes from each listed site?",
+    tags=["analyze"],
+)
+async def contributions(
+    body: ContributionsRequest,
+    current_user: dict = Depends(get_current_user),
+) -> dict:
+    """
+    The Analysis Agent's check of the sites listed at a pinned point: two years of daily satellite NO2 and wind.
+    Gives how much higher NO2 is with the wind from each site's side, never a share of the pollution. 404 outside Mumbai.
+    """
+    import asyncio
+
+    from fastapi import HTTPException
+
+    from app.services import site_evidence
+
+    try:
+        return await asyncio.to_thread(site_evidence.contributions, body.lat, body.lon, body.date, [s.model_dump() for s in body.sites])
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
 
 
 @router.get(

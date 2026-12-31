@@ -164,13 +164,13 @@ def compute_impact(
 
     if improved:
         recommendation = (
-            f"**Action Recommended:** Enact scenario measures. Peak concentration drops by {abs(peak_change):.1f} µg/m³"
-            + (f", averting CPCB non-compliance for {-pop_change:,d} residents." if pop_change and pop_change < 0 else ".")
+            f"**What-if result:** the highest value on the map drops by {abs(peak_change):.1f} µg/m³"
+            + (f", with {-pop_change:,d} fewer residents above the CPCB limit." if pop_change and pop_change < 0 else ".")
+            + " It uses Mumbai's 2023 NOx emission shares everywhere: traffic 27.1%, industry 16.2%, power plants 33.4%, homes, aircraft and other 23.3% (unchanged). Construction adds dust, not NO₂. At ground level traffic may count for more and the power plant for less."
         )
     else:
         recommendation = (
-            f"**Advisory:** Current conditions or increased emissions exacerbate localized stagnation. "
-            f"Reinforce emergency traffic and industrial cutbacks immediately."
+            "**What-if result:** the highest value on the map does not drop in this scenario. It uses Mumbai's 2023 NOx emission shares everywhere: traffic 27.1%, industry 16.2%, power plants 33.4%, homes, aircraft and other 23.3% (unchanged). Construction adds dust, not NO₂. At ground level traffic may count for more and the power plant for less."
         )
 
     return ImpactComparison(

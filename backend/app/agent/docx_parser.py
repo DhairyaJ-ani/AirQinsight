@@ -5,11 +5,16 @@ from __future__ import annotations
 import io
 import logging
 import re
+import zipfile
+from itertools import islice
 from typing import Any
 
 from app.agent.parser import CITY_BBOXES
 
 log = logging.getLogger("agent.docx_parser")
+
+MAX_PARTS, MAX_UNPACKED = 200, 5 * 1024 * 1024  # a filled form has about 15 parts and well under 1 MB
+MAX_ROWS, MAX_CELLS, MAX_TEXT, MAX_ALL = 500, 10, 1000, 20_000  # read from a form; characters per cell and in all
 
 # Field label → state key mapping
 FIELD_MAP: dict[str, str] = {
@@ -45,6 +50,7 @@ FIELD_MAP: dict[str, str] = {
 # Task checkboxes recognition
 CHECKED_CHARS = r"[☑✔✓🗹xX]|\[[xX]\]"
 TASK_PATTERNS = [
+    (re.compile(rf"(?:{CHECKED_CHARS})\s*Build\s+a\s+Case\s+File", re.IGNORECASE), "case"),
     (re.compile(rf"(?:{CHECKED_CHARS})\s*Generate\s+Fine-Resolution\s+NO₂?\s+Map", re.IGNORECASE), "downscale"),
     (re.compile(rf"(?:{CHECKED_CHARS})\s*Forecast\s+NO₂?\s+Plume", re.IGNORECASE), "forecast"),
     (re.compile(rf"(?:{CHECKED_CHARS})\s*Identify\s+Hotspots", re.IGNORECASE), "hotspot"),
@@ -64,7 +70,7 @@ DURATION_PATTERNS = [
 def _clean_value(raw: str) -> str:
     """Strip underline placeholders, slashes, and template boilerplate."""
     val = raw.strip()
-    if re.fullmatch(r"[_/\s-]+", val):
+    if re.fullmatch(r"[_/\s-]+", val) or "____" in val:  # a blank line of the template
         return ""
     # Reject unselected multiple-choice prompts
     lower = val.lower()
@@ -74,6 +80,19 @@ def _clean_value(raw: str) -> str:
         return ""
     val = re.sub(r"^[_\s]+|[_\s]+$", "", val)
     return val.strip()
+
+
+def _check_archive(file_bytes: bytes) -> None:
+    """ValueError for a file that is no plain Word form: macros, embedded objects, or an archive that unpacks to far more than a form."""
+    with zipfile.ZipFile(io.BytesIO(file_bytes)) as archive:
+        files = archive.infolist()
+        if len(files) > MAX_PARTS or sum(f.file_size for f in files) > MAX_UNPACKED:
+            raise ValueError("the document unpacks to too much data")
+        if any(re.search(r"vbaProject|activeX|embeddings/|oleObject", f.filename, re.IGNORECASE) for f in files):
+            raise ValueError("documents with macros or embedded objects are not accepted")
+        for f in files:
+            if f.filename.lower().endswith((".xml", ".rels")) and b"<!DOCTYPE" in archive.read(f).upper():
+                raise ValueError("documents with a DOCTYPE are not accepted")
 
 
 def parse_docx(file_bytes: bytes) -> dict[str, Any]:
@@ -87,15 +106,18 @@ def parse_docx(file_bytes: bytes) -> dict[str, Any]:
     - Table-based and paragraph-based layouts
     """
     from docx import Document
+    from docx.table import _Cell
 
+    _check_archive(file_bytes)
     doc = Document(io.BytesIO(file_bytes))
     extracted: dict[str, Any] = {}
     all_text_lines: list[str] = []
 
     # 1. Process tables
-    for table in doc.tables:
-        for row in table.rows:
-            cells = [c.text.strip() for c in row.cells]
+    for table in islice(doc.tables, 50):
+        for row in islice(table._tbl.tr_lst, MAX_ROWS):
+            # the cells as written: ``row.cells`` repeats one as often as the file asks for
+            cells = [_Cell(tc, table).text[:MAX_TEXT].strip() for tc in row.tc_lst[:MAX_CELLS]]
             all_text_lines.append(" | ".join(cells))
             if len(cells) >= 2 and cells[0]:
                 label = cells[0].rstrip(":").strip().lower()
@@ -108,8 +130,8 @@ def parse_docx(file_bytes: bytes) -> dict[str, Any]:
                         break
 
     # 2. Process paragraphs
-    for para in doc.paragraphs:
-        text = para.text.strip()
+    for para in islice(doc.paragraphs, MAX_ROWS):
+        text = para.text[:MAX_TEXT].strip()
         if not text:
             continue
         all_text_lines.append(text)
@@ -126,11 +148,11 @@ def parse_docx(file_bytes: bytes) -> dict[str, Any]:
                         extracted[key] = clean
                         break
 
-    full_document_text = "\n".join(all_text_lines)
+    full_document_text = "\n".join(all_text_lines)[:MAX_ALL]
 
     # 3. Bounding box coordinates pattern: Min Lon <num> Min Lat <num>
     bbox_match = re.search(
-        r"min\s*lon[:\s]*([-+]?\d+(?:\.\d+)?).*?min\s*lat[:\s]*([-+]?\d+(?:\.\d+)?).*?max\s*lon[:\s]*([-+]?\d+(?:\.\d+)?).*?max\s*lat[:\s]*([-+]?\d+(?:\.\d+)?)",
+        r"min\s*lon[:\s]*([-+]?\d+(?:\.\d+)?).{0,40}?min\s*lat[:\s]*([-+]?\d+(?:\.\d+)?).{0,40}?max\s*lon[:\s]*([-+]?\d+(?:\.\d+)?).{0,40}?max\s*lat[:\s]*([-+]?\d+(?:\.\d+)?)",
         full_document_text,
         re.IGNORECASE,
     )
@@ -154,14 +176,16 @@ def parse_docx(file_bytes: bytes) -> dict[str, Any]:
     # 6. Normalize date
     if "observation_date" in extracted:
         date_str = extracted["observation_date"]
-        # Match YYYY-MM-DD or DD/MM/YYYY or MM/DD/YYYY
+        # Match YYYY-MM-DD or DD/MM/YYYY
         iso_m = re.search(r"\b(\d{4}-\d{2}-\d{2})\b", date_str)
         if iso_m:
             extracted["observation_date"] = iso_m.group(1)
         else:
             slash_m = re.search(r"\b(\d{1,2})/(\d{1,2})/(\d{4})\b", date_str)
             if slash_m:
-                extracted["observation_date"] = f"{slash_m.group(3)}-{int(slash_m.group(1)):02d}-{int(slash_m.group(2)):02d}"
+                day, month = int(slash_m.group(1)), int(slash_m.group(2))  # Indian order; the other one only when it must be
+                day, month = (month, day) if month > 12 else (day, month)
+                extracted["observation_date"] = f"{slash_m.group(3)}-{month:02d}-{day:02d}"
 
     # 7. Auto-fill bbox from city if bbox was not specified
     if "location" in extracted and "bbox" not in extracted:

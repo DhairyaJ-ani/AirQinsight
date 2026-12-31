@@ -17,6 +17,8 @@ export interface PlayerControlsProps {
   selectedDate?: string;
   onDateChange?: (date: string) => void;
   isLoadingDate?: boolean;
+  /** Live data: replaces the UTC time, lead time, frame step and method shown for the satellite days. */
+  live?: { time: string; lead: string; method: string };
 }
 
 export default function PlayerControls({
@@ -32,6 +34,7 @@ export default function PlayerControls({
   selectedDate = '',
   onDateChange,
   isLoadingDate = false,
+  live,
 }: PlayerControlsProps) {
   const progressBarRef = useRef<HTMLDivElement | null>(null);
 
@@ -135,7 +138,7 @@ export default function PlayerControls({
           {/* Physics Simulation Status Indicator */}
           <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-surface border border-line text-[11px] text-zinc-300">
             <Activity className="w-3.5 h-3.5 text-blue-400 animate-pulse" />
-            <span className="font-mono">Navier-Stokes Advection (60 FPS)</span>
+            <span className="font-mono">{live ? live.method : 'Wind advection (60 FPS)'}</span>
           </div>
         </div>
 
@@ -160,12 +163,12 @@ export default function PlayerControls({
           <div className="flex items-center gap-1.5 px-2.5 py-1 rounded bg-surface border border-line">
             <Clock className="w-3.5 h-3.5 text-blue-400 shrink-0" />
             <span className="font-mono text-xs text-zinc-100 font-semibold tracking-wide">
-              {formattedTimestamp}
+              {live ? live.time : formattedTimestamp}
             </span>
           </div>
 
           <span className="px-2 py-0.5 rounded bg-blue-500/15 border border-blue-500/30 text-blue-300 font-mono text-[10px] font-semibold">
-            {forecastLeadLabel}
+            {live ? live.lead : forecastLeadLabel}
           </span>
         </div>
 
@@ -176,7 +179,7 @@ export default function PlayerControls({
             Frame <span className="text-fg font-semibold">{currentIndex + 1}</span> of{' '}
             <span className="text-zinc-300">{totalFrames}</span>
           </span>
-          <span className="text-[10px] text-zinc-500">(30m Δt)</span>
+          <span className="text-[10px] text-zinc-500">({live ? '1h' : '30m'} Δt)</span>
         </div>
       </div>
     </div>

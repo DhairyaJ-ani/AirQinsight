@@ -18,6 +18,9 @@ export interface RegionInfoProps {
   units?: string;
   measurementType?: string;
   datasetName?: string;
+  /** What the values are, for live data (default: the model's map). */
+  sourceLabel?: string;
+  regionLabel?: string;
 }
 
 export default function RegionInfo({
@@ -32,6 +35,8 @@ export default function RegionInfo({
   units = 'µmol/m²',
   measurementType = 'satellite_column',
   datasetName,
+  sourceLabel = 'ML Prediction',
+  regionLabel,
 }: RegionInfoProps) {
   // Determine region name based on bounding box
   const regionName = useMemo(() => {
@@ -90,7 +95,7 @@ export default function RegionInfo({
       };
     }
     const cat = getHazardCategory(mean, pollutant);
-    const column = pollutant === 'no2' && POLLUTANT_COLOR_STOPS.no2.stops.find((s) => mean >= s.value);
+    const column = measurementType === 'satellite_column' && POLLUTANT_COLOR_STOPS.no2.stops.find((s) => mean >= s.value);
     const badge = (label: string) => (column ? `${column.label} NO₂ column` : label);
     if (cat.category === 'NORMAL') {
       return {
@@ -126,7 +131,7 @@ export default function RegionInfo({
       borderColor: 'border-rose-500/40',
       dotColor: 'bg-rose-500',
     };
-  }, [stats, pollutant]);
+  }, [stats, pollutant, measurementType]);
 
   return (
     <div className="w-80 sm:w-96 bg-panel/95 backdrop-blur-md border border-line rounded-xl p-3.5 shadow-2xl text-fg select-none">
@@ -134,11 +139,11 @@ export default function RegionInfo({
       <div className="flex flex-wrap items-center justify-between gap-2 mb-2 pb-2 border-b border-line min-w-0">
         <div className="flex items-center gap-1.5 font-semibold text-xs tracking-wide text-fg min-w-0 flex-1">
           <Compass className="w-3.5 h-3.5 text-blue-400 shrink-0" />
-          <span className="truncate">{regionName}</span>
+          <span className="truncate">{regionLabel ?? regionName}</span>
         </div>
         <div className="flex items-center gap-1 px-2 py-0.5 rounded bg-blue-500/15 border border-blue-500/30 text-[10px] text-blue-300 font-mono shrink-0 whitespace-nowrap">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-          <span>ML Prediction</span>
+          <span>{sourceLabel}</span>
         </div>
       </div>
 
@@ -150,7 +155,7 @@ export default function RegionInfo({
               Observation Date
             </span>
             <span className="text-[10px] text-zinc-500">
-              {availableDates.length} days in test data
+              {availableDates.length} satellite days
             </span>
           </div>
           <DatePicker

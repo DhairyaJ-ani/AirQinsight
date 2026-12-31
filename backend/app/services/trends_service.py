@@ -1,3 +1,4 @@
+import logging
 import asyncio
 import json
 import math
@@ -59,7 +60,8 @@ async def get_predictions(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
     except Exception as exc:  # Earth Engine outages, quota, missing satellite data
-        raise HTTPException(status_code=503, detail=f"Forecast failed: {exc}")
+        logging.getLogger(__name__).exception("Request failed")
+        raise HTTPException(status_code=503, detail="Forecast failed. Please try again later.")
 
     predictions: List[TrendPrediction] = [TrendPrediction(**p) for p in result["predictions"]]
     return TrendsResponse(lat=lat, lon=lon, hours=hours, predictions=predictions)
@@ -182,7 +184,8 @@ async def get_spatial_forecast(
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
     except Exception as exc:
-        raise HTTPException(status_code=503, detail=f"Spatial forecast failed: {exc}")
+        logging.getLogger(__name__).exception("Request failed")
+        raise HTTPException(status_code=503, detail="Spatial forecast failed. Please try again later.")
 
     frames = [
         ForecastFrame(

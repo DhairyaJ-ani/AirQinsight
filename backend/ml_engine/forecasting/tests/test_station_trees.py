@@ -1,8 +1,8 @@
 import numpy as np
 import pandas as pd
 
-from ml_engine.forecasting.station_convlstm import HORIZONS_H, forecast
-from ml_engine.forecasting.station_trees import StationTrees, load, save, usual_hours
+from ml_engine.forecasting.station_convlstm import HISTORY_H, forecast, load_history
+from ml_engine.forecasting.station_trees import HORIZONS_H, ReadingsOnly, StationTrees, load, save, usual_hours
 
 LATEST = pd.Timestamp("2026-12-30 16:00")
 STATIONS = pd.DataFrame({"name": [f"S{i}" for i in range(12)], "lat": 19 + np.arange(12) / 60, "lon": 72.8 + np.arange(12) / 60,
@@ -28,13 +28,16 @@ def test_forecast_adds_the_change_and_skips_silent_stations():
     out = forecast(StationTrees(STATIONS, [(Rise(), Rise())] * len(HORIZONS_H)), {"model": "XGBoost + LightGBM"}, data)
     assert out["model"] == "XGBoost + LightGBM"
     assert [s["sensor_id"] for s in out["stations"]] == list(range(1, 12))
+    assert out["stations"][0]["recent"][-1] == out["stations"][0]["value"] and len(out["stations"][0]["recent"]) == HISTORY_H
     for s in out["stations"]:
+        assert [h["hours"] for h in s["horizons"]] == list(HORIZONS_H)
         assert all(abs(h["value"] - s["value"] - 4) < 0.11 for h in s["horizons"])
 
 
 def test_only_the_last_week_reaches_the_features():
-    n = StationTrees.history_h
-    model, data = StationTrees(STATIONS), readings(n + 10).to_numpy(np.float32)
+    model = StationTrees(STATIONS)
+    n = model.history_h
+    data = readings(n + 10).to_numpy(np.float32)
     changed, hours, at = data.copy(), np.arange(n + 10) % 24, np.array([n])
     changed[n + 1:] = 500  # the future
     changed[0] = 500  # older than a week: live forecasts do not have it
@@ -54,8 +57,25 @@ def test_range_contains_the_forecast_and_saved_models_give_the_same_values(tmp_p
     for h in HORIZONS_H:
         x, y = model._features(values, hours, at, h).reshape(len(at) * 12, -1), (values[at + h % 6] - values[at]).ravel()
         model.models.append((xgb.XGBRegressor(n_estimators=5).fit(x, y), lgb.LGBMRegressor(n_estimators=5, verbose=-1).fit(x, y)))
-    save(model, {"spread": [0.3] * 4}, tmp_path / "m.joblib")
+    save(model, {"spread": [0.3] * len(HORIZONS_H)}, tmp_path / "m.joblib")
     loaded, info = load(tmp_path / "m.joblib")
     np.testing.assert_allclose(loaded.predict(values, hours, at), model.predict(values, hours, at), rtol=1e-5)
     for s in forecast(loaded, info, data)["stations"]:
         assert all(h["low"] <= h["value"] <= h["high"] for h in s["horizons"])
+
+
+def test_a_pollutant_without_a_model_has_readings_only():
+    out = forecast(ReadingsOnly(STATIONS), {"model": "CPCB readings"}, readings(48))
+    assert len(out["stations"]) == 12 and out["stations"][0]["horizons"] == []
+
+
+def test_history_of_another_pollutant_drops_stuck_monitor_values(tmp_path):
+    folder = tmp_path / "openaq_pm25"
+    folder.mkdir()
+    pd.DataFrame({"sensor_id": [1, 2], "name": ["A", "B"], "lat": 19.0, "lon": 72.8}).to_csv(folder / "sensors.csv", index=False)
+    values = 60 + 30 * np.sin(np.arange(2400) / 40) + np.random.default_rng(0).normal(0, 3, 2400)
+    values[100] = 985
+    for sid in (1, 2):
+        pd.DataFrame({"date": pd.date_range("2026-01-01", periods=2400, freq="h"), "pm25": values + sid}).to_csv(folder / f"sensor_{sid}_a.csv.gz", index=False)
+    data, stations = load_history(tmp_path, "pm25", 984)
+    assert list(stations.index) == [1, 2] and np.isnan(data.iloc[100]).all() and 40 < stations["mean"].min() < 80

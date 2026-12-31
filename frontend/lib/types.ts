@@ -25,7 +25,6 @@ export interface POISource {
   coordinates: [number, number]; // [lat, lng]
   emissionFactor: number; // 0.0 - 1.0
   distanceKm?: number;
-  attributionPercentage?: number;
   details: string;
 }
 
@@ -87,11 +86,29 @@ export interface PinpointAttributionResult {
   dataStatus: 'loading' | 'none' | 'ok';
   /** Cloudy cell: the value is the model's estimate. */
   estimated?: boolean;
-  attributionAvailable?: boolean;
-  attributionNote?: string;
 }
 
 export type UploadStatus = 'QUEUED' | 'UPLOADING' | 'CLEANING_MODEL' | 'DOWNSCALING' | 'COMPLETED' | 'FAILED';
+
+export interface RasterGrid {
+  width: number;
+  height: number;
+  /** Row by row from the north; null where there is no value. */
+  values: (number | null)[];
+}
+
+/** POST /api/v1/downscale/process */
+export interface UploadResult {
+  raw: RasterGrid;
+  filled: RasterGrid | null;
+  fine: RasterGrid | null;
+  /** model: the stored ensemble run; neighbours: simple fill; clear: nothing to fill; none: all cloud. */
+  method: 'model' | 'neighbours' | 'clear' | 'none';
+  date: string | null;
+  units: string | null;
+  cloud_percent: number;
+  scores: { downscaler_r2: number; cloud_error: number } | null;
+}
 
 export interface UploadedSatelliteFile {
   id: string;
@@ -101,27 +118,9 @@ export interface UploadedSatelliteFile {
   lastModified: number;
   status: UploadStatus;
   progressPercent: number;
-  previewUrl?: string;
-  processedResultUrl?: string;
-  stats?: {
-    cloudCoverInitial: number; // %
-    cloudCoverCleaned: number; // %
-    originalResolution: string; // e.g. "7km x 3.5km"
-    downscaledResolution: string; // e.g. "1km x 1km"
-    meanNO2: number; // legacy alias or primary mean
-    peakNO2: number; // legacy alias or primary peak
-    pollutant?: string;
-    pollutantName?: string;
-    units?: string;
-    meanValue?: number;
-    peakValue?: number;
-    processingDurationSec: number;
-    r2Quality?: number;
-    validationRmse?: number;
-    rawValues?: number[];
-    cleanedValues?: number[];
-    isCloudMask?: boolean[];
-  };
+  result?: UploadResult;
+  /** Seconds from sending the file to its result. */
+  seconds?: number;
   _file?: File;
   error?: string;
 }

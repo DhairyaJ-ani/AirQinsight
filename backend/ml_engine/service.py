@@ -10,6 +10,7 @@ so repeated requests for the same area and dates return immediately.
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 import logging
@@ -70,12 +71,10 @@ def _product(day: pd.Timestamp) -> str:
     return "OFFL" if (pd.Timestamp.today().normalize() - day).days > OFFL_LAG_DAYS else "NRTI"
 
 
+@functools.lru_cache(maxsize=1)
 def _model_tag() -> str:
-    """Fingerprint of the shipped surface model's content. Its modification time differs on every computer, so using
-    that in the cache key made the stored runs impossible to find after a fresh clone."""
-    if not PRETRAINED_SURFACE_MODEL.exists():
-        return ""
-    return hashlib.sha1(PRETRAINED_SURFACE_MODEL.read_bytes()).hexdigest()[:12]
+    """The model's contents, not its file time, so that a stored run is found on every computer."""
+    return hashlib.sha1(PRETRAINED_SURFACE_MODEL.read_bytes()).hexdigest() if PRETRAINED_SURFACE_MODEL.exists() else ""
 
 
 def _run_dir(bbox: tuple[float, float, float, float], day: pd.Timestamp, source: str = "gee",

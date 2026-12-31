@@ -1,10 +1,11 @@
-"""XGBoost + LightGBM forecast of NO2 at CPCB stations, 1 / 2 / 3 / 6 hours after their latest hourly reading.
+"""XGBoost + LightGBM forecast of NO2 and PM2.5 at CPCB stations, 1 to 24 hours after their latest hourly reading.
 
-Same readings, stations, test days and output as station_convlstm.py, which it beats in both cities. The two models
+For NO2: same readings, stations, test days and output as station_convlstm.py, which it beats in both cities. The two models
 predict the change from the latest reading and are averaged; only what is known in real time goes in.
 
     python -m ml_engine.forecasting.station_trees train --city mumbai   # needs cache/hindcast/<city>
     python -m ml_engine.forecasting.station_trees predict --city mumbai # live CPCB readings -> JSON
+    ... download / train / predict --city mumbai --pollutant pm25   # the same for PM2.5; pollutants without a trained model give the readings only
 
 Do not import torch here: its libomp and those of xgboost / lightgbm crash together on macOS.
 """
@@ -20,10 +21,11 @@ import joblib
 import numpy as np
 import pandas as pd
 
-from .station_convlstm import (HISTORY_H, HORIZONS_H, MIN_STATIONS, MODEL_DIR, TEST_FROM, TRAIN_UNTIL, fetch_recent,
+from .station_convlstm import (HISTORY_H, MIN_STATIONS, MODEL_DIR, TEST_FROM, TRAIN_UNTIL, fetch_recent,
                                forecast, load_history)
 
 NAME = "XGBoost + LightGBM"
+HORIZONS_H = (1, 2, 3, 6, 9, 12, 18, 24)  # readings can arrive 10 h late, so the ConvLSTM's 6 h are not always enough
 WEEK_H = 168  # the features look back one week
 RANGE = 0.8  # share of the readings that should fall inside the given range
 
@@ -31,9 +33,11 @@ RANGE = 0.8  # share of the readings that should fall inside the given range
 class StationTrees:
     """``stations``: lat, lon, mean (training-period mean, ug/m3), indexed by sensor id."""
 
-    history_h = WEEK_H + 1  # hours of readings that a forecast needs
+    horizons = HORIZONS_H
 
-    def __init__(self, stations: pd.DataFrame, models: list | None = None, hourly: np.ndarray | None = None):
+    def __init__(self, stations: pd.DataFrame, models: list | None = None, hourly: np.ndarray | None = None, weekly: bool = True):
+        self.weekly = weekly  # False: a model trained before the features of the last week were added
+        self.history_h = WEEK_H + 1 if weekly else HISTORY_H  # hours of readings that a forecast needs
         self.stations, self.models = stations, models or []  # one (xgboost, lightgbm) pair per horizon
         self.hourly = np.zeros((24, len(stations)), np.float32) if hourly is None else hourly  # usual NO2 of the hour minus the mean
         lat, lon = stations["lat"].to_numpy(), stations["lon"].to_numpy()
@@ -56,7 +60,8 @@ class StationTrees:
                    *day, near[0], near[1], near[3], near[before],
                    city[0], city[0] - city[1], city[0] - city[3], city[before], city[before] - city[oldest], *clock,
                    *(self.stations[c].to_numpy()[None] for c in ("mean", "lat", "lon"))]
-        columns += self._week(readings, hours, at, horizon)
+        if self.weekly:
+            columns += self._week(readings, hours, at, horizon)
         return np.stack([np.broadcast_to(c, now.shape) for c in columns], -1).astype(np.float32)
 
     def _week(self, readings, hours, at, horizon) -> list[np.ndarray]:
@@ -94,7 +99,7 @@ def usual_hours(training: np.ndarray, hours: np.ndarray) -> np.ndarray:
 def save(model: StationTrees, info: dict, path: Path) -> None:
     """In the libraries' own formats. Pickled boosters from another computer failed with "input stream corrupted"."""
     pairs = [(bytes(x.get_booster().save_raw("ubj")), g.booster_.model_to_string()) for x, g in model.models]
-    joblib.dump({"stations": model.stations, "hourly": model.hourly, "boosters": pairs, "info": info}, path, compress=3)
+    joblib.dump({"stations": model.stations, "hourly": model.hourly, "weekly": model.weekly, "boosters": pairs, "info": info}, path, compress=3)
 
 
 def load(path: Path) -> tuple[StationTrees, dict]:
@@ -106,19 +111,81 @@ def load(path: Path) -> tuple[StationTrees, dict]:
         booster = xgb.XGBRegressor()
         booster.load_model(bytearray(raw))
         pairs.append((booster, lgb.Booster(model_str=text)))
-    return StationTrees(saved["stations"], pairs, saved["hourly"]), saved["info"]
+    return StationTrees(saved["stations"], pairs, saved["hourly"], saved["weekly"]), saved["info"]
 
 
-def model_path(city: str) -> Path:
-    return MODEL_DIR / f"station_trees_{city}.joblib"
+HIGHEST = {"no2": 500, "pm25": 984, "pm10": 984, "so2": 500, "o3": 500, "co": 20000}  # ug/m3; 985 is what a stuck CPCB dust monitor sends
 
 
-def train(city: str) -> None:
+class ReadingsOnly:
+    """Stations of a pollutant without a trained forecast."""
+
+    horizons = ()
+
+    def __init__(self, stations: pd.DataFrame):
+        self.stations = stations
+
+    def predict(self, readings, hours, at):
+        return np.empty((len(at), 0, readings.shape[1]))
+
+
+def live_sensors(client, city: str, pollutant: str, since: str) -> pd.DataFrame:
+    """CPCB sensors of ``city`` that have reported ``pollutant`` since that day: sensor_id, name, lat, lon, first (their first day)."""
+    from .hindcast_data import CITY_BBOX
+
+    places = client.get("/locations", {"bbox": ",".join(map(str, CITY_BBOX[city])), "limit": 1000})["results"]
+    day = lambda p, key: ((p.get(key) or {}).get("local") or "")[:10]  # noqa: E731
+    return pd.DataFrame([(s["id"], p["name"], p["coordinates"]["latitude"], p["coordinates"]["longitude"], day(p, "datetimeFirst"))
+                         for p in places if p["provider"]["name"] == "CPCB" and day(p, "datetimeLast") >= since
+                         for s in p["sensors"] if s["parameter"]["name"] == pollutant and s["parameter"]["units"] == "µg/m³"],
+                        columns=["sensor_id", "name", "lat", "lon", "first"])
+
+
+def live_readings(city: str, pollutant: str, now: pd.Timestamp) -> tuple[ReadingsOnly, pd.DataFrame]:
+    """The CPCB stations of ``city`` that report ``pollutant`` now, and their last two days."""
+    from ..ingestion.openaq import OpenAQClient
+
+    stations = live_sensors(OpenAQClient(), city, pollutant, str((now - pd.Timedelta(days=2)).date())).set_index("sensor_id")
+    readings = fetch_recent(stations.index, now, HIGHEST[pollutant])
+    readings = readings.loc[:, readings.std() > 0]  # a sensor stuck on one value
+    return ReadingsOnly(stations.loc[readings.columns]), readings
+
+
+def download(city: str, pollutant: str, now: pd.Timestamp) -> None:
+    """History since February 2025 for ``train``, one file per sensor and quarter: an interrupted run resumes.
+    OpenAQ allows 60 requests a minute, so a city takes 10 to 20 minutes."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from ..ingestion.openaq import OpenAQClient, _fetch_hours_range
+
+    client, out = OpenAQClient(parallel=4), Path("cache/hindcast") / city / f"openaq_{pollutant}"
+    out.mkdir(parents=True, exist_ok=True)
+    sensors = live_sensors(client, city, pollutant, str((now - pd.Timedelta(days=30)).date()))
+    sensors.to_csv(out / "sensors.csv", index=False)
+
+    def fetch(job):
+        sensor, start = job
+        end = min(start + pd.DateOffset(months=3) - pd.Timedelta(days=1), now - pd.Timedelta(days=1))
+        path = out / f"sensor_{sensor.sensor_id}_{start.date()}_{end.date()}.csv.gz"
+        if sensor.first <= str(end.date()) and not path.exists():
+            hours = _fetch_hours_range(client, sensor.sensor_id, str(start.date()), str(end.date()))
+            hours.rename(columns={"no2": pollutant}).to_csv(path, index=False)
+
+    quarters = pd.date_range("2025-02-01", now - pd.Timedelta(days=1), freq="QS-FEB")
+    with ThreadPoolExecutor(client.parallel) as pool:
+        list(pool.map(fetch, [(s, q) for s in sensors.itertuples() for q in quarters]))
+
+
+def model_path(city: str, pollutant: str = "no2") -> Path:
+    return MODEL_DIR / f"station_trees_{city}{'' if pollutant == 'no2' else '_' + pollutant}.joblib"
+
+
+def train(city: str, pollutant: str = "no2") -> None:
     """Same split as station_convlstm.train: every sixth week of the training period stops the training, the test is unseen."""
     import lightgbm as lgb
     import xgboost as xgb
 
-    readings, stations = load_history(Path("cache/hindcast") / city)
+    readings, stations = load_history(Path("cache/hindcast") / city, pollutant, HIGHEST[pollutant])
     values, hours = readings.to_numpy(np.float32), readings.index.hour.to_numpy()
     usable = np.flatnonzero((np.isfinite(values).sum(1) >= MIN_STATIONS) & (np.arange(len(values)) >= WEEK_H)
                             & (np.arange(len(values)) + max(HORIZONS_H) < len(values)))
@@ -151,28 +218,37 @@ def train(city: str) -> None:
     miss = lambda pred, at, k, h: np.abs(pred[:, k] - values[at + h]) / (10 + pred[:, k])  # noqa: E731
     spread = [round(float(np.nanquantile(miss(pred_val, val_at, k, h), RANGE)), 3) for k, h in enumerate(HORIZONS_H)]
     inside = [miss(pred_test, test, k, h) for k, h in enumerate(HORIZONS_H)]
-    info = {"city": city, "model": NAME, "horizons_h": list(HORIZONS_H), "trained_until": TRAIN_UNTIL,
+    info = {"city": city, "pollutant": pollutant, "model": NAME, "horizons_h": list(HORIZONS_H), "trained_until": TRAIN_UNTIL,
             "test_from": str(readings.index[test[0]].date()), "test_to": str(readings.index[test[-1]].date()),
             "rmse_validation": rmse(pred_val, val_at),
             "rmse": rmse(pred_test, test),
             "rmse_last_reading": rmse(np.repeat(values[test][:, None], len(HORIZONS_H), 1), test),
             "spread": spread, "inside_range": [round(float((m[np.isfinite(m)] <= s).mean()), 3) for m, s in zip(inside, spread)]}
-    save(model, info, model_path(city))
-    np.savez(Path("cache/hindcast") / city / "station_trees_test.npz", pred=pred_test, at=readings.index[test].to_numpy(),
+    save(model, info, model_path(city, pollutant))
+    np.savez(Path("cache/hindcast") / city / f"station_trees_test_{pollutant}.npz", pred=pred_test, at=readings.index[test].to_numpy(),
              pred_val=pred_val, at_val=readings.index[val_at].to_numpy(), sensors=readings.columns)
     print(json.dumps(info), flush=True)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=["train", "predict"])
+    parser.add_argument("command", choices=["download", "train", "predict"])
     parser.add_argument("--city", required=True)
+    parser.add_argument("--pollutant", default="no2", choices=list(HIGHEST))
     args = parser.parse_args()
-    if args.command == "train":
-        return train(args.city)
-    model, info = load(model_path(args.city))
     now = pd.Timestamp.now(tz="Asia/Kolkata").tz_localize(None)
-    print(json.dumps(forecast(model, info, fetch_recent(model.stations.index, now, days=8))))
+    if args.command == "download":
+        return download(args.city, args.pollutant, now)
+    if args.command == "train":
+        return train(args.city, args.pollutant)
+    path = model_path(args.city, args.pollutant)
+    if not path.exists():
+        model, readings = live_readings(args.city, args.pollutant, now)
+        print(json.dumps(forecast(model, {"model": "CPCB readings"}, readings)))
+        return
+    model, info = load(path)
+    days = model.history_h // 24 + 2
+    print(json.dumps(forecast(model, info, fetch_recent(model.stations.index, now, HIGHEST[args.pollutant], days))))
 
 
 if __name__ == "__main__":

@@ -14,7 +14,7 @@ import { supabase } from '@/lib/supabase';
 const USE_STUB_DATA = false;
 
 // ─── Constants ───────────────────────────────────────────────────────────────
-const API_BASE = 'http://localhost:8000';
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
 /** AQI-style NO₂ color scale matching the existing UI */
 const NO2_SCALE = chroma

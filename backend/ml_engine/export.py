@@ -23,7 +23,7 @@ warnings.filterwarnings("ignore", category=PendingDeprecationWarning, module="ri
 # SRS section 3.3 NO2 regulatory scale (ug/m^3).
 HAZARD_BANDS = [
     {"code": 1, "category": "Normal", "color": "#2e7d32", "min": 0.0, "max": 40.0,
-     "advice": "Air quality is satisfactory."},
+     "advice": "Below the CPCB daily limit (80); above 25 it exceeds the WHO guideline."},
     {"code": 2, "category": "Moderate", "color": "#f9a825", "min": 40.0, "max": 80.0,
      "advice": "Acceptable; sensitive individuals take caution."},
     {"code": 3, "category": "Unhealthy", "color": "#ef6c00", "min": 80.0, "max": 180.0,
@@ -65,6 +65,8 @@ def to_netcdf(obj: xr.Dataset | xr.DataArray, path: str | Path, crs: str = DEFAU
     path.parent.mkdir(parents=True, exist_ok=True)
     ds = obj.to_dataset() if isinstance(obj, xr.DataArray) else obj
     ds = ds.rio.write_crs(crs, inplace=False)
+    ds.attrs = {"title": "AirQ Insight model run", "source_data": "Contains modified Copernicus Sentinel-5P data and ERA5-Land",
+                "accuracy": "see DATASET_CARD.md", **ds.attrs}
     encoding = {v: {"zlib": True, "complevel": 4} for v in ds.data_vars if ds[v].dtype.kind in "fiu"}
     ds.to_netcdf(path, engine="h5netcdf", encoding=encoding)
     return path

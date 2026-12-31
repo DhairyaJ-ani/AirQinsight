@@ -32,15 +32,15 @@ def _yesterday() -> str:
 
 
 def live_city(state: AgentState) -> str | None:
-    """The city whose live station forecast answers a forecast question; None for a past day, another pollutant or
-    a place without one."""
+    """The city whose live station forecast answers a forecast question; None for a past day or a
+    place without one."""
     from app.agent.parser import _detect_date
     from app.agent.tools import _bbox_parts
     from app.services.station_forecast_service import covered_city
 
     asked = _detect_date(state.get("user_query", ""))  # not the session's date, which may be an earlier question's
     past = asked and asked < _yesterday()
-    if past or not state.get("bbox") or (state.get("pollutant") or "no2").lower() != "no2":
+    if past or not state.get("bbox"):
         return None
     west, south, east, north = _bbox_parts(state["bbox"])
     return covered_city((south + north) / 2, (west + east) / 2)
@@ -72,6 +72,18 @@ def validate_fields(state: AgentState) -> AgentState:
                     state["lon"] = meta["lon"]
                 break
 
+    from app.agent.places import PLACES
+    from app.services import upload_data
+
+    in_mumbai = state.get("location") in ("Mumbai", *PLACES)
+    if intent == "hotspot" and in_mumbai:  # the stored day's analysis lists them
+        intent = "analysis"
+        state = {**state, "intent": intent, "requested_tasks": ["analysis"]}
+    assumed = False
+    if in_mumbai and intent in ("analysis", "downscale", "report") and not state.get("observation_date") \
+            and (day := upload_data.default_date()):
+        state, assumed = {**state, "observation_date": day}, True  # the answer says so
+
     tasks = state.get("requested_tasks") or [] if intent == "multi_task" else [intent]
     live = "forecast" in tasks and live_city(state)  # starts from the latest readings, so it needs no date
     required = list(dict.fromkeys(f for t in tasks for f in REQUIRED_FIELDS.get(t, [])
@@ -81,7 +93,7 @@ def validate_fields(state: AgentState) -> AgentState:
     if too_recent:
         missing = [*missing, "observation_date"]  # the satellite map of today or later does not exist yet
 
-    updates: dict = {"missing_fields": missing}
+    updates: dict = {"missing_fields": missing, "date_assumed": assumed}
 
     if missing:
         labels = [FIELD_LABELS.get(f, f) for f in missing]

@@ -66,6 +66,14 @@ def test_ensemble_prediction_mock_features():
 # 2. SHAP Consistency & Explainability Tests
 # ─────────────────────────────────────────────────────────────────────────────
 
+def test_only_known_no2_sectors_change_the_simulated_map():
+    field, still = np.full((20, 20), 60.0, np.float32), np.zeros((20, 20), np.float32)
+    field[:5] = 20.0  # clean background
+    peak = lambda **cut: float(ScenarioSimulator().run_scenario(field, still, still, SimulationScenario(**cut))[1].max())  # noqa: E731
+    assert peak(construction_emission_factor=0.0) == peak()  # dust, no NO2 in the inventory
+    assert peak() > peak(traffic_emission_factor=0.0) > peak(power_plant_emission_factor=0.0) > 20.0
+
+
 def test_shap_relative_contributions():
     """Verify relative percentage calculation sums to 100% and top attribution matches."""
     shap_vals = [4.1, -2.8, 1.7, -0.9]
@@ -165,8 +173,9 @@ def test_simulator_runner_emission_increase_compliance():
 # ─────────────────────────────────────────────────────────────────────────────
 
 @pytest.mark.asyncio
-async def test_langgraph_specialist_orchestration():
+async def test_langgraph_specialist_orchestration(monkeypatch):
     """Test full LangGraph run produces ensemble, xai, and simulator cards."""
+    monkeypatch.setenv("ML_ENGINE_OFFLINE", "true")  # stored runs only: a test must not start a model run
     graph = get_graph()
     assert "ensemble_confidence_node" in graph.nodes
     assert "xai_agent" in graph.nodes
@@ -178,7 +187,7 @@ async def test_langgraph_specialist_orchestration():
         extra_state={
             "location": "Mumbai, Maharashtra",
             "bbox": "72.77,18.88,73.12,19.32",
-            "observation_date": "2026-03-20",
+            "observation_date": "2025-11-05",
         },
     )
 

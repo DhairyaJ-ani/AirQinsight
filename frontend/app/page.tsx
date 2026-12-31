@@ -24,6 +24,7 @@ interface PointForecast {
   /** Fully cloudy day without a model estimate, or the request failed: the fields below are missing. */
   no_data?: boolean;
   estimated: boolean;
+  dataset_id: string;
   value: number;
   horizons: { hours: number; no2?: number; value?: number; confidence: number }[];
   wind: { speed: number; deg: number; direction: string; assumed: boolean };
@@ -86,7 +87,7 @@ export default function HomePage() {
       .then((data) => {
         if (!cancelled && Array.isArray(data?.dates) && data.dates.length > 0) {
           setAvailableDates(data.dates);
-          setSelectedDate((current) => (current && data.dates.includes(current) ? current : data.dates[0]));
+          setSelectedDate((current) => (current && data.dates.includes(current) ? current : data.default_date));
         }
       })
       .catch((err) => console.warn('Could not load uploaded dates:', err))
@@ -122,7 +123,7 @@ export default function HomePage() {
 
   // Keep trendData updated when selectedPollutant changes
   useEffect(() => {
-    if (!selectedCoords) return;
+    if (!selectedCoords || activeSource) return; // a site's panel is open in its place
     setTrendData(calculateAttribution(selectedCoords[0], selectedCoords[1], selectedLocationName, selectedPollutant));
   }, [selectedPollutant]);
 
@@ -154,6 +155,7 @@ export default function HomePage() {
       windVector: { speed: pf.wind.speed, direction: `${pf.wind.direction} (${pf.wind.deg}°)`, deg: pf.wind.deg, assumed: pf.wind.assumed },
       regulatoryCompliance: complianceOf(current, selectedPollutant),
       estimated: pf.estimated,
+      datasetId: pf.dataset_id,
       dataStatus: 'ok',
     };
   }, [trendData, pointForecast, pointKey, datesReady, selectedPollutant]);
@@ -178,6 +180,7 @@ export default function HomePage() {
     );
     const name = region?.name || 'Selected Benchmark Region';
     setSelectedLocationName(name);
+    setActiveSource(null);
     setTrendData(calculateAttribution(coords[0], coords[1], name, selectedPollutant));
   };
 
@@ -187,6 +190,7 @@ export default function HomePage() {
     setMapZoom(14); // Fixed locality level
     setSelectedCoords(coords);
     setSelectedLocationName(name);
+    setActiveSource(null);
     setTrendData(calculateAttribution(coords[0], coords[1], name, selectedPollutant));
   };
 
@@ -196,6 +200,7 @@ export default function HomePage() {
     setMapCenter(coords);
     const customName = `Pinpoint (${coords[0].toFixed(3)}°N, ${coords[1].toFixed(3)}°E)`;
     setSelectedLocationName(customName);
+    setActiveSource(null);
     setTrendData(calculateAttribution(coords[0], coords[1], customName, selectedPollutant));
   };
 
@@ -214,7 +219,7 @@ export default function HomePage() {
       {/* Main Map Canvas Area */}
       <main className="relative flex-1 h-full w-full overflow-hidden">
         {/* Floating Top Bar: Immediately to the right of the left slider at the top */}
-        <div className="absolute top-4 left-4 z-30 flex items-center gap-2.5">
+        <div className={`absolute top-4 left-4 z-30 flex flex-wrap items-center gap-2.5 pointer-events-none [&>*]:pointer-events-auto ${isAuthenticated ? 'right-64' : 'right-32'}`}>
           {/* AI Bot Agent Icon - outside the left slider, to its right at the top */}
           <button
             id="ai-agent-bot-icon"
@@ -344,18 +349,22 @@ export default function HomePage() {
           mapTypeId={mapTypeId}
           selectedDate={datesReady ? selectedDate || undefined : ''}
           selectedPollutant={selectedPollutant}
-          onSelectSource={(source) => setActiveSource(source)}
+          onSelectSource={(source) => {
+            setActiveSource(source);
+            setTrendData(null); // one panel at a time
+          }}
         />
 
         {/* Floating Emission Source Assessment Popup */}
         {activeSource && (
           <SourcePopup
+            // a fresh panel per question, so a late answer never shows under another site's name
+            key={`${activeSource.id}|${activeSource.coordinates}|${selectedPollutant}|${selectedDate}`}
             sourceId={activeSource.id || null}
             sourceName={activeSource.name}
             sourceCategory={activeSource.category}
             sourceLat={activeSource.coordinates[0]}
             sourceLon={activeSource.coordinates[1]}
-            emissionFactor={activeSource.emissionFactor}
             sourceDetails={activeSource.details}
             selectedPollutant={selectedPollutant}
             selectedDate={selectedDate || '2025-11-05'}

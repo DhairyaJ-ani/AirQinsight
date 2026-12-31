@@ -42,6 +42,7 @@ async def generate_report(
         use_ai=body.use_ai,
         city=body.city,
         data_source=body.data_source,
+        focus=body.focus,
     )
 
 

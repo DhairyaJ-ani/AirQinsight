@@ -1,5 +1,7 @@
 # Mumbai satellite NO₂ — daily GeoTIFFs, 1 Nov – 31 Dec 2025
 
+The subfolder `2026/` has the same product for 1 Nov – 20 Dec 2026 (50 files) with its own model run.
+
 Real Sentinel-5P satellite NO₂ over Mumbai, one GeoTIFF per day (61 files). This is the input the
 ML engine turns into 250 m ground-level NO₂ maps.
 

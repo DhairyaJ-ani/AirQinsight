@@ -7,37 +7,25 @@ from unittest.mock import MagicMock, patch
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.asyncio
-async def test_pinpoint_success(auth_client):
-    """Authenticated request returns a valid PinpointResponse with 3 sources."""
-    mock_supabase = MagicMock()
-    (
-        mock_supabase.table.return_value.select.return_value.execute.return_value.data
-    ) = [
-        {"name": "Steel Factory A", "category": "FACTORY"},
-        {"name": "Highway NH-48", "category": "TRAFFIC_CORRIDOR"},
-        {"name": "Coal Plant B", "category": "POWER_PLANT"},
-    ]
+SITES = {"points": [
+    {"name": "Far Works", "category": "FACTORY", "coordinates": [19.10, 72.87]},
+    {"name": "Near Works", "category": "FACTORY", "coordinates": [19.08, 72.87]},
+    {"name": "Outside Plant", "category": "POWER_PLANT", "coordinates": [19.30, 72.87]},
+]}
 
-    with patch("app.services.activity_service.log_activity"):
-        with patch("app.api.v1.analyze.router.get_supabase", return_value=mock_supabase):
+
+@pytest.mark.asyncio
+async def test_pinpoint_lists_real_sites_nearest_first(auth_client):
+    with patch("app.services.pois_service.get_pois", return_value=SITES):
+        with patch("app.api.v1.analyze.router.get_supabase", return_value=MagicMock()):
             response = await auth_client.post(
-                "/api/v1/analyze/pinpoint",
-                json={"lat": 19.07, "lon": 72.87, "radius_km": 5.0},
+                "/api/v1/analyze/pinpoint", json={"lat": 19.07, "lon": 72.87, "radius_km": 5.0}
             )
 
     assert response.status_code == 200
     data = response.json()
-    assert data["location"]["lat"] == 19.07
-    assert data["location"]["lon"] == 72.87
-    assert data["radius_km"] == 5.0
-    assert len(data["sources"]) == 3
-    for source in data["sources"]:
-        assert "name" in source
-        assert "category" in source
-        assert 0.0 < source["attribution_weight"] <= 1.0
-        assert source["distance_km"] > 0
-    assert "NO" in data["summary"] or "emission" in data["summary"].lower()
+    assert [(s["name"], s["distance_km"]) for s in data["sources"]] == [("Near Works", 1.1), ("Far Works", 3.3)]
+    assert "%" not in data["summary"] and "attribution_weight" not in data["sources"][0]
 
 
 # ---------------------------------------------------------------------------
@@ -48,11 +36,8 @@ async def test_pinpoint_success(auth_client):
 @pytest.mark.asyncio
 async def test_pinpoint_default_radius(auth_client):
     """Request without radius_km uses the default value of 5.0."""
-    mock_supabase = MagicMock()
-    mock_supabase.table.return_value.select.return_value.execute.return_value.data = []
-
-    with patch("app.services.activity_service.log_activity"):
-        with patch("app.api.v1.analyze.router.get_supabase", return_value=mock_supabase):
+    with patch("app.services.pois_service.get_pois", return_value={"points": []}):
+        with patch("app.api.v1.analyze.router.get_supabase", return_value=MagicMock()):
             response = await auth_client.post(
                 "/api/v1/analyze/pinpoint",
                 json={"lat": 28.61, "lon": 77.20},
@@ -60,6 +45,7 @@ async def test_pinpoint_default_radius(auth_client):
 
     assert response.status_code == 200
     assert response.json()["radius_km"] == 5.0
+    assert response.json()["sources"] == []
 
 
 # ---------------------------------------------------------------------------

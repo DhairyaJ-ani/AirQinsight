@@ -189,19 +189,19 @@ STATUS = {
 }
 STATUS_DESC = {
     "en": {
-        "normal": f"{NO2} across the area is within the national 24-hour standard.",
+        "normal": f"On the map, {NO2} is below the national 24-hour standard. The map alone cannot confirm that the air met it.",
         "elevated": f"{NO2} is above the Normal band, or exceeds the standard in parts of the area.",
         "critical": f"The area-average {NO2} exceeds the national 24-hour standard of 80 {UG}.",
         "critical_spike": f"The area-average {NO2} is in the Hazardous band (above 180 {UG}).",
     },
     "hi": {
-        "normal": f"पूरे क्षेत्र में {NO2} राष्ट्रीय 24-घंटे के मानक के भीतर है।",
+        "normal": f"नक्शे पर {NO2} राष्ट्रीय 24-घंटे के मानक से नीचे है। केवल नक्शे से यह पक्का नहीं होता कि हवा मानक के भीतर थी।",
         "elevated": f"{NO2} सामान्य श्रेणी से ऊपर है, या क्षेत्र के कुछ हिस्सों में मानक से अधिक है।",
         "critical": f"क्षेत्र का औसत {NO2} राष्ट्रीय 24-घंटे के मानक 80 {UG} से अधिक है।",
         "critical_spike": f"क्षेत्र का औसत {NO2} खतरनाक श्रेणी (180 {UG} से अधिक) में है।",
     },
     "mr": {
-        "normal": f"संपूर्ण क्षेत्रात {NO2} राष्ट्रीय 24-तासांच्या मानकाच्या आत आहे.",
+        "normal": f"नकाशावर {NO2} राष्ट्रीय 24-तासांच्या मानकापेक्षा कमी आहे. फक्त नकाशावरून हवा मानकात होती याची खात्री होत नाही.",
         "elevated": f"{NO2} सामान्य श्रेणीपेक्षा जास्त आहे, किंवा क्षेत्राच्या काही भागांत मानकापेक्षा अधिक आहे.",
         "critical": f"क्षेत्राची सरासरी {NO2} राष्ट्रीय 24-तासांच्या 80 {UG} मानकापेक्षा जास्त आहे.",
         "critical_spike": f"क्षेत्राची सरासरी {NO2} धोकादायक श्रेणीत (180 {UG} पेक्षा जास्त) आहे.",
@@ -213,13 +213,13 @@ BAND = {
     "mr": {"normal": "सामान्य", "moderate": "मध्यम", "unhealthy": "आरोग्यास अपायकारक", "hazardous": "धोकादायक"},
 }
 BAND_ADVICE = {  # SRS section 3.3 guidance
-    "en": {"normal": "Air quality is satisfactory.", "moderate": "Acceptable; sensitive individuals should take caution.",
+    "en": {"normal": "Below the CPCB daily limit of 80 on the map, which can miss high readings; WHO's guideline is 25.", "moderate": "Acceptable; sensitive individuals should take caution.",
            "unhealthy": "Prolonged exposure causes respiratory discomfort.",
            "hazardous": "Trigger industrial and traffic reduction alerts."},
-    "hi": {"normal": "वायु गुणवत्ता संतोषजनक है।", "moderate": "स्वीकार्य; संवेदनशील लोगों को सावधानी बरतनी चाहिए।",
+    "hi": {"normal": "नक्शे पर CPCB की दैनिक सीमा 80 से नीचे; नक्शा ऊँची रीडिंग चूक सकता है। WHO का दिशानिर्देश 25 है।", "moderate": "स्वीकार्य; संवेदनशील लोगों को सावधानी बरतनी चाहिए।",
            "unhealthy": "लंबे समय तक संपर्क में रहने से साँस लेने में तकलीफ़ होती है।",
            "hazardous": "औद्योगिक और यातायात कटौती की चेतावनी जारी करें।"},
-    "mr": {"normal": "हवेची गुणवत्ता समाधानकारक आहे.", "moderate": "स्वीकारार्ह; संवेदनशील व्यक्तींनी काळजी घ्यावी.",
+    "mr": {"normal": "नकाशावर CPCB च्या दैनिक मर्यादेपेक्षा (80) कमी; नकाशा जास्त रीडिंग चुकवू शकतो. WHO ची मार्गदर्शक पातळी 25 आहे.", "moderate": "स्वीकारार्ह; संवेदनशील व्यक्तींनी काळजी घ्यावी.",
            "unhealthy": "दीर्घकाळ संपर्कामुळे श्वसनास त्रास होतो.",
            "hazardous": "औद्योगिक व वाहतूक कपात इशारे जारी करा."},
 }
@@ -320,14 +320,14 @@ TREND = {
            "r2_low": "या कालावधीत दैनंदिन चढ-उतार हवामान घटकांमुळे स्पष्ट होत नाहीत."},
 }
 FORECAST = {
-    "en": {"no_exceedance": "No exceedance of the 80 {ug} standard is expected in the next 24 hours.",
+    "en": {"no_exceedance": "The map's forecast stays below the 80 {ug} standard for the next 24 hours; it can miss peaks at single stations.",
            "exceedance_expected": "Alert: {no2} is expected to exceed 80 {ug} over {share}% of the area within {h} hours.",
            "persisting": "Alert: the exceedance is expected to persist through the next 24 hours ({share}% of the area "
                          "at +24 h).",
            "localized_peak": "Localized peaks above 80 {ug} are possible within {h} hours near {place}.",
            "improving": "Conditions are expected to improve: the area above the standard falls to {share}% by +24 h.",
            "wind": "Wind: {speed} m/s from the {dir}. The forecast assumes today's wind persists and is indicative."},
-    "hi": {"no_exceedance": "अगले 24 घंटों में 80 {ug} मानक से अधिक होने की संभावना नहीं है।",
+    "hi": {"no_exceedance": "नक्शे का पूर्वानुमान अगले 24 घंटों में 80 {ug} मानक से नीचे है; किसी एक स्टेशन की ऊँची रीडिंग इससे छूट सकती है।",
            "exceedance_expected": "चेतावनी: {h} घंटों के भीतर क्षेत्र के {share}% हिस्से में {no2} के 80 {ug} से अधिक होने "
                                   "की संभावना है।",
            "persisting": "चेतावनी: मानक से अधिकता अगले 24 घंटों तक बनी रहने की संभावना है (+24 घंटे पर क्षेत्र का "
@@ -335,7 +335,7 @@ FORECAST = {
            "localized_peak": "{h} घंटों के भीतर {place} के पास 80 {ug} से ऊपर स्थानीय उच्च स्तर संभव हैं।",
            "improving": "स्थिति में सुधार की संभावना है: +24 घंटे तक मानक से ऊपर का क्षेत्र घटकर {share}% रह जाएगा।",
            "wind": "हवा: {dir} दिशा से {speed} मी./से.। यह पूर्वानुमान मानता है कि आज की हवा बनी रहेगी, और यह संकेतात्मक है।"},
-    "mr": {"no_exceedance": "पुढील 24 तासांत 80 {ug} मानक ओलांडले जाण्याची शक्यता नाही.",
+    "mr": {"no_exceedance": "नकाशाचा अंदाज पुढील 24 तासांत 80 {ug} मानकाखाली आहे; एखाद्या स्टेशनची जास्त रीडिंग त्यातून सुटू शकते.",
            "exceedance_expected": "इशारा: {h} तासांच्या आत क्षेत्राच्या {share}% भागात {no2} 80 {ug} पेक्षा जास्त होण्याची "
                                   "शक्यता आहे.",
            "persisting": "इशारा: मानकापेक्षा जास्त पातळी पुढील 24 तास कायम राहण्याची शक्यता आहे (+24 तासांवर क्षेत्राचा "
@@ -354,7 +354,7 @@ RISK = {
 }
 RECOMMENDATIONS = {
     "en": {
-        "normal": ["Continue routine monitoring; no special measures are required.",
+        "normal": ["Check a CPCB station or measure on site before calling the area safe.",
                    "Use this period as a baseline for comparing future changes.",
                    "Keep traffic and industrial emission controls in place."],
         "elevated": ["Advise sensitive groups to limit prolonged outdoor exertion near busy roads.",
@@ -373,7 +373,7 @@ RECOMMENDATIONS = {
         "forecast": "Prepare advisories now: an exceedance is forecast within {h} hours.",
     },
     "hi": {
-        "normal": ["नियमित निगरानी जारी रखें; किसी विशेष उपाय की आवश्यकता नहीं है।",
+        "normal": ["इलाके को सुरक्षित कहने से पहले CPCB स्टेशन देखें या मौके पर मापें।",
                    "भविष्य के बदलावों की तुलना के लिए इस अवधि को आधार के रूप में उपयोग करें।",
                    "यातायात और औद्योगिक उत्सर्जन नियंत्रण लागू रखें।"],
         "elevated": ["संवेदनशील समूहों को व्यस्त सड़कों के पास लंबे समय तक बाहर परिश्रम सीमित करने की सलाह दें।",
@@ -392,7 +392,7 @@ RECOMMENDATIONS = {
         "forecast": "अभी से परामर्श तैयार रखें: {h} घंटों के भीतर मानक से अधिकता का पूर्वानुमान है।",
     },
     "mr": {
-        "normal": ["नियमित देखरेख सुरू ठेवा; कोणत्याही विशेष उपायांची गरज नाही.",
+        "normal": ["भाग सुरक्षित म्हणण्यापूर्वी CPCB केंद्र पहा किंवा प्रत्यक्ष मोजा.",
                    "भविष्यातील बदलांची तुलना करण्यासाठी हा कालावधी आधाररेषा म्हणून वापरा.",
                    "वाहतूक व औद्योगिक उत्सर्जन नियंत्रणे लागू ठेवा."],
         "elevated": ["संवेदनशील गटांना गर्दीच्या रस्त्यांजवळ दीर्घकाळ बाहेर श्रम टाळण्याचा सल्ला द्या.",
@@ -412,21 +412,21 @@ RECOMMENDATIONS = {
     },
 }
 METHOD = {
-    "en": "Maps are produced by the {no2} ML engine from Sentinel-5P satellite data (cloud gaps filled by a Random "
-          "Forest, downscaled to about {res} m with {downscaler}) and converted to ground-level concentrations by a model "
+    "en": "Maps are produced by the {no2} ML engine from Sentinel-5P satellite data (cloud gaps filled by space-time "
+          "kriging, downscaled to about {res} m with {downscaler}) and converted to ground-level concentrations by a model "
           "trained on 212 CPCB stations in 115 cities. On cities it never saw, this model explains about {r2}% of the "
           "variation, with a typical error of ±{rmse} {ug} for a single day at a single location. Use the values for "
           "patterns, hotspots and trends rather than as exact measurements, and confirm critical findings with ground "
           "monitoring. Standards: CPCB NAAQS {no2} 24-hour 80 {ug}, annual 40 {ug}; WHO 2021 24-hour guideline 25 {ug}. "
           "Population: GHSL. Forecast: advection–diffusion model with the day's ERA5 wind.",
-    "hi": "मानचित्र {no2} ML इंजन द्वारा Sentinel-5P उपग्रह डेटा से बनाए गए हैं (बादलों से खाली हिस्से Random Forest से भरे गए, "
+    "hi": "मानचित्र {no2} ML इंजन द्वारा Sentinel-5P उपग्रह डेटा से बनाए गए हैं (बादलों से खाली हिस्से space-time kriging से भरे गए, "
           "{downscaler} से लगभग {res} मी. तक सूक्ष्म किए गए) और 115 शहरों के 212 CPCB स्टेशनों पर प्रशिक्षित मॉडल द्वारा ज़मीनी "
           "स्तर की सांद्रता में बदले गए। जिन शहरों को मॉडल ने कभी नहीं देखा, वहाँ यह लगभग {r2}% उतार-चढ़ाव समझाता है, और किसी "
           "एक स्थान पर एक दिन के लिए सामान्य त्रुटि ±{rmse} {ug} है। मानों का उपयोग सटीक माप के बजाय पैटर्न, हॉटस्पॉट और "
           "रुझानों के लिए करें, और गंभीर निष्कर्षों की पुष्टि ज़मीनी निगरानी से करें। मानक: CPCB NAAQS {no2} 24-घंटे 80 {ug}, "
           "वार्षिक 40 {ug}; WHO 2021 24-घंटे दिशानिर्देश 25 {ug}। जनसंख्या: GHSL। पूर्वानुमान: उस दिन की ERA5 हवा के साथ "
           "एडवेक्शन–डिफ्यूज़न मॉडल।",
-    "mr": "नकाशे {no2} ML इंजिनद्वारे Sentinel-5P उपग्रह माहितीवरून तयार केले आहेत (ढगांमुळे रिकामे भाग Random Forest ने "
+    "mr": "नकाशे {no2} ML इंजिनद्वारे Sentinel-5P उपग्रह माहितीवरून तयार केले आहेत (ढगांमुळे रिकामे भाग space-time kriging ने "
           "भरले, {downscaler} ने सुमारे {res} मी. पर्यंत सूक्ष्म केले) आणि 115 शहरांतील 212 CPCB स्थानकांवर प्रशिक्षित मॉडेलद्वारे "
           "जमिनीलगतच्या सांद्रतेत रूपांतरित केले आहेत. मॉडेलने कधीही न पाहिलेल्या शहरांमध्ये ते सुमारे {r2}% चढ-उतार स्पष्ट "
           "करते, आणि एका ठिकाणी एका दिवसासाठी सामान्य त्रुटी ±{rmse} {ug} आहे. मूल्यांचा वापर अचूक मोजमापाऐवजी नमुने, "
@@ -440,7 +440,7 @@ ANOMALY = {
     "en": {
         "h": "Unusual Activity and Likely Causes",
         "intro": "Places that break the CPCB limit or rise far above their own recent levels on this day, checked against the wind: NO<sub>2</sub> that is much higher than the air arriving from upwind is being produced locally.",
-        "none": "No unusual activity: no place exceeds the 80 {ug} limit or rises far above its own levels of the previous days.",
+        "none": "The map shows no place above the 80 {ug} limit or far above its own previous days. The map can miss high readings: CPCB stations decide, see the first page.",
         "col_place": "Location", "col_value": "Today ({ug})", "col_base": "Usual (7 days)", "col_up": "Upwind air",
         "col_flag": "Flags",
         "exceedance": "Above CPCB limit", "spike": "Unusual spike", "local_source": "Local source (against the flow)",
@@ -459,7 +459,7 @@ ANOMALY = {
     "hi": {
         "h": "असामान्य गतिविधि और संभावित कारण",
         "intro": "वे स्थान जो इस दिन CPCB सीमा को पार करते हैं या अपने हाल के स्तर से बहुत ऊपर उठते हैं, हवा की दिशा के साथ जाँचे गए: जो NO<sub>2</sub> ऊपरी हवा (upwind) से आने वाली हवा से बहुत अधिक है, वह स्थानीय रूप से बन रहा है।",
-        "none": "कोई असामान्य गतिविधि नहीं: कोई भी स्थान 80 {ug} सीमा को पार नहीं करता और न ही अपने पिछले दिनों के स्तर से बहुत ऊपर उठता है।",
+        "none": "नक्शे पर कोई भी स्थान 80 {ug} की सीमा या अपने पिछले दिनों के स्तर से बहुत ऊपर नहीं है। नक्शा ऊँची रीडिंग चूक सकता है: फ़ैसला CPCB स्टेशन करते हैं, पहला पन्ना देखें।",
         "col_place": "स्थान", "col_value": "आज ({ug})", "col_base": "सामान्य (7 दिन)", "col_up": "ऊपरी हवा",
         "col_flag": "संकेत",
         "exceedance": "CPCB सीमा से ऊपर", "spike": "असामान्य उछाल", "local_source": "स्थानीय स्रोत (हवा के विपरीत)",
@@ -478,7 +478,7 @@ ANOMALY = {
     "mr": {
         "h": "असामान्य हालचाली आणि संभाव्य कारणे",
         "intro": "या दिवशी CPCB मर्यादा ओलांडणारी किंवा स्वतःच्या अलीकडील पातळीपेक्षा खूप वाढलेली ठिकाणे, वाऱ्याच्या दिशेसह तपासलेली: वाऱ्याच्या वरच्या बाजूने (upwind) येणाऱ्या हवेपेक्षा खूप जास्त असलेले NO<sub>2</sub> स्थानिकरित्या निर्माण होत आहे.",
-        "none": "कोणतीही असामान्य हालचाल नाही: कोणतेही ठिकाण 80 {ug} मर्यादा ओलांडत नाही किंवा मागील दिवसांच्या पातळीपेक्षा खूप वाढत नाही.",
+        "none": "नकाशावर कोणतेही ठिकाण 80 {ug} मर्यादेच्या किंवा स्वतःच्या मागील दिवसांच्या पातळीच्या खूप वर नाही. नकाशा जास्त रीडिंग चुकवू शकतो: निर्णय CPCB स्टेशन देतात, पहिले पान पहा.",
         "col_place": "ठिकाण", "col_value": "आज ({ug})", "col_base": "नेहमीचे (7 दिवस)", "col_up": "वरची हवा",
         "col_flag": "संकेत",
         "exceedance": "CPCB मर्यादेपेक्षा जास्त", "spike": "असामान्य वाढ", "local_source": "स्थानिक स्रोत (वाऱ्याच्या विरुद्ध)",
@@ -515,6 +515,18 @@ def anomaly_lines(facts: dict, lang: str) -> list[str]:
     return lines
 
 
+FOCUS_TITLE = {
+    "case": {"en": "Case File: Evidence for an Inspection", "hi": "केस फ़ाइल: निरीक्षण के लिए सबूत", "mr": "केस फाइल: तपासणीसाठी पुरावे"},
+    "drone": {"en": "Drone Survey Report: Where a Flight Was Needed", "hi": "ड्रोन सर्वेक्षण रिपोर्ट: उड़ान कहाँ ज़रूरी थी",
+              "mr": "ड्रोन सर्वेक्षण अहवाल: उड्डाण कुठे गरजेचे होते"},
+    "sources": {"en": "Pollution Sources Report: What Adds NO<sub>2</sub>", "hi": "प्रदूषण स्रोत रिपोर्ट: NO<sub>2</sub> किससे बढ़ता है",
+                "mr": "प्रदूषण स्रोत अहवाल: NO<sub>2</sub> कशामुळे वाढतो"},
+}
+SOURCES_HOTSPOTS = {
+    "en": "**Highest 250 m cells that day, and what moves each from the model's average of {base} µg/m³.** This is our model's explanation (SHAP): it shows where to look. A drone or a sensor on the spot has to confirm it.",
+    "hi": "**उस दिन के सबसे ऊँचे 250 m खाने, और मॉडल के औसत {base} µg/m³ से हर एक को क्या बदलता है।** यह हमारे मॉडल की व्याख्या (SHAP) है: यह बताती है कि कहाँ देखना है। पुष्टि ड्रोन या मौके के सेंसर से होगी।",
+    "mr": "**त्या दिवशीचे सर्वाधिक 250 m चौकोन, आणि मॉडेलच्या {base} µg/m³ सरासरीपासून प्रत्येकाला काय बदलते.** हे आमच्या मॉडेलचे स्पष्टीकरण (SHAP) आहे: कुठे पाहायचे ते यातून कळते. खात्री ड्रोन किंवा जागेवरील सेन्सरने करावी लागते.",
+}
 DRONE_TXT = {
     "en": {
         "h_haze": "Haze (Drone Camera, Dark Channel Prior) with the NO<sub>2</sub> Model",
@@ -533,14 +545,16 @@ DRONE_TXT = {
         "plan_intro": "A survey flight the drone can fly before officials visit: it measures NO<sub>2</sub> and takes geo-tagged camera frames (haze analysis) over the site so the inspection team knows what to expect.",
         "decision": {"go": "GO", "conditional": "GO WITH CONDITIONS", "no_go": "NO-GO FROM THIS GROUND STATION"},
         "issue": {"wind": "wind above the airframe limit", "battery": "round trip exceeds the usable battery",
-                  "airspace": "route within 8 km of an airport (DGCA yellow zone: ATC permission via Digital Sky)",
+                  "airspace": "route within 8 km of an airport's edge (yellow zone: air traffic control must allow it)",
+                  "red_zone": "route within 5 km of an airport's edge (no-drone zone: Central Government only)",
+                  "restricted": "close to a restricted site: the Digital Sky map must show the area as open",
                   "visibility": "haze limits visual line of sight"},
         "rows_route": ["Ground station", "Inspection site", "Distance (one way) / round trip", "Outbound bearing / return bearing",
                        "Wind (from)", "Headwind out / back", "Crosswind / crab angle", "Ground speed out / back"],
         "rows_alt": ["Elevation: ground station / site", "Elevation gain", "Highest terrain on the route", "Cruise altitude (AMSL / AGL)",
-                     "Survey altitude (AGL)", "Airspace: nearest airport", "Airspace zone / ceiling"],
+                     "Survey altitude (AGL)", "Airspace: nearest airport's edge (about)", "Airspace zone / ceiling"],
         "zone": {"green": "Green: up to 120 m without permission", "yellow_8_12": "8-12 km from an airport: up to 60 m",
-                 "yellow": "Yellow zone (<8 km): ATC permission required"},
+                 "yellow": "Yellow zone (5-8 km): ATC permission required", "red": "Red zone (<5 km): Central Government only"},
         "rows_batt": ["Total flight time", "Estimated battery use", "Battery capacity / usable (20% reserve)", "Battery left on landing",
                       "Maximum radius with this wind"],
         "phase_head": ["Phase", "Time", "Battery (mAh)"],
@@ -548,13 +562,13 @@ DRONE_TXT = {
         "action": {"take_off": "Take off", "climb": "Climb", "arrive": "Arrive at site", "survey": "Survey (orbit)",
                    "depart": "Leave site", "land": "Land"},
         "survey": "Survey: {laps} orbits of {r:.0f} m radius at {alt:.0f} m AGL; {sampling}.",
-        "relocation": "The site is beyond the battery range of the ground station. Drive to the forward launch point ({lat:.4f}°N, {lon:.4f}°E, {km:.1f} km from the site) and fly this plan:",
+        "relocation": "The drone cannot fly there from the ground station. Drive to the forward launch point ({lat:.4f}°N, {lon:.4f}°E, {km:.1f} km from the site) and fly this plan:",
         "h_checklist": "Pre-flight checklist",
         "checklist": ["Digital Sky: drone UIN registered, remote pilot certificate valid, flight permission (NPNT) for the zone above",
                       "Weather: wind below 10 m/s, no rain; keep the drone in visual line of sight (check the haze reading)",
                       "Battery fully charged and balanced; spare pack; confirm return-to-home is set at the ground station",
                       "NO<sub>2</sub> sensor warmed up and zeroed; camera lens clean; SD card and telemetry link checked",
-                      "Brief the site: avoid flying over crowds or sensitive installations; inform local police if required",
+                      "Brief the site: avoid flying over crowds or sensitive installations; ask the city police which drone bans are in force",
                       "After landing: upload the NO<sub>2</sub> log and camera frames; compare with this report before the official visit"],
         "forward": "from the forward launch point", "min": "min", "unit_note": "Energy model: {mass} kg quad, {cap:.0f} mAh {v} V pack, hover {hover:.0f} W; values are planning estimates.",
     },
@@ -575,14 +589,16 @@ DRONE_TXT = {
         "plan_intro": "अधिकारियों के आने से पहले ड्रोन द्वारा की जाने वाली सर्वेक्षण उड़ान: यह स्थल पर NO<sub>2</sub> मापता है और भू-टैग किए कैमरा फ्रेम (धुंध विश्लेषण) लेता है, ताकि निरीक्षण दल को पहले से स्थिति पता हो।",
         "decision": {"go": "उड़ान संभव", "conditional": "शर्तों के साथ संभव", "no_go": "इस ग्राउंड स्टेशन से संभव नहीं"},
         "issue": {"wind": "हवा ड्रोन की सीमा से अधिक", "battery": "आना-जाना उपयोगी बैटरी से अधिक",
-                  "airspace": "मार्ग हवाई अड्डे से 8 किमी के भीतर (DGCA पीला क्षेत्र: Digital Sky से ATC अनुमति ज़रूरी)",
+                  "airspace": "मार्ग हवाई अड्डे की सीमा से 8 किमी के भीतर (पीला क्षेत्र: ATC अनुमति ज़रूरी)",
+                  "red_zone": "मार्ग हवाई अड्डे की सीमा से 5 किमी के भीतर (ड्रोन-निषिद्ध क्षेत्र: केवल केंद्र सरकार की अनुमति)",
+                  "restricted": "प्रतिबंधित स्थल के पास: Digital Sky नक्शे पर इलाका खुला होना चाहिए",
                   "visibility": "धुंध दृष्टि-सीमा को सीमित करती है"},
         "rows_route": ["ग्राउंड स्टेशन", "निरीक्षण स्थल", "दूरी (एक तरफ़) / आना-जाना", "जाने / लौटने की दिशा (बेयरिंग)",
                        "हवा (से)", "सामने की हवा जाते / लौटते", "आड़ी हवा / क्रैब कोण", "ज़मीनी गति जाते / लौटते"],
         "rows_alt": ["ऊँचाई: ग्राउंड स्टेशन / स्थल", "ऊँचाई में वृद्धि", "मार्ग पर सबसे ऊँचा भूभाग", "उड़ान ऊँचाई (AMSL / AGL)",
-                     "सर्वेक्षण ऊँचाई (AGL)", "वायुक्षेत्र: निकटतम हवाई अड्डा", "वायुक्षेत्र ज़ोन / सीमा"],
+                     "सर्वेक्षण ऊँचाई (AGL)", "वायुक्षेत्र: निकटतम हवाई अड्डे की सीमा (लगभग)", "वायुक्षेत्र ज़ोन / सीमा"],
         "zone": {"green": "हरा: 120 मी. तक बिना अनुमति", "yellow_8_12": "हवाई अड्डे से 8-12 किमी: 60 मी. तक",
-                 "yellow": "पीला क्षेत्र (<8 किमी): ATC अनुमति ज़रूरी"},
+                 "yellow": "पीला क्षेत्र (5-8 किमी): ATC अनुमति ज़रूरी", "red": "लाल क्षेत्र (<5 किमी): केवल केंद्र सरकार"},
         "rows_batt": ["कुल उड़ान समय", "अनुमानित बैटरी उपयोग", "बैटरी क्षमता / उपयोगी (20% आरक्षित)", "उतरने पर शेष बैटरी",
                       "इस हवा में अधिकतम त्रिज्या"],
         "phase_head": ["चरण", "समय", "बैटरी (mAh)"],
@@ -590,13 +606,13 @@ DRONE_TXT = {
         "action": {"take_off": "उड़ान भरना", "climb": "ऊपर चढ़ना", "arrive": "स्थल पर पहुँचना", "survey": "सर्वेक्षण (चक्कर)",
                    "depart": "स्थल छोड़ना", "land": "उतरना"},
         "survey": "सर्वेक्षण: {alt:.0f} मी. AGL पर {r:.0f} मी. त्रिज्या के {laps} चक्कर; {sampling}।",
-        "relocation": "स्थल ग्राउंड स्टेशन की बैटरी सीमा से बाहर है। अग्रिम प्रक्षेपण बिंदु ({lat:.4f}°N, {lon:.4f}°E, स्थल से {km:.1f} किमी) तक सड़क से जाएँ और यह योजना उड़ाएँ:",
+        "relocation": "ग्राउंड स्टेशन से ड्रोन वहाँ नहीं उड़ सकता। अग्रिम प्रक्षेपण बिंदु ({lat:.4f}°N, {lon:.4f}°E, स्थल से {km:.1f} किमी) तक सड़क से जाएँ और यह योजना उड़ाएँ:",
         "h_checklist": "उड़ान-पूर्व जाँच सूची",
         "checklist": ["Digital Sky: ड्रोन UIN पंजीकृत, रिमोट पायलट प्रमाणपत्र वैध, ऊपर दिए ज़ोन के लिए उड़ान अनुमति (NPNT)",
                       "मौसम: हवा 10 मी./से. से कम, बारिश नहीं; ड्रोन को दृष्टि-सीमा में रखें (धुंध रीडिंग देखें)",
                       "बैटरी पूरी चार्ज और संतुलित; अतिरिक्त पैक; ग्राउंड स्टेशन पर रिटर्न-टू-होम सेट करें",
                       "NO<sub>2</sub> सेंसर गर्म और शून्य पर; कैमरा लेंस साफ़; SD कार्ड और टेलीमेट्री लिंक जाँचें",
-                      "स्थल की जानकारी: भीड़ या संवेदनशील स्थानों के ऊपर न उड़ें; आवश्यकता हो तो स्थानीय पुलिस को सूचित करें",
+                      "स्थल की जानकारी: भीड़ या संवेदनशील स्थानों के ऊपर न उड़ें; शहर पुलिस से पूछें कि ड्रोन पर कौन-सी रोक लागू है",
                       "उतरने के बाद: NO<sub>2</sub> लॉग और कैमरा फ्रेम अपलोड करें; आधिकारिक दौरे से पहले इस रिपोर्ट से तुलना करें"],
         "forward": "अग्रिम प्रक्षेपण बिंदु से", "min": "मिनट", "unit_note": "ऊर्जा मॉडल: {mass} किग्रा क्वाड, {cap:.0f} mAh {v} V पैक, होवर {hover:.0f} W; मान योजना हेतु अनुमान हैं।",
     },
@@ -617,14 +633,16 @@ DRONE_TXT = {
         "plan_intro": "अधिकारी येण्यापूर्वी ड्रोनने करायचे सर्वेक्षण उड्डाण: ते ठिकाणावर NO<sub>2</sub> मोजते आणि भू-टॅग केलेल्या कॅमेरा फ्रेम (धुके विश्लेषण) घेते, म्हणजे तपासणी पथकाला आधीच परिस्थिती कळते.",
         "decision": {"go": "उड्डाण शक्य", "conditional": "अटींसह शक्य", "no_go": "या ग्राउंड स्टेशनवरून शक्य नाही"},
         "issue": {"wind": "वारा ड्रोनच्या मर्यादेपेक्षा जास्त", "battery": "जाणे-येणे वापरण्यायोग्य बॅटरीपेक्षा जास्त",
-                  "airspace": "मार्ग विमानतळापासून 8 किमीच्या आत (DGCA पिवळा क्षेत्र: Digital Sky वरून ATC परवानगी आवश्यक)",
+                  "airspace": "मार्ग विमानतळाच्या हद्दीपासून 8 किमीच्या आत (पिवळा क्षेत्र: ATC परवानगी आवश्यक)",
+                  "red_zone": "मार्ग विमानतळाच्या हद्दीपासून 5 किमीच्या आत (ड्रोन-निषिद्ध क्षेत्र: फक्त केंद्र सरकारची परवानगी)",
+                  "restricted": "प्रतिबंधित ठिकाणाजवळ: Digital Sky नकाशावर हा भाग खुला असायला हवा",
                   "visibility": "धुके दृष्टिरेषा मर्यादित करते"},
         "rows_route": ["ग्राउंड स्टेशन", "तपासणी ठिकाण", "अंतर (एकेरी) / जाणे-येणे", "जाण्याची / परतीची दिशा (बेअरिंग)",
                        "वारा (कडून)", "समोरचा वारा जाताना / परतताना", "आडवा वारा / क्रॅब कोन", "जमिनीवरील वेग जाताना / परतताना"],
         "rows_alt": ["उंची: ग्राउंड स्टेशन / ठिकाण", "उंचीतील वाढ", "मार्गावरील सर्वोच्च भूभाग", "उड्डाण उंची (AMSL / AGL)",
-                     "सर्वेक्षण उंची (AGL)", "हवाई क्षेत्र: जवळचे विमानतळ", "हवाई क्षेत्र झोन / मर्यादा"],
+                     "सर्वेक्षण उंची (AGL)", "हवाई क्षेत्र: जवळच्या विमानतळाची हद्द (अंदाजे)", "हवाई क्षेत्र झोन / मर्यादा"],
         "zone": {"green": "हिरवा: 120 मी. पर्यंत परवानगीशिवाय", "yellow_8_12": "विमानतळापासून 8-12 किमी: 60 मी. पर्यंत",
-                 "yellow": "पिवळा क्षेत्र (<8 किमी): ATC परवानगी आवश्यक"},
+                 "yellow": "पिवळा क्षेत्र (5-8 किमी): ATC परवानगी आवश्यक", "red": "लाल क्षेत्र (<5 किमी): फक्त केंद्र सरकार"},
         "rows_batt": ["एकूण उड्डाण वेळ", "अंदाजित बॅटरी वापर", "बॅटरी क्षमता / वापरण्यायोग्य (20% राखीव)", "उतरताना उरलेली बॅटरी",
                       "या वाऱ्यात कमाल त्रिज्या"],
         "phase_head": ["टप्पा", "वेळ", "बॅटरी (mAh)"],
@@ -632,13 +650,13 @@ DRONE_TXT = {
         "action": {"take_off": "उड्डाण", "climb": "चढाई", "arrive": "ठिकाणी पोहोचणे", "survey": "सर्वेक्षण (फेरी)",
                    "depart": "ठिकाण सोडणे", "land": "उतरणे"},
         "survey": "सर्वेक्षण: {alt:.0f} मी. AGL वर {r:.0f} मी. त्रिज्येच्या {laps} फेऱ्या; {sampling}.",
-        "relocation": "ठिकाण ग्राउंड स्टेशनच्या बॅटरी मर्यादेबाहेर आहे. पुढील प्रक्षेपण बिंदूपर्यंत ({lat:.4f}°N, {lon:.4f}°E, ठिकाणापासून {km:.1f} किमी) रस्त्याने जा आणि ही योजना उडवा:",
+        "relocation": "ग्राउंड स्टेशनवरून ड्रोन तिथे उडू शकत नाही. पुढील प्रक्षेपण बिंदूपर्यंत ({lat:.4f}°N, {lon:.4f}°E, ठिकाणापासून {km:.1f} किमी) रस्त्याने जा आणि ही योजना उडवा:",
         "h_checklist": "उड्डाणपूर्व तपासणी यादी",
         "checklist": ["Digital Sky: ड्रोन UIN नोंदणीकृत, रिमोट पायलट प्रमाणपत्र वैध, वरील झोनसाठी उड्डाण परवानगी (NPNT)",
                       "हवामान: वारा 10 मी./से. पेक्षा कमी, पाऊस नाही; ड्रोन दृष्टिरेषेत ठेवा (धुके वाचन पाहा)",
                       "बॅटरी पूर्ण चार्ज आणि संतुलित; अतिरिक्त पॅक; ग्राउंड स्टेशनवर रिटर्न-टू-होम सेट करा",
                       "NO<sub>2</sub> सेन्सर तापवलेला आणि शून्यावर; कॅमेरा लेन्स स्वच्छ; SD कार्ड आणि टेलिमेट्री लिंक तपासा",
-                      "ठिकाणाची माहिती: गर्दी किंवा संवेदनशील ठिकाणांवरून उडवू नका; गरज असल्यास स्थानिक पोलिसांना कळवा",
+                      "ठिकाणाची माहिती: गर्दी किंवा संवेदनशील ठिकाणांवरून उडवू नका; ड्रोनवर कोणती बंदी लागू आहे ते शहर पोलिसांना विचारा",
                       "उतरल्यानंतर: NO<sub>2</sub> लॉग आणि कॅमेरा फ्रेम अपलोड करा; अधिकृत भेटीपूर्वी या अहवालाशी तुलना करा"],
         "forward": "पुढील प्रक्षेपण बिंदूवरून", "min": "मिनिटे", "unit_note": "ऊर्जा मॉडेल: {mass} किग्रा क्वाड, {cap:.0f} mAh {v} V पॅक, होवर {hover:.0f} W; मूल्ये नियोजनासाठी अंदाज आहेत.",
     },
@@ -662,6 +680,24 @@ def haze_texts(facts: dict, lang: str) -> list[str]:
     return [D["haze_none"]] if key is None else [D["combo"][key]]
 
 
+STATION_TXT = {
+    "en": {"h": "Checked at a CPCB Station (no drone needed)",
+           "read": "{near}: no drone needed. {station} CPCB station is {km} km away and measured {reading:.0f} µg/m³ on average that day (our map says {model:.0f}).",
+           "none": "{near}: no drone needed. {station} CPCB station is {km} km away; its reading for that day could not be loaded, so check it there first."},
+    "hi": {"h": "CPCB स्टेशन से जाँच (ड्रोन की ज़रूरत नहीं)",
+           "read": "{near}: ड्रोन की ज़रूरत नहीं। {station} CPCB स्टेशन {km} km दूर है और उस दिन उसका औसत {reading:.0f} µg/m³ था (हमारे नक्शे में {model:.0f})।",
+           "none": "{near}: ड्रोन की ज़रूरत नहीं। {station} CPCB स्टेशन {km} km दूर है; उस दिन की रीडिंग नहीं मिल सकी, इसलिए पहले वहाँ जाँचें।"},
+    "mr": {"h": "CPCB केंद्रावरून तपासणी (ड्रोनची गरज नाही)",
+           "read": "{near}: ड्रोनची गरज नाही. {station} CPCB केंद्र {km} km अंतरावर आहे आणि त्या दिवशी त्याची सरासरी {reading:.0f} µg/m³ होती (आमच्या नकाशात {model:.0f}).",
+           "none": "{near}: ड्रोनची गरज नाही. {station} CPCB केंद्र {km} km अंतरावर आहे; त्या दिवसाची नोंद मिळाली नाही, म्हणून आधी तिथे तपासा."},
+}
+
+
+def station_check_lines(facts: dict, lang: str) -> list[str]:
+    """One line per place that a nearby CPCB station already measures, so no drone is planned."""
+    return [STATION_TXT[lang]["none" if c["reading"] is None else "read"].format(**c) for c in facts.get("station_checks") or []]
+
+
 def flight_plan_lines(facts: dict, lang: str) -> list[str]:
     """One line per plan for the web page: site, decision, distance, time, battery."""
     D = DRONE_TXT[lang]
@@ -671,7 +707,7 @@ def flight_plan_lines(facts: dict, lang: str) -> list[str]:
         where = "" if fp["relocation"] is None else f" ({D['forward']})"
         out.append(f"{fp['target']['near']}: {D['decision'][use['decision']]} - {use['distance_km']:.1f} km, "
                    f"{use['total_time_min']:.0f} {D['min']}, {use['total_mah']} mAh{where}")
-    return out
+    return out + [f"{name}: {D['issue']['red_zone']}" for name in facts.get("red_sites") or []]
 
 
 def t(lang: str, key: str) -> str:
@@ -710,14 +746,53 @@ def _sources_phrase(facts: dict, lang: str) -> str:
     return joiner.join(names)
 
 
+MEASURED = {
+    "en": {"over": "{a} of {n} CPCB stations measured more than 80 {ug} that day: {names}.",
+           "none_over": "The highest of {n} CPCB stations that day was {names}. Places without a station may differ.",
+           "first": "Look for sources first around: {names}."},
+    "hi": {"over": "उस दिन {n} में से {a} CPCB स्टेशनों ने 80 {ug} से ज़्यादा मापा: {names}।",
+           "none_over": "उस दिन {n} CPCB स्टेशनों में सबसे ज़्यादा {names} था। जहाँ स्टेशन नहीं है, वहाँ अलग हो सकता है।",
+           "first": "पहले इन जगहों के आसपास स्रोत खोजें: {names}।"},
+    "mr": {"over": "त्या दिवशी {n} पैकी {a} CPCB केंद्रांनी 80 {ug} पेक्षा जास्त मोजले: {names}.",
+           "none_over": "त्या दिवशी {n} CPCB केंद्रांपैकी सर्वाधिक {names} होते. जिथे केंद्र नाही तिथे वेगळे असू शकते.",
+           "first": "आधी या ठिकाणांजवळ स्रोत शोधा: {names}."},
+}
+
+
+def _measured(facts: dict) -> tuple[list[tuple[str, float]], list[tuple[str, float]]]:
+    """(all CPCB station averages in the area that day, those above the limit): the map misses these peaks."""
+    from .station_check import measured
+
+    found = measured(facts["date"], facts["area"]["bbox"])
+    return found, [f for f in found if f[1] > 80]
+
+
+def measured_text(facts: dict, lang: str) -> str:
+    found, over = _measured(facts)
+    if not found:
+        return ""
+    names = ", ".join(f"{n} {v:.0f}" for n, v in (over[:4] or found[:1]))
+    return MEASURED[lang]["over" if over else "none_over"].format(a=len(over), n=len(found), ug=UG, names=names)
+
+
+def shown_status(facts: dict) -> str:
+    """The map's status, but never "normal" on a day when a station in the area was above the limit."""
+    status = facts["current"]["status"]
+    return "elevated" if status == "normal" and _measured(facts)[1] else status
+
+
+def status_text(facts: dict, lang: str) -> str:
+    return f"{STATUS_DESC[lang][shown_status(facts)]} {measured_text(facts, lang)}".strip()
+
+
 def summary_text(facts: dict, lang: str) -> str:
     cur = facts["current"]
     text = SUMMARY[lang].format(
         date=fmt_date(facts["date"], lang), area=facts["area"]["name"], no2=NO2, ug=UG, mean=f"{cur['mean']:.0f}",
         pct=f"{abs(cur['pct_vs_naaqs']):.0f}", dir=T[lang]["above"] if cur["pct_vs_naaqs"] > 0 else T[lang]["below"],
-        status=STATUS[lang][cur["status"]], share=pct(cur["share_above_naaqs"]), max=f"{cur['max']:.0f}",
+        status=STATUS[lang][shown_status(facts)], share=pct(cur["share_above_naaqs"]), max=f"{cur['max']:.0f}",
         near=cur["max_near"])
-    parts = [text]
+    parts = [text, *filter(None, [measured_text(facts, lang)])]
     if facts.get("population"):
         parts.append(population_text(facts, lang))
     if facts.get("trend"):
@@ -762,10 +837,12 @@ def risk_text(facts: dict, lang: str) -> str:
 
 
 def recommendations(facts: dict, lang: str) -> list[str]:
-    items = list(RECOMMENDATIONS[lang][facts["current"]["status"]])
+    items = list(RECOMMENDATIONS[lang][shown_status(facts)])
     for a in facts["forecast"]["alerts"]:
         if a["code"] == "exceedance_expected":
             items.insert(0, RECOMMENDATIONS[lang]["forecast"].format(h=a["hours"]))
+    if over := _measured(facts)[1]:
+        items.insert(0, MEASURED[lang]["first"].format(names=", ".join(n for n, _ in over[:4])))
     return items
 
 

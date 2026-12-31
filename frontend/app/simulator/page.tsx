@@ -976,6 +976,11 @@ export default function SimulatorPage() {
                 Sector Anthropogenic Levers
               </span>
             </div>
+            <p className="text-[11px] text-zinc-400 mb-3">
+              Mumbai&apos;s 2023 emission shares (MPCB, with aircraft added by us): traffic 27.1%, industry 16.2%, power 33.4%. Homes, aircraft and other, 23.3%, stay the same.
+              In the same study&apos;s own model, short-term traffic measures cut NOₓ at the worst traffic spot from 233 to 156 µg/m³, and power plant and
+              large-industry measures from 44 to 29 at theirs.
+            </p>
 
             {/* Vehicular Traffic */}
             <div className="space-y-1">
@@ -1049,7 +1054,7 @@ export default function SimulatorPage() {
             {/* Construction Dust & Heavy Equipment */}
             <div className="space-y-1">
               <div className="flex justify-between text-xs">
-                <span className="text-zinc-300">Construction Activity</span>
+                <span className="text-zinc-300">Construction Activity (dust, no NO₂ effect)</span>
                 <span className="font-mono text-amber-400 font-semibold">
                   {Math.round(constructionEmission * 100)}%
                 </span>
@@ -1160,7 +1165,7 @@ export default function SimulatorPage() {
                       : 'bg-rose-500/20 text-rose-400 border border-rose-500/30'
                   }`}
                 >
-                  {noData ? 'NO DATA' : impactData.simulated_compliance}
+                  {noData ? 'NO DATA' : impactData.simulated_compliance === 'COMPLIANT' ? 'MAP BELOW LIMIT' : impactData.simulated_compliance}
                 </span>
               </div>
 
@@ -1344,12 +1349,12 @@ export default function SimulatorPage() {
             <KpiCard
               label="CPCB Compliance"
               status={impactData.simulated_peak_no2 <= 80 ? 'ok' : 'bad'}
-              statusText={impactData.simulated_peak_no2 <= 80 ? 'COMPLIANT' : 'EXCEEDANCE'}
+              statusText={impactData.simulated_peak_no2 <= 80 ? 'MAP BELOW LIMIT' : 'EXCEEDANCE'}
             />
             <KpiCard
               label="WHO Guideline"
               status={impactData.simulated_peak_no2 <= 25 ? 'ok' : 'warn'}
-              statusText={impactData.simulated_peak_no2 <= 25 ? 'COMPLIANT' : 'EXCEEDED'}
+              statusText={impactData.simulated_peak_no2 <= 25 ? 'MAP BELOW LIMIT' : 'EXCEEDED'}
             />
           </div>
           )}
@@ -1379,7 +1384,7 @@ export default function SimulatorPage() {
                 <span className="text-zinc-300">CPCB 24-Hour Standard (80 µg/m³)</span>
                 {impactData.simulated_peak_no2 <= 80 ? (
                   <span className="text-[10px] font-mono font-bold text-emerald-400 flex items-center gap-1">
-                    <CheckCircle2 className="w-3 h-3" /> COMPLIANT
+                    <CheckCircle2 className="w-3 h-3" /> MAP BELOW LIMIT
                   </span>
                 ) : impactData.simulated_peak_no2 > 180 ? (
                   <span className="text-[10px] font-mono font-bold text-purple-400 flex items-center gap-1">
@@ -1396,7 +1401,7 @@ export default function SimulatorPage() {
                 <span className="text-zinc-300">WHO 24-Hour Guideline (25 µg/m³)</span>
                 {impactData.simulated_peak_no2 <= 25 ? (
                   <span className="text-[10px] font-mono font-bold text-emerald-400 flex items-center gap-1">
-                    <CheckCircle2 className="w-3 h-3" /> COMPLIANT
+                    <CheckCircle2 className="w-3 h-3" /> MAP BELOW LIMIT
                   </span>
                 ) : (
                   <span className="text-[10px] font-mono font-bold text-amber-400 flex items-center gap-1">

@@ -22,18 +22,14 @@ iNav-specific notes:
 from __future__ import annotations
 
 import glob
-import os
 import struct
 import sys
 import threading
 import time
-from pathlib import Path
 from typing import Any
 
 import serial
-import xarray as xr
 
-RUNS_ROOT = Path(os.environ.get("ML_ENGINE_RUNS_DIR", "outputs/runs"))
 
 CARDINAL_POINTS = [
     "N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE",
@@ -442,97 +438,3 @@ def calibrate_drone_mag() -> bool:
 
 
 # ── Cloud zone extraction (unchanged) ─────────────────────────────────────────
-
-def get_cloud_covered_zones() -> list[dict]:
-    """Extract cloud-covered regions from satellite data for drone mission planning."""
-    fallback_zones = [
-        {
-            "id": "zone-1",
-            "name": "Navi Mumbai Industrial Cloud Gap",
-            "lat": 18.9875, "lng": 73.0325, "radius": 3200,
-            "cloudCover": 0.88, "imputedNO2": "64.2 µg/m³",
-            "description": "Dense cloud occlusion over JNPT / industrial belt; high gap-fill imputation",
-        },
-        {
-            "id": "zone-2",
-            "name": "Thane Creek Cloud Cell",
-            "lat": 19.2030, "lng": 72.9017, "radius": 3600,
-            "cloudCover": 0.79, "imputedNO2": "58.1 µg/m³",
-            "description": "Marine haze and cumulus deck along the northern creek passage",
-        },
-        {
-            "id": "zone-3",
-            "name": "Kalyan-Dombivli Cloud Pocket",
-            "lat": 19.2675, "lng": 73.1025, "radius": 3000,
-            "cloudCover": 0.84, "imputedNO2": "71.5 µg/m³",
-            "description": "Persistent valley cloud gap masking ground emissions",
-        },
-        {
-            "id": "zone-4",
-            "name": "South Mumbai Maritime Cloud Deck",
-            "lat": 18.9335, "lng": 72.8794, "radius": 3400,
-            "cloudCover": 0.81, "imputedNO2": "46.3 µg/m³",
-            "description": "Coastal stratus boundary layer obscuring S5P retrieval",
-        },
-    ]
-
-    try:
-        import numpy as np
-        run_dirs = (
-            sorted(
-                [d for d in RUNS_ROOT.iterdir() if d.is_dir()],
-                key=lambda d: d.stat().st_mtime,
-                reverse=True,
-            )
-            if RUNS_ROOT.exists()
-            else []
-        )
-        if run_dirs:
-            nc_file = run_dirs[0] / "coarse_gapfilled.nc"
-            if nc_file.exists():
-                ds = xr.open_dataset(nc_file, engine="h5netcdf")
-                flag_data = ds["fill_flag"].isel(time=-1).values
-                lat_data = ds["y"].values
-                lon_data = ds["x"].values
-                cloud_indices = np.argwhere(flag_data >= 1)
-                if len(cloud_indices) >= 4:
-                    from sklearn.cluster import DBSCAN
-
-                    pts = np.array(
-                        [[float(lat_data[r]), float(lon_data[c])] for r, c in cloud_indices]
-                    )
-                    clustering = DBSCAN(eps=0.045, min_samples=3).fit(pts)
-                    labels = clustering.labels_
-                    names = [
-                        "Navi Mumbai Industrial Cloud Gap",
-                        "Thane Creek Cloud Cell",
-                        "Kalyan-Dombivli Cloud Pocket",
-                        "South Mumbai Maritime Cloud Deck",
-                    ]
-                    extracted, z_idx = [], 0
-                    for lbl in sorted(set(labels)):
-                        if lbl == -1:
-                            continue
-                        c_pts = pts[labels == lbl]
-                        center = c_pts.mean(axis=0)
-                        max_deg = np.max(np.linalg.norm(c_pts - center, axis=1))
-                        radius_m = min(max(int(max_deg * 111000), 2200), 4500)
-                        z_idx += 1
-                        extracted.append(
-                            {
-                                "id": f"zone-{z_idx}",
-                                "name": names[(z_idx - 1) % len(names)],
-                                "lat": round(float(center[0]), 4),
-                                "lng": round(float(center[1]), 4),
-                                "radius": radius_m,
-                                "cloudCover": round(0.75 + z_idx * 0.05, 2),
-                                "imputedNO2": f"{52 + z_idx * 7}.4 µg/m³",
-                                "description": f"Imputed S5P grid zone (cluster {z_idx})",
-                            }
-                        )
-                    if extracted:
-                        return extracted
-    except Exception as exc:
-        print("Dataset clustering error, using calibrated regional zones:", exc)
-
-    return fallback_zones

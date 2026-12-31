@@ -1,5 +1,6 @@
 'use client';
 
+import { escapeHtml } from '@/lib/escapeHtml';
 import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { loadGoogleMaps, mapThemeOptions } from '@/lib/googleMaps';
 import { currentTheme, useTheme } from '@/lib/theme';
@@ -10,18 +11,21 @@ interface SimulationMapProps {
   isSimulating: boolean;
 }
 
-export interface CloudZone {
+// A place the backend suggests for a flight; `launch` lies outside the airports' no-drone zones
+interface Target {
   id: string;
   name: string;
   lat: number;
   lng: number;
+  launch: { lat: number; lng: number };
   radius: number;
-  cloudCover: number;
-  imputedNO2?: string;
-  description?: string;
+  percent: number;
+  station: string;
+  km: number;
+  permission: string;
 }
 
-const MUMBAI_COORD = { lat: 19.0760, lng: 72.8777 };
+const MAP_CENTER = { lat: 19.0760, lng: 72.8777 };
 
 // Custom SVG path for an aerial Quadcopter:
 // Central avionics fuselage + forward nose pod + 4 diagonal motor arms + 4 rotor guards + propeller blades
@@ -62,87 +66,49 @@ export default function SimulationMap({ isSimulating }: SimulationMapProps) {
   const zoneOverlaysRef = useRef<{ circle: any; marker: any; id: string }[]>([]);
   const animRef = useRef<number | null>(null);
 
-  const [cloudZones, setCloudZones] = useState<CloudZone[]>([]);
-  const [activeZone, setActiveZone] = useState<CloudZone | null>(null);
+  const [targets, setTargets] = useState<Target[]>([]);
+  const [activeZone, setActiveZone] = useState<Target | null>(null);
   const [visitedZoneIds, setVisitedZoneIds] = useState<string[]>([]);
   const [missionPhase, setMissionPhase] = useState<'IDLE' | 'TRANSIT' | 'LOITER' | 'COMPLETED_PATROL'>('IDLE');
   const [loiterProgress, setLoiterProgress] = useState<number>(0);
-  const [currentSensorNO2, setCurrentSensorNO2] = useState<number>(38.4);
+  const [day, setDay] = useState<string | null>(null);
+  const [targetsFailed, setTargetsFailed] = useState(false);
+  const [mapReady, setMapReady] = useState(false);
   const [speed, setSpeed] = useState<number>(1);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   // Mutable refs for high-frequency animation loop
-  const dronePosRef = useRef<{ lat: number; lng: number }>(MUMBAI_COORD);
+  const dronePosRef = useRef<{ lat: number; lng: number }>(MAP_CENTER);
   const headingRef = useRef<number>(0);
   const visitedRef = useRef<Set<string>>(new Set());
-  const activeZoneRef = useRef<CloudZone | null>(null);
+  const activeZoneRef = useRef<Target | null>(null);
   const missionPhaseRef = useRef<'IDLE' | 'TRANSIT' | 'LOITER' | 'COMPLETED_PATROL'>('IDLE');
-  const cloudZonesRef = useRef<CloudZone[]>([]);
+  const targetsRef = useRef<Target[]>([]);
   const speedRef = useRef<number>(speed);
 
   useEffect(() => {
     speedRef.current = speed;
   }, [speed]);
 
-  // 1. Fetch Cloud Covered Zones from Backend / Satellite Dataset
+  // 1. The places the chat would suggest on the newest stored day
   useEffect(() => {
-    fetch('http://localhost:8000/api/v1/drone/cloud_zones')
+    fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1/drone/targets`)
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.json();
       })
-      .then((data) => {
-        if (data.zones && Array.isArray(data.zones)) {
-          setCloudZones(data.zones);
-          cloudZonesRef.current = data.zones;
+      .then((data: { date: string | null; targets: Target[] }) => {
+        setTargets(data.targets);
+        targetsRef.current = data.targets;
+        setDay(data.date);
+        if (data.targets.length > 0) {
+          dronePosRef.current = data.targets[0].launch;
+          droneMarkerRef.current?.setPosition(data.targets[0].launch);
         }
       })
       .catch((err) => {
-        console.warn('Could not fetch cloud zones from API, using regional dataset fallback:', err);
-        const fallback = [
-          {
-            id: 'zone-1',
-            name: 'Navi Mumbai Industrial Cloud Gap',
-            lat: 18.9875,
-            lng: 73.0325,
-            radius: 3200,
-            cloudCover: 0.88,
-            imputedNO2: '64.2 µg/m³',
-            description: 'Dense cloud occlusion over JNPT / industrial belt; high gap-fill imputation',
-          },
-          {
-            id: 'zone-2',
-            name: 'Thane Creek Cloud Cell',
-            lat: 19.2030,
-            lng: 72.9017,
-            radius: 3600,
-            cloudCover: 0.79,
-            imputedNO2: '58.1 µg/m³',
-            description: 'Marine haze and cumulus deck along the northern creek passage',
-          },
-          {
-            id: 'zone-3',
-            name: 'Kalyan-Dombivli Cloud Pocket',
-            lat: 19.2675,
-            lng: 73.1025,
-            radius: 3000,
-            cloudCover: 0.84,
-            imputedNO2: '71.5 µg/m³',
-            description: 'Persistent valley cloud gap masking ground emissions',
-          },
-          {
-            id: 'zone-4',
-            name: 'South Mumbai Maritime Cloud Deck',
-            lat: 18.9335,
-            lng: 72.8794,
-            radius: 3400,
-            cloudCover: 0.81,
-            imputedNO2: '46.3 µg/m³',
-            description: 'Coastal stratus boundary layer obscuring S5P retrieval',
-          },
-        ];
-        setCloudZones(fallback);
-        cloudZonesRef.current = fallback;
+        console.warn('Could not load the drone targets:', err);
+        setTargetsFailed(true);
       });
   }, []);
 
@@ -162,7 +128,7 @@ export default function SimulationMap({ isSimulating }: SimulationMapProps) {
 
         if (!mapRef.current) {
           const map = new googleMaps.Map(mapContainerRef.current, {
-            center: MUMBAI_COORD,
+            center: MAP_CENTER,
             zoom: 11,
             ...mapThemeOptions(currentTheme()),
             disableDefaultUI: false,
@@ -178,16 +144,16 @@ export default function SimulationMap({ isSimulating }: SimulationMapProps) {
 
           // Drone vector marker (arrow symbol with rotation)
           const droneMarker = new googleMaps.Marker({
-            position: MUMBAI_COORD,
+            position: dronePosRef.current,
             map: map,
             icon: getQuadcopterSymbol(googleMaps, 0, isSimulating),
-            title: 'AeroScale Drone (Autonomous Sentinel)',
+            title: 'Simulated drone',
             zIndex: 1000,
           });
 
           // Flight path polyline
           const flightPath = new googleMaps.Polyline({
-            path: [MUMBAI_COORD],
+            path: [],
             geodesic: true,
             strokeColor: '#38bdf8',
             strokeOpacity: 0.85,
@@ -198,6 +164,7 @@ export default function SimulationMap({ isSimulating }: SimulationMapProps) {
           mapRef.current = map;
           droneMarkerRef.current = droneMarker;
           flightPathRef.current = flightPath;
+          setMapReady(true);
         }
       })
       .catch((err) => {
@@ -214,11 +181,11 @@ export default function SimulationMap({ isSimulating }: SimulationMapProps) {
     };
   }, []);
 
-  // 3. Render and Update Cloud Zone Circles and Badges on Map
+  // 3. Render and Update Target Circles and Badges on Map
   useEffect(() => {
     const map = mapRef.current;
     const googleMaps = googleMapsRef.current;
-    if (!map || !googleMaps || cloudZones.length === 0) return;
+    if (!map || !googleMaps || targets.length === 0) return;
 
     // Clear existing overlays
     zoneOverlaysRef.current.forEach((z) => {
@@ -229,14 +196,14 @@ export default function SimulationMap({ isSimulating }: SimulationMapProps) {
 
     const infoWindow = new googleMaps.InfoWindow();
 
-    cloudZones.forEach((zone) => {
+    targets.forEach((zone) => {
       const isCurrentActive = activeZone?.id === zone.id;
       const isVisited = visitedZoneIds.includes(zone.id);
 
       // Color coding:
       // Active -> Amber glowing ring
       // Visited -> Emerald green verified ring
-      // Pending -> Cyan atmospheric cloud deck ring
+      // Pending -> Cyan ring
       const strokeColor = isCurrentActive ? '#fbbf24' : isVisited ? '#10b981' : '#38bdf8';
       const fillColor = isCurrentActive ? '#f59e0b' : isVisited ? '#10b981' : '#60a5fa';
       const fillOpacity = isCurrentActive ? 0.28 : isVisited ? 0.16 : 0.18;
@@ -273,19 +240,19 @@ export default function SimulationMap({ isSimulating }: SimulationMapProps) {
         const content = `
           <div style="font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11px; padding: 6px 8px; background: var(--color-panel); color: var(--color-fg); border-radius: 8px; min-width: 220px; border: 1px solid var(--color-line);">
             <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--color-line); padding-bottom: 4px; margin-bottom: 6px;">
-              <span style="font-weight: 700; color: ${strokeColor}; font-size: 11px;">${zone.name}</span>
+              <span style="font-weight: 700; color: ${strokeColor}; font-size: 11px;">${escapeHtml(zone.name)}</span>
               <span style="font-family: ui-monospace, monospace; font-size: 9px; padding: 2px 5px; border-radius: 4px; background: ${fillColor}33; color: ${strokeColor};">
-                ${isCurrentActive ? 'ACTIVE TARGET' : isVisited ? 'SAMPLED' : 'CLOUD GAP'}
+                ${isCurrentActive ? 'FLYING NOW' : isVisited ? 'FLOWN' : 'TARGET'}
               </span>
             </div>
             <div style="font-size: 10px; color: var(--color-fg-muted); margin-bottom: 4px;">
-              Cloud Cover: <strong style="color: var(--color-fg);">${Math.round(zone.cloudCover * 100)}%</strong> · Radius: <strong style="color: var(--color-fg);">${(zone.radius / 1000).toFixed(1)} km</strong>
+              Satellite NO₂: <strong style="color: var(--color-fg);">${zone.percent}%</strong> above the city's median${day ? ` on ${day}` : ''}
             </div>
             <div style="font-size: 10px; color: var(--color-fg-muted); margin-bottom: 4px;">
-              Imputed NO2: <strong style="color: var(--color-sky-400);">${zone.imputedNO2 || 'Estimated'}</strong>
+              Nearest reading: ${escapeHtml(zone.station)}, ${zone.km} km away
             </div>
             <p style="font-size: 9.5px; color: var(--color-fg-subtle); margin: 0; line-height: 1.3;">
-              ${zone.description || 'Persistent cloud-covered zone requiring autonomous drone inspection.'}
+              ${escapeHtml(zone.permission)}.
             </p>
           </div>
         `;
@@ -306,11 +273,11 @@ export default function SimulationMap({ isSimulating }: SimulationMapProps) {
       });
       zoneOverlaysRef.current = [];
     };
-  }, [cloudZones, activeZone, visitedZoneIds]);
+  }, [mapReady, targets, activeZone, visitedZoneIds, day]);
 
   // 4. Autonomous Navigation & Loitering Engine
   const findNearestUnvisited = useCallback(
-    (curLat: number, curLng: number, zones: CloudZone[], visited: Set<string>): CloudZone | null => {
+    (curLat: number, curLng: number, zones: Target[], visited: Set<string>): Target | null => {
       let unvisited = zones.filter((z) => !visited.has(z.id));
       if (unvisited.length === 0) {
         if (zones.length === 0) return null;
@@ -320,7 +287,7 @@ export default function SimulationMap({ isSimulating }: SimulationMapProps) {
         unvisited = zones;
       }
 
-      let best: CloudZone = unvisited[0];
+      let best: Target = unvisited[0];
       let minDist = Infinity;
 
       for (const z of unvisited) {
@@ -347,18 +314,19 @@ export default function SimulationMap({ isSimulating }: SimulationMapProps) {
       setLoiterProgress(0);
       setVisitedZoneIds([]);
       visitedRef.current.clear();
-      dronePosRef.current = MUMBAI_COORD;
+      const start = targetsRef.current[0]?.launch ?? MAP_CENTER;
+      dronePosRef.current = start;
       headingRef.current = 0;
 
       if (droneMarkerRef.current && googleMapsRef.current) {
-        droneMarkerRef.current.setPosition(MUMBAI_COORD);
+        droneMarkerRef.current.setPosition(start);
         droneMarkerRef.current.setIcon(
           getQuadcopterSymbol(googleMapsRef.current, 0, false)
         );
       }
 
       if (flightPathRef.current) {
-        flightPathRef.current.setPath([MUMBAI_COORD]);
+        flightPathRef.current.setPath([]);
       }
 
       if (animRef.current) {
@@ -368,10 +336,20 @@ export default function SimulationMap({ isSimulating }: SimulationMapProps) {
       return;
     }
 
-    const zones = cloudZonesRef.current;
+    const zones = targetsRef.current;
     if (zones.length === 0) return;
 
-    // Initialize first target zone: nearest to starting base
+    // The team drives to each launch point: the drone starts there and the map moves along
+    const showFlight = (target: Target) => {
+      dronePosRef.current = target.launch;
+      const maps = googleMapsRef.current;
+      if (!maps || !mapRef.current) return;
+      const bounds = new maps.LatLngBounds();
+      bounds.extend(target.launch);
+      bounds.extend({ lat: target.lat, lng: target.lng });
+      mapRef.current.fitBounds(bounds, { top: 300, bottom: 60, left: 60, right: 60 }); // below the info box;
+    };
+
     const initialTarget = findNearestUnvisited(
       dronePosRef.current.lat,
       dronePosRef.current.lng,
@@ -380,6 +358,7 @@ export default function SimulationMap({ isSimulating }: SimulationMapProps) {
     );
 
     if (initialTarget) {
+      showFlight(initialTarget);
       setActiveZone(initialTarget);
       activeZoneRef.current = initialTarget;
       setMissionPhase('TRANSIT');
@@ -389,7 +368,7 @@ export default function SimulationMap({ isSimulating }: SimulationMapProps) {
     let lastTimestamp = performance.now();
     let loiterStartAngle = 0;
     let loiterTraversedAngle = 0;
-    const pathHistory: { lat: number; lng: number }[] = [dronePosRef.current];
+    const pathHistory: { lat: number; lng: number }[] = [];
 
     const runSimulationLoop = (currentTimestamp: number) => {
       const dt = Math.min((currentTimestamp - lastTimestamp) / 1000, 0.1);
@@ -400,7 +379,7 @@ export default function SimulationMap({ isSimulating }: SimulationMapProps) {
       const curPos = dronePosRef.current;
 
       if (currentActive) {
-        // --- PHASE 1: TRANSIT TO CLOUD ZONE ---
+        // --- PHASE 1: TRANSIT ---
         if (missionPhaseRef.current === 'TRANSIT') {
           const dLat = currentActive.lat - curPos.lat;
           const dLng = (currentActive.lng - curPos.lng) * Math.cos((curPos.lat * Math.PI) / 180);
@@ -414,20 +393,16 @@ export default function SimulationMap({ isSimulating }: SimulationMapProps) {
           const bearingDeg = ((bearingRad * 180) / Math.PI + 360) % 360;
           headingRef.current = bearingDeg;
 
-          // Transit speed: ~600 m/s scaled by speed selector
-          const transitStepMeters = 550 * currentSpeedMultiplier * dt;
+          // about ten times faster than the real drone (10 m/s)
+          const transitStepMeters = 100 * currentSpeedMultiplier * dt;
 
-          // Boundary of loitering orbit (~60% of zone radius)
-          const loiterOrbitRadiusMeters = Math.max(currentActive.radius * 0.55, 1500);
+          const loiterOrbitRadiusMeters = currentActive.radius;
 
           if (distMeters > loiterOrbitRadiusMeters) {
             const ratio = transitStepMeters / distMeters;
             const nextLat = curPos.lat + (currentActive.lat - curPos.lat) * ratio;
             const nextLng = curPos.lng + (currentActive.lng - curPos.lng) * ratio;
             dronePosRef.current = { lat: nextLat, lng: nextLng };
-
-            // Baseline sensor value during transit
-            setCurrentSensorNO2(36 + Math.sin(currentTimestamp / 800) * 3);
           } else {
             // Reached loiter perimeter! Switch to LOITER
             missionPhaseRef.current = 'LOITER';
@@ -445,7 +420,7 @@ export default function SimulationMap({ isSimulating }: SimulationMapProps) {
 
         // --- PHASE 2: LOITER WITHIN ZONE (FULL 360° ROUND) ---
         else if (missionPhaseRef.current === 'LOITER') {
-          const loiterOrbitRadiusMeters = Math.max(currentActive.radius * 0.55, 1500);
+          const loiterOrbitRadiusMeters = currentActive.radius;
           const radiusLatDeg = loiterOrbitRadiusMeters / 111000;
           const radiusLngDeg = radiusLatDeg / Math.cos((currentActive.lat * Math.PI) / 180);
 
@@ -467,10 +442,6 @@ export default function SimulationMap({ isSimulating }: SimulationMapProps) {
           const pct = Math.min(100, Math.round((loiterTraversedAngle / (2 * Math.PI)) * 100));
           setLoiterProgress(pct);
 
-          // Elevated NO2 sensor value inside cloud gap
-          const baseImputed = currentActive.cloudCover * 65;
-          setCurrentSensorNO2(baseImputed + Math.sin(loiterTraversedAngle * 3) * 6);
-
           // Check if full round completed!
           if (loiterTraversedAngle >= 2 * Math.PI) {
             // Mark completed
@@ -481,11 +452,13 @@ export default function SimulationMap({ isSimulating }: SimulationMapProps) {
             const nextTarget = findNearestUnvisited(
               dronePosRef.current.lat,
               dronePosRef.current.lng,
-              cloudZonesRef.current,
+              targetsRef.current,
               visitedRef.current
             );
 
             if (nextTarget) {
+              showFlight(nextTarget);
+              pathHistory.length = 0;
               setActiveZone(nextTarget);
               activeZoneRef.current = nextTarget;
               missionPhaseRef.current = 'TRANSIT';
@@ -525,7 +498,7 @@ export default function SimulationMap({ isSimulating }: SimulationMapProps) {
         animRef.current = null;
       }
     };
-  }, [isSimulating, findNearestUnvisited]);
+  }, [isSimulating, findNearestUnvisited, targets, mapReady]);
 
   return (
     <div className="relative w-full h-full bg-core">
@@ -551,7 +524,7 @@ export default function SimulationMap({ isSimulating }: SimulationMapProps) {
                 }`}
               />
               <span className="font-semibold text-fg tracking-wide uppercase text-[10px]">
-                Autonomous Sentinel Link
+                Simulated flight
               </span>
             </div>
             <span
@@ -564,9 +537,9 @@ export default function SimulationMap({ isSimulating }: SimulationMapProps) {
               }`}
             >
               {missionPhase === 'LOITER'
-                ? 'Loitering & Sampling'
+                ? 'Circling the site'
                 : missionPhase === 'TRANSIT'
-                ? 'En Route Transit'
+                ? 'Flying to the site'
                 : 'Standby'}
             </span>
           </div>
@@ -574,7 +547,7 @@ export default function SimulationMap({ isSimulating }: SimulationMapProps) {
           {activeZone ? (
             <div className="space-y-1.5">
               <div className="flex items-start justify-between gap-2">
-                <span className="text-zinc-400 text-[10px]">Target Cloud Zone:</span>
+                <span className="text-zinc-400 text-[10px]">Flying to:</span>
                 <span className="text-fg font-medium text-right text-[11px] text-blue-300 truncate max-w-[170px]">
                   {activeZone.name}
                 </span>
@@ -583,7 +556,7 @@ export default function SimulationMap({ isSimulating }: SimulationMapProps) {
               {missionPhase === 'LOITER' && (
                 <div>
                   <div className="flex justify-between text-[10px] text-zinc-400 mb-1">
-                    <span>Loiter Orbit Round:</span>
+                    <span>Survey circle:</span>
                     <span className="text-amber-400 font-bold">{loiterProgress}%</span>
                   </div>
                   <div className="w-full h-1.5 bg-fg/15 rounded-full overflow-hidden border border-fg/10">
@@ -596,28 +569,33 @@ export default function SimulationMap({ isSimulating }: SimulationMapProps) {
               )}
 
               <div className="flex items-center justify-between text-[10px] pt-1">
-                <span className="text-zinc-400">Onboard DCP / In-Situ NO₂:</span>
-                <span className="font-bold text-emerald-400 font-mono">
-                  {currentSensorNO2.toFixed(1)} µg/m³
-                </span>
+                <span className="text-zinc-400">Satellite NO₂{day ? `, ${day}` : ''}:</span>
+                <span className="font-bold text-fg">{activeZone.percent}% above city median</span>
               </div>
+              <p className="text-[10px] text-amber-400">{activeZone.permission}.</p>
             </div>
           ) : (
             <p className="text-zinc-500 text-[11px]">
-              {isSimulating
-                ? 'Detecting nearest cloud-gap vector...'
-                : 'Connect Flight Controller to begin cloud-gap patrol.'}
+              {targetsFailed
+                ? 'The targets could not be loaded: check that the backend is running.'
+                : isSimulating
+                ? 'Loading the targets...'
+                : 'Connect the flight controller, or press V, to start the simulation.'}
             </p>
           )}
+
+          <p className="text-zinc-500 text-[10px]">
+            A simulation: nothing flies and nothing is measured. Launch points are estimates; the Digital Sky map decides where flying is allowed.
+          </p>
 
           {/* Zones Visited Pill Summary */}
           <div className="pt-2 border-t border-fg/5 flex items-center justify-between text-[10px] text-zinc-400">
             <span className="flex items-center gap-1.5">
               <Cloud className="w-3.5 h-3.5 text-blue-400" />
-              Zones Patrol:
+              Places:
             </span>
             <span className="font-medium text-fg">
-              {visitedZoneIds.length} / {cloudZones.length} Sampled
+              {visitedZoneIds.length} / {targets.length} flown
             </span>
           </div>
         </div>
@@ -634,10 +612,10 @@ export default function SimulationMap({ isSimulating }: SimulationMapProps) {
             onChange={(e) => setSpeed(Number(e.target.value))}
             className="bg-zinc-900 border border-fg/10 text-fg rounded px-2 py-1 outline-none text-xs font-mono cursor-pointer"
           >
-            <option value={1}>1x Real-Time</option>
-            <option value={2}>2x Speed</option>
-            <option value={5}>5x Fast Patrol</option>
-            <option value={10}>10x Hyper</option>
+            <option value={1}>1x</option>
+            <option value={2}>2x</option>
+            <option value={5}>5x</option>
+            <option value={10}>10x</option>
           </select>
         </div>
 

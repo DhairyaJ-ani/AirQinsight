@@ -18,9 +18,9 @@ from ..env import setting
 
 EARTH_R = 6_371_000.0
 
-# Ground station: the launch base of the Pi drone portal (SimulationMap MUMBAI_COORD); override per site
-HOME = (float(setting("DRONE_HOME_LAT", "19.0760")), float(setting("DRONE_HOME_LON", "72.8777")))
-HOME_NAME = setting("DRONE_HOME_NAME", "Drone ground station (Pi portal base)")
+# Ground station: an example in Thane, outside the airports' no-drone zones; set the real one in the environment
+HOME = (float(setting("DRONE_HOME_LAT", "19.2183")), float(setting("DRONE_HOME_LON", "72.9781")))
+HOME_NAME = setting("DRONE_HOME_NAME", "Drone ground station (example, Thane)")
 
 # Airframe (a typical 5-inch-class survey quad on a 4S Li-ion/LiPo pack); override with env if different
 DRONE = {
@@ -40,8 +40,12 @@ ORBIT_RADIUS_M = 150.0
 ORBIT_LAPS = 2
 MAX_PLANS = 3
 
-# major airports (DGCA Digital Sky: <8 km of the perimeter is yellow zone -> ATC permission needed;
-# 8-12 km allows up to 200 ft / 60 m; beyond is green up to 400 ft / 120 m). Verify on the Digital Sky map.
+# Drone Rules 2021 (PIB backgrounder RU-35-01-0053-280122), counted from the airport's perimeter: 5-8 km needs air traffic control's
+# permission from the ground up, 8-12 km only above 60 m, beyond that above 120 m. Nearer than 5 km is the red zone (Central Government only);
+# the 5 km follows from where the yellow zone starts. The Digital Sky map decides.
+RED_KM, YELLOW_KM, LOW_KM = 5, 8, 12
+# shortcut: one distance from an airport's centre to its edge for all of them, use the Digital Sky polygons when they can be downloaded
+PERIMETER_KM = 2.5
 AIRPORTS = {
     "Chhatrapati Shivaji Maharaj Intl (BOM)": (19.0896, 72.8656),
     "Juhu Aerodrome": (19.0981, 72.8342),
@@ -101,13 +105,30 @@ def _energy_mah(power_w: float, seconds: float) -> float:
 
 
 FORWARD_LAUNCH_KM = 3.0  # forward launch point for sites beyond the battery range of the ground station
+NEAR_LAUNCH_KM = 0.5  # instead, where 3 km would bring the drone into a stricter airport zone or nearer to a restricted site
+
+
+def _airspace(a: tuple[float, float], b: tuple[float, float]) -> dict:
+    """The strictest airport zone on the straight line from ``a`` to ``b``; ``distance_km`` is to the airport's edge."""
+    route = [(a[0] + (b[0] - a[0]) * k / 20, a[1] + (b[1] - a[1]) * k / 20) for k in range(21)]
+    km, name = min((min(_haversine(p, pos) for p in route) / 1000, name) for name, pos in AIRPORTS.items())
+    km = max(0.0, km - PERIMETER_KM)
+    zone, max_agl = (("red", 0) if km < RED_KM else ("yellow", 0) if km < YELLOW_KM
+                     else ("yellow_8_12", 60) if km < LOW_KM else ("green", 120))
+    return {"nearest_airport": name, "distance_km": round(km, 1), "zone": zone, "max_agl_m": max_agl}
+
+
+def in_red_zone(target: dict) -> bool:
+    """Whether the flight to ``target`` would enter an airport's no-drone zone, also from the forward launch point."""
+    flight = plan(target, 0.0, 0.0)
+    return (flight["relocation"] or flight)["airspace"]["zone"] == "red"
 
 
 def plan(target: dict, wind_ms: float, wind_from_deg: float, static=None, grid=None, haze: dict | None = None,
          home: tuple[float, float] | None = None, home_name: str | None = None, relocate: bool = True) -> dict:
-    """Flight plan from the ground station (or ``home``) to ``target`` ({'lat','lon','near', ...}). When the
-    battery cannot cover the round trip, ``relocation`` holds a full plan from a forward launch point on the
-    same line, ``FORWARD_LAUNCH_KM`` from the site (reached by road)."""
+    """Flight plan from the ground station (or ``home``) to ``target`` ({'lat','lon','near', 'avoid': restricted places, ...}). When the
+    battery cannot cover the round trip or the way there crosses a no-drone zone, ``relocation`` holds a full plan
+    from a forward launch point on the same line, near the site (reached by road)."""
     home = home or HOME
     dest = (target["lat"], target["lon"])
     distance = _haversine(home, dest)
@@ -117,18 +138,8 @@ def plan(target: dict, wind_ms: float, wind_from_deg: float, static=None, grid=N
     back_leg = _leg(distance, back_track, wind_ms, wind_from_deg)
 
     # airspace
-    route = [(home[0] + (dest[0] - home[0]) * k / 20, home[1] + (dest[1] - home[1]) * k / 20) for k in range(21)]
-    nearest_name, nearest_km = None, float("inf")
-    for name, pos in AIRPORTS.items():
-        d = min(_haversine(p, pos) for p in route) / 1000
-        if d < nearest_km:
-            nearest_name, nearest_km = name, d
-    if nearest_km < 8:
-        zone, max_agl = "yellow", 0
-    elif nearest_km < 12:
-        zone, max_agl = "yellow_8_12", 60
-    else:
-        zone, max_agl = "green", 120
+    air = _airspace(home, dest)
+    zone, max_agl = air["zone"], air["max_agl_m"]
 
     # cruise below the airspace ceiling (8-12 km from an airport: 60 m without permission)
     cruise_agl = min(CRUISE_AGL_M, max_agl) if max_agl else CRUISE_AGL_M
@@ -177,16 +188,18 @@ def plan(target: dict, wind_ms: float, wind_from_deg: float, static=None, grid=N
         issues.append("wind")
     if total_mah > usable:
         issues.append("battery")
-    if zone == "yellow":
-        issues.append("airspace")
+    if zone in ("yellow", "red"):
+        issues.append("airspace" if zone == "yellow" else "red_zone")
     if haze and haze.get("class") in ("moderate", "dense"):
         issues.append("visibility")
     go = "go" if not issues else ("conditional" if set(issues) <= {"airspace", "visibility"} else "no_go")
 
     relocation = None
-    if relocate and "battery" in issues and distance > FORWARD_LAUNCH_KM * 1000:
-        f = FORWARD_LAUNCH_KM * 1000 / distance  # point on the home->site line, FORWARD_LAUNCH_KM from the site
-        forward = (dest[0] + (home[0] - dest[0]) * f, dest[1] + (home[1] - dest[1]) * f)
+    if relocate and {"battery", "red_zone"} & set(issues) and distance > FORWARD_LAUNCH_KM * 1000:
+        far, close = ((dest[0] + (home[0] - dest[0]) * km * 1000 / distance, dest[1] + (home[1] - dest[1]) * km * 1000 / distance)
+                      for km in (FORWARD_LAUNCH_KM, NEAR_LAUNCH_KM))  # points on the home->site line
+        nearer = any(_haversine(far, place) < _haversine(dest, place) for place in target.get("avoid") or [])
+        forward = far if not nearer and _airspace(far, dest)["zone"] == _airspace(close, dest)["zone"] else close
         relocation = plan(target, wind_ms, wind_from_deg, static, grid, haze, home=forward,
                           home_name="Forward launch point (by road)", relocate=False)
 
@@ -220,7 +233,7 @@ def plan(target: dict, wind_ms: float, wind_from_deg: float, static=None, grid=N
         "phases": phase_rows, "total_time_min": round(total_s / 60, 1), "total_mah": round(total_mah),
         "battery": {"capacity_mah": DRONE["battery_mah"], "usable_mah": round(usable), "remaining_pct": round(remaining_pct),
                     "max_radius_km": None if max_radius_km is None else round(max_radius_km, 1)},
-        "airspace": {"nearest_airport": nearest_name, "distance_km": round(nearest_km, 1), "zone": zone, "max_agl_m": max_agl},
+        "airspace": air,
         "issues": issues, "decision": go, "relocation": relocation,
         "survey": {"orbit_radius_m": ORBIT_RADIUS_M, "laps": ORBIT_LAPS, "altitude_agl_m": survey_agl,
                    "sampling": "NO2 sensor 1 Hz, camera frame every 5 s for DCP haze, geo-tagged"},
@@ -231,14 +244,20 @@ def plan(target: dict, wind_ms: float, wind_from_deg: float, static=None, grid=N
 
 def plans_for(facts: dict, static=None, grid=None, haze: dict | None = None) -> list[dict]:
     """Flight plans for the report's places that need inspection (anomalies first, then hotspots above the
-    CPCB limit), up to ``MAX_PLANS``."""
+    CPCB limit), up to ``MAX_PLANS``. A place next to a CPCB station is checked there instead (``station_checks``); one in an
+    airport's no-drone zone gets no plan (``red_sites``)."""
+    from .station_check import split
+
     targets = [a for a in facts.get("anomalies") or []]
     if not targets:
         targets = [h for h in facts.get("hotspots") or [] if h.get("value", 0) > 80]
+    targets, facts["station_checks"] = split(targets[:MAX_PLANS], facts["date"])
+    facts["red_sites"] = [t["near"] for t in targets if in_red_zone(t)]
+    targets = [t for t in targets if t["near"] not in facts["red_sites"]]
     fc = facts.get("forecast") or {}
     wind_ms = fc.get("wind_speed") or 0.0
     wind_from = fc.get("wind_from_deg") or 0.0
-    return [plan(t, wind_ms, wind_from, static, grid, haze) for t in targets[:MAX_PLANS]]
+    return [plan(t, wind_ms, wind_from, static, grid, haze) for t in targets]
 
 
 def route_map(fp: dict, surface: np.ndarray | None, grid, colourise, scale: int = 4,

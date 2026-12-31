@@ -3,11 +3,13 @@
 *Version: 2.1.0*  
 *Audit Date: 2026-10-13*  
 *Audit Status: Verified against Repository Code, 335 Automated Tests & Production Builds*  
-*Companion Document: [SYSTEM_ARCHITECTURE.md](file:///Users/dhairyapunitjani/Development/My%20bharat%202026/AirQinsight/SYSTEM_ARCHITECTURE.md)*
+*Companion Document: [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md)*
 
 ---
 
 ## 1. Overall Fulfilment Dashboard
+
+> **Read this first:** "Fulfilled" below means that the feature exists and its tests pass. It says nothing about accuracy or real-world use. The NO₂ map does not rank neighbourhoods and missed all 57 station readings above the CPCB limit (`DATASET_CARD.md`); proven social impact is 0 until the sessions in `PILOT_KIT.md` have been held.
 
 The requirements fulfilment audit evaluates the implemented capabilities of the AirQ Insight platform across four functional and technical categories. Each status is rigorously assigned based on direct code inspection, runtime test verification, and data presence.
 
@@ -226,7 +228,7 @@ This plain-English guide explains AirQ Insight's core capabilities for environme
 - **Requirement:** Downscale satellite rasters using a machine learning ensemble with mass conservation.
 - **Status:** **Fulfilled**
 - **One-line explanation:** Ensemble blending XGBoost (0.50), RF (0.30), and LightGBM (0.20) with iterative backprojection conservation.
-- **Detailed explanation:** `EnsembleDownscaler` blends gradient boosted trees and bagged forests to downscale 2.5 km satellite rasters to 250 m, executing iterative backprojection to conserve total atmospheric column mass.
+- **Detailed explanation:** `EnsembleDownscaler` blends gradient boosted trees and bagged forests to downscale 3.9 km satellite rasters to 250 m, executing iterative backprojection to conserve total atmospheric column mass.
 - **Technical implementation:** `backend/ml_engine/ensemble.py`, `backend/ml_engine/pipeline.py`
 - **Evidence:** `backend/tests/test_ensemble_xai_simulator.py::test_ensemble_downscaler_prediction` passing.
 - **Limitations:** Requires land-use and meteorological covariates; falls back to single XGBoost if ensemble is disabled.
@@ -483,7 +485,7 @@ This plain-English guide explains AirQ Insight's core capabilities for environme
 
 #### `DOC-001`: System Architecture Documentation (`SYSTEM_ARCHITECTURE.md`)
 - **Status:** **Fulfilled**
-- **Evidence:** Complete, repository-grounded [SYSTEM_ARCHITECTURE.md](file:///Users/dhairyapunitjani/Development/My%20bharat%202026/AirQinsight/SYSTEM_ARCHITECTURE.md) created at repository root.
+- **Evidence:** Complete, repository-grounded [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md) created at repository root.
 
 #### `DOC-002`: Requirements Fulfilment Audit (`REQUIREMENTS_FULFILMENT.md`)
 - **Status:** **Fulfilled**

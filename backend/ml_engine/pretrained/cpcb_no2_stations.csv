@@ -1,0 +1,78 @@
+sensor_id,name,lat,lon,city
+12235893,"Powai, Mumbai - MPCB",19.1375,72.91506,mumbai
+12235902,"Mahape, Navi Mumbai - MPCB",19.11351,73.00898,mumbai
+12236382,"Deonar, Mumbai - IITM",19.04946,72.923,mumbai
+12236391,"Khindipada-Bhandup West, Mumbai - IITM",19.16533,72.9221,mumbai
+12236408,"Chakala-Andheri East, Mumbai - IITM",19.11074,72.86084,mumbai
+12236415,"Borivali East, Mumbai - IITM",19.23241,72.86895,mumbai
+12236423,"Malad West, Mumbai - IITM",19.19709,72.82204,mumbai
+12236432,"Siddharth Nagar-Worli, Mumbai - IITM",19.00008,72.81399,mumbai
+12238255,"Kasarvadavali, Thane - MPCB",19.26777,72.97182,mumbai
+12238273,"Sector-2E Kalamboli, Navi Mumbai - MPCB",19.02579,73.10297,mumbai
+12238282,"Upvan Fort, Thane - MPCB",19.22228,72.95798,mumbai
+12238318,"CBD Belapur, Belapur - MPCB",19.02439,73.04067,mumbai
+12238327,"Kopripada-Vashi, Navi Mumbai - MPCB",19.09034,73.01423,mumbai
+12238336,"Bhayandar West, Mira-Bhayandar - MPCB",19.29648,72.84092,mumbai
+12238345,"Mindspace-Malad West, Mumbai - MPCB",19.18787,72.83041,mumbai
+12238372,"Bandra Kurla Complex, Mumbai - MPCB",19.06593,72.86213,mumbai
+12238381,"Chembur, Mumbai - MPCB",19.03646,72.89544,mumbai
+12238408,"Kherwadi_Bandra East, Mumbai - MPCB",19.06321,72.84563,mumbai
+12238564,"Byculla, Mumbai - BMC",18.9767,72.838,mumbai
+12238573,"Shivaji Nagar, Mumbai - BMC",19.0605,72.92336,mumbai
+12238582,"Kandivali West, Mumbai - BMC",19.21586,72.83172,mumbai
+12238591,"Sewri, Mumbai - BMC",19.00008,72.85673,mumbai
+12238600,"Ghatkopar, Mumbai - BMC",19.08369,72.92097,mumbai
+12243946,"Sanpada, Navi Mumbai - MPCB",19.05758,73.01514,mumbai
+12252655,"Borivali East, Mumbai - MPCB",19.22433,72.86581,mumbai
+12708243,"Bandra Kurla Complex, Mumbai - IITM",19.05354,72.84643,mumbai
+15645509,"Kalu Nagar, Dombivli - MPCB",19.22684,73.07885,mumbai
+12234675,"CRRI Mathura Road, New Delhi - IMD",28.5512,77.27357,delhi
+12234681,"Burari Crossing, New Delhi - IMD",28.72565,77.20116,delhi
+12234687,"North Campus, DU, Delhi - IMD",28.65738,77.15854,delhi
+12234693,"IGI Airport (T3), Delhi - IMD",28.56278,77.11801,delhi
+12234699,"Pusa, Delhi - IMD",28.63964,77.14626,delhi
+12234705,"Aya Nagar, New Delhi - IMD",28.47426,77.13161,delhi
+12234711,"Lodhi Road, New Delhi - IMD",28.59182,77.22731,delhi
+12234723,"Shadipur, Delhi - CPCB",28.65148,77.14731,delhi
+12234741,"NSIT Dwarka, Delhi - CPCB",28.60909,77.03254,delhi
+12234750,"ITO, New Delhi - CPCB",28.62862,77.24106,delhi
+12234757,"DTU, New Delhi - CPCB",28.75005,77.11126,delhi
+12234766,"Sirifort, Delhi - CPCB",28.55042,77.21594,delhi
+12234775,"Mandir Marg, New Delhi - DPCC",28.63643,77.20107,delhi
+12234784,"R K Puram, Delhi - DPCC",28.56326,77.18694,delhi
+12234793,"Punjabi Bagh, Delhi - DPCC",28.67404,77.13102,delhi
+12234999,"Ashok Vihar, Delhi - DPCC",28.69538,77.18166,delhi
+12235008,"Dr. Karni Singh Shooting Range, Delhi - DPCC",28.49857,77.26484,delhi
+12235017,"Dwarka-Sector 8, Delhi - DPCC",28.57103,77.0719,delhi
+12235026,"Jahangirpuri, Delhi - DPCC",28.73282,77.17063,delhi
+12235035,"Jawaharlal Nehru Stadium, Delhi - DPCC",28.58028,77.23383,delhi
+12235044,"Major Dhyan Chand National Stadium, Delhi - DPCC",28.61128,77.23774,delhi
+12235053,"Narela, Delhi - DPCC",28.82284,77.10198,delhi
+12235062,"Najafgarh, Delhi - DPCC",28.57017,76.93376,delhi
+12235071,"Okhla Phase-2, Delhi - DPCC",28.53078,77.27126,delhi
+12235080,"Nehru Nagar, Delhi - DPCC",28.56789,77.25051,delhi
+12235089,"Rohini, Delhi - DPCC",28.73253,77.11992,delhi
+12235098,"Patparganj, Delhi - DPCC",28.62375,77.2872,delhi
+12235107,"Sonia Vihar, Delhi - DPCC",28.71051,77.24949,delhi
+12235121,"Wazirpur, Delhi - DPCC",28.69979,77.16545,delhi
+12235130,"Vivek Vihar, Delhi - DPCC",28.67234,77.31526,delhi
+12235184,"Sector - 125, Noida, UP - UPPCB",28.54476,77.32313,delhi
+12235291,"Bawana, Delhi - DPCC",28.7762,77.05107,delhi
+12235300,"Mundka, Delhi - DPCC",28.68468,77.07657,delhi
+12235309,"Sri Aurobindo Marg, Delhi - DPCC",28.53135,77.19016,delhi
+12235318,"Pusa, Delhi - DPCC",28.63964,77.14626,delhi
+12235607,"Anand Vihar, New Delhi - DPCC",28.64684,77.31603,delhi
+12235695,"Alipur, Delhi - DPCC",28.81533,77.15301,delhi
+12235704,"NISE Gwal Pahari, Gurugram - IMD",28.42268,77.14894,delhi
+12235785,"Loni, Ghaziabad - UPPCB",28.75729,77.27879,delhi
+12235948,"Sector-1, Noida - UPPCB",28.58925,77.32196,delhi
+12236358,"Chandni Chowk, Delhi - IITM",28.65676,77.22723,delhi
+14258985,"Vikas Sadan, Gurugram - HSPCB",28.45012,77.02631,delhi
+14769470,"IIT Delhi, Delhi - IITM",28.54246,77.19165,delhi
+15554700,"JNU, Delhi - DPCC",28.54072,77.16854,delhi
+15554712,"NSUT Jaffarpur, Delhi - DPCC",28.594,76.90942,delhi
+15554724,"Commonwealth Sports Complex, Delhi - DPCC",28.61583,77.27199,delhi
+15554736,"IGNOU_Maidan Garhi, Delhi - DPCC",28.49362,77.20116,delhi
+15578287,"Cantonment Area, Delhi - DPCC",28.59417,77.1251,delhi
+15888914,"Prashant Garden, Khora - UPPCB",28.61119,77.34206,delhi
+15890337,"Ved Vihar-Loni, Ghaziabad - UPPCB",28.73915,77.27367,delhi

@@ -16,13 +16,13 @@ export type Frame = {
 
 export type UseGeoTiffLoaderReturn = {
   frames: Map<string, Frame>;
-  loadFrame: (timestamp: string) => Promise<Frame>;
+  loadFrame: (timestamp: string) => Promise<Frame | null>;
   isLoading: boolean;
   error: string | null;
   bbox: [number, number, number, number] | null;
 };
 
-const API_BASE = 'http://localhost:8000';
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
 function getSeedFromTimestamp(ts: string): number {
   const time = new Date(ts).getTime();
@@ -32,7 +32,7 @@ function getSeedFromTimestamp(ts: string): number {
 
 export function useGeoTiffLoader(
   timestamps: string[] = [],
-  datasetId: string = 'no2_61day_2025',
+  datasetId: string = 'no2_50day_2026',
   pollutant: string = 'no2'
 ): UseGeoTiffLoaderReturn {
   const cacheRef = useRef<Map<string, Frame>>(new Map());
@@ -52,7 +52,10 @@ export function useGeoTiffLoader(
   }
 
   // Fetch or generate frame implementation
-  const fetchSingleFrame = useCallback(async (timestamp: string): Promise<Frame> => {
+  // A frame that failed is asked for again after 10 s, not on every animation tick
+  const failedAt = useRef(new Map<string, number>());
+  const requestFrame = useCallback(async (timestamp: string): Promise<Frame | null> => {
+    if (Date.now() - (failedAt.current.get(timestamp) ?? 0) < 10_000) return null;
     // 1. Check local in-memory cache first
     if (cacheRef.current.has(timestamp)) {
       return cacheRef.current.get(timestamp)!;
@@ -124,6 +127,8 @@ export function useGeoTiffLoader(
       const u = rasters[1] as Float32Array;
       const v = rasters[2] as Float32Array;
 
+      if (prevParamsRef.current.datasetId !== datasetId || prevParamsRef.current.pollutant !== pollutant) return null; // late answer for another map
+
       const frame: Frame = {
         no2,
         u,
@@ -143,13 +148,26 @@ export function useGeoTiffLoader(
     } catch (err: unknown) {
       const errorMsg = err instanceof Error ? err.message : 'Failed to fetch GeoTIFF frame';
       // Never draw an invented field: the page shows the message instead
-      setError(errorMsg);
-      throw err;
+      console.warn(`No map for ${timestamp}: ${errorMsg}`);
+      setError(err instanceof TypeError ? 'The map could not be loaded. Is the backend running?' : errorMsg);
+      failedAt.current.set(timestamp, Date.now());
+      return null;
     }
-  }, [pollutant]);
+  }, [datasetId, pollutant]);
+
+  // The animation asks on every tick: one request per frame at a time
+  const pending = useRef(new Map<string, Promise<Frame | null>>());
+  const fetchSingleFrame = useCallback((timestamp: string): Promise<Frame | null> => {
+    const key = `${datasetId}|${pollutant}|${timestamp}`;
+    const running = pending.current.get(key);
+    if (running) return running;
+    const request = requestFrame(timestamp).finally(() => pending.current.delete(key));
+    pending.current.set(key, request);
+    return request;
+  }, [requestFrame, datasetId, pollutant]);
 
   const loadFrame = useCallback(
-    async (timestamp: string): Promise<Frame> => {
+    async (timestamp: string): Promise<Frame | null> => {
       setIsLoading(true);
       try {
         const frame = await fetchSingleFrame(timestamp);

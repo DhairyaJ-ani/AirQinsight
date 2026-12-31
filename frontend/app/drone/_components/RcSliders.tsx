@@ -57,11 +57,14 @@ export default function RcSliders({ isSimulating }: RcSlidersProps) {
   };
 
   return (
-    <div className="flex gap-4 p-4 bg-core rounded-lg border border-fg/5 shadow-inner">
-      {renderSlider('THR', channels.throttle, false)}
-      {renderSlider('ROL', channels.roll)}
-      {renderSlider('PIT', channels.pitch)}
-      {renderSlider('YAW', channels.yaw)}
+    <div className="p-4 bg-core rounded-lg border border-fg/5 shadow-inner">
+      <p className="mb-2 text-[9px] font-mono text-zinc-500">Simulated sticks (random)</p>
+      <div className="flex gap-4">
+        {renderSlider('THR', channels.throttle, false)}
+        {renderSlider('ROL', channels.roll)}
+        {renderSlider('PIT', channels.pitch)}
+        {renderSlider('YAW', channels.yaw)}
+      </div>
     </div>
   );
 }

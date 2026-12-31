@@ -11,7 +11,7 @@ function SignUpForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const redirectPath = searchParams.get('redirect') || '/';
-  const targetDestination = redirectPath.startsWith('/') ? redirectPath : '/';
+  const targetDestination = /^\/(?![\/\\])/.test(redirectPath) ? redirectPath : '/' // a path here, never another site;
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -94,30 +94,6 @@ function SignUpForm() {
         setErrorMessage('An account with this email already exists.');
         setIsLoading(false);
         return;
-      }
-
-      // Check if user object was returned
-      if (data?.user) {
-        // Ensure profile row exists in profiles table with default role and non-blocked status
-        try {
-          const { data: existingProfile } = await supabase
-            .from('profiles')
-            .select('id')
-            .eq('id', data.user.id)
-            .single();
-
-          if (!existingProfile) {
-            await supabase.from('profiles').insert({
-              id: data.user.id,
-              email: trimmedEmail.toLowerCase(),
-              full_name: trimmedName,
-              role: 'NORMAL_USER',
-              is_blocked: false,
-            });
-          }
-        } catch {
-          // If trigger already inserted or RLS limits insert, proceed gracefully
-        }
       }
 
       // Handle email verification flow if session was not returned immediately

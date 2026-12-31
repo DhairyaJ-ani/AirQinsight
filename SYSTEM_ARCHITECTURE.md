@@ -19,7 +19,7 @@
 5. **General Public & Community Advocates:** Citizens seeking localized, transparent air quality insights with explainable environmental drivers rather than opaque indices.
 
 ### 1.3 Major Capabilities
-- **Physics-Ensemble Satellite Downscaling:** Downscales regional satellite rasters from coarse resolution (~2.5 km) to street-level granularity (~250 m) using a physics-preserving machine learning ensemble (XGBoost, Random Forest, LightGBM) calibrated on spatial block folds, enforcing mass conservation through iterative backprojection.
+- **Physics-Ensemble Satellite Downscaling:** Downscales regional satellite rasters from coarse resolution (~3.9 km) to street-level granularity (~250 m) using a physics-preserving machine learning ensemble (XGBoost, Random Forest, LightGBM) calibrated on spatial block folds, enforcing mass conservation through iterative backprojection.
 - **Multi-Pollutant Geospatial Visualizations:** Unified multi-pollutant exploration supporting Nitrogen Dioxide ($\text{NO}_2$), Fine Particulate Matter ($\text{PM}_{2.5}$), Coarse Particulate Matter ($\text{PM}_{10}$), Sulfur Dioxide ($\text{SO}_2$), Ozone ($\text{O}_3$), and Carbon Monoxide ($\text{CO}$), respecting distinct physical measurement types (tropospheric vertical column density vs. surface concentration).
 - **Physical Plume Advection & Spatiotemporal Forecasting:** Physics engine solving the 2D Advection-Diffusion Equation with ERA5 wind vector fields, predicting short-term plume dispersion over 30- to 120-minute lead horizons. A ConvLSTM forecasts NO₂ 1–6 hours ahead at CPCB stations in Mumbai and Delhi from their live readings.
 - **Explainable AI (XAI) & Dynamic Attribution:** Game-theoretic SHAP (SHapley Additive exPlanations) tree explainers and perturbation-based recurrent explanations providing feature-level percentage drivers (road density, boundary layer height, temperature, industrial proximity) paired with entropy-grounded confidence scores.
@@ -252,7 +252,7 @@ flowchart LR
 ### 6.1 Geospatial Lineage & Datasets
 1. **Sentinel-5P TROPOMI NO₂ Tropospheric Column Dataset:**
    - **Coverage:** Complete 61-day daily sequence from 1 November 2025 through 31 December 2025 (`backend/data/no2_61day_2025/`).
-   - **Resolution:** Native ~2.5 km pixel spacing over the National Capital Region (NCR) & Mumbai domain.
+   - **Resolution:** Native ~3.9 km pixel spacing over the National Capital Region (NCR) & Mumbai domain.
    - **Units:** $\mu\text{mol/m}^2$ (tropospheric vertical column density).
    - **Test Dataset:** Separate 8-image benchmark sample dataset maintained under `backend/data/sentinel_test_samples/` strictly isolated from historical training series.
 2. **CAMS Multi-Pollutant Daily Collection:**
@@ -277,7 +277,7 @@ AirQ Insight strictly decouples four distinct AI/ML subsystems:
 
 ### 7.1 Subsystem 1: Satellite Downscaling Ensemble
 - **Implementation:** `backend/ml_engine/ensemble.py` & `backend/ml_engine/downscaling/`
-- **Objective:** Upsample ~2.5 km satellite columns to ~250 m grid resolution using land use, road density, meteorological proxies, and elevation.
+- **Objective:** Upsample ~3.9 km satellite columns to ~250 m grid resolution using land use, road density, meteorological proxies, and elevation.
 - **Model Blend:**
   $$\hat{y}_{\text{ensemble}} = 0.50 \cdot \hat{y}_{\text{XGBoost}} + 0.30 \cdot \hat{y}_{\text{RandomForest}} + 0.20 \cdot \hat{y}_{\text{LightGBM}}$$
 - **Leakage Prevention:** Validation splits are strictly isolated using `temporal_split` (chronological boundaries: train on past dates, validate on future dates) and `spatial_split` (spatial block k-fold grouping contiguous coordinate clusters).
