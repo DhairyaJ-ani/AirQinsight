@@ -43,7 +43,7 @@ The training data and scripts in `backend/cache/national10` (125 MB) and `backen
    health answers; "map and report" now runs both. `./start.sh` installs and starts everything.
 6. After three independent reviews (setup, researcher, social impact):
    - Chat: someone who cannot breathe gets 108 first and nothing else (`app/agent/emergency.py`; English, Hindi, Marathi). Health answers use the city named, never Mumbai's readings by default.
-   - Chat: 21 Mumbai neighbourhoods (`app/agent/places.py`) with their CPCB station within 2 km and the two-year satellite check; this year against last; "I cannot know this" for deaths and
+   - Chat: 22 Mumbai neighbourhoods (`app/agent/places.py`) with their CPCB station within 2 km and the two-year satellite check; this year against last; "I cannot know this" for deaths and
      court questions; a question that names several dates is told that one day is answered at a time.
    - Station days on which a sensor stays within 1 ug/m3 for five days are left out (`_flat` in `station_check.py`): Mahape completely, most of Powai, parts of six others.
      Scores now: 2025 RMSE 21.8 (the average alone: 21.7), 2026 RMSE 16.3 (16.0); still 0 of 50 and 0 of 7. The table in item 4 was made before this filter.
@@ -84,6 +84,11 @@ The training data and scripts in `backend/cache/national10` (125 MB) and `backen
      `DRONE_HOME_LAT`, `DRONE_HOME_LON` and `DRONE_HOME_NAME` to the real one. The `/drone` page flies to the chat's own targets from legal launch points; its invented zones and NO2 values are gone. A flight goes to the named site's own
      position (`flight_service._aim`), not to the satellite cell's centre; beside a restricted site
      it launches from 0.5 km away instead of 3 km. The pin panel lists each site's finding from `/analyze/contributions` with a "Why?" option.
+   - Committed, not pushed: the case file finds more. Hourly NO2 and PM2.5 of 27 CPCB stations for November and December of 2025 and 2026 are stored in
+     `ml_engine/pretrained/station_hours_mumbai.npz` (`python -m ml_engine.report.station_hours` rebuilds it from `backend/cache/hindcast`). A pattern is only claimed if both years show it.
+     Also new: aircraft NOx (9,140 kg a day), the ward's vehicle NOx, main roads, and Andheri West as its own place (it has no station; before, it got Andheri East's).
+     Tested and left out: wind direction at the Andheri station, because the two years disagree. Open: the study's city total leaves out aircraft NOx (its Table 3.36 is blank there), so our city split does too.
+     Andheri's gap to the other stations fell from +40 to +9 ug/m3 in a year: a changed source or a changed instrument, not known.
    - Committed, not pushed: the case file (`app/services/case_service.py`, "Build a case for Trombay on 23 Nov 2025"): measurements, two-year history, places to check with evidence for and against, drone plan,
      what-if, next steps, in three languages and as a PDF. Demo form: `AirQ_Case_File_Request_Form_DEMO.docx`, beside this folder and in `backend/data/sample_inputs`. It says where to look, never who is guilty. It is what sets us apart from MANAS (BMC and IIT Kanpur,
      75 ground sensors planned, PM2.5 and PM10): they show where it is high, we prepare the inspection. Do not say "only we find the source": MANAS plans that too.

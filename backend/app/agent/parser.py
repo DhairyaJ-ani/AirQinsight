@@ -237,7 +237,7 @@ _SHARES = re.compile(r"\bcontribut(?:e|es|ion|ions|ing)\b|\bshare of\b|\bsources
                      re.IGNORECASE)
 
 
-_CASE = re.compile(r"\bcase[ -]?files?\b|\b(?:build|make|prepare|open|create)\b.{0,20}\bcase\b|केस\s*(?:फ़ाइल|फाइल|फाईल)", re.IGNORECASE)
+_CASE = re.compile(r"\bcase[ -]?files?\b|\b(?:build|make|prepare|open|create)\b.{0,20}\bcase\b|केस\s*(?:फ़ाइल|फाइल|फाईल|बना|तैयार|तयार)", re.IGNORECASE)
 WHICH_PLACE = {
     "en": "A case file is about **one neighbourhood**. Which one? I know: {places}.\n\nFor example: *\"Build a case for Andheri East on 23 Nov 2025\"*",
     "hi": "केस फ़ाइल **एक इलाके** के लिए होती है। कौन सा? मैं ये जानता हूँ: {places}।",

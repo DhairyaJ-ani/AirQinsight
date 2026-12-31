@@ -109,3 +109,32 @@ async def test_the_case_file_as_pdf(auth_client):
     body = {"region_name": "Andheri", "bbox": "72.8483,19.0982,72.8733,19.1232", "start_date": "2025-10-25", "end_date": "2025-11-23", "city": "Andheri", "focus": "case"}
     assert (await auth_client.post("/api/v1/reports/generate", json=body)).content[:4] == b"%PDF"
     assert (await auth_client.post("/api/v1/reports/generate", json={**body, "region_name": "<img src='file:///etc/passwd'/>"})).status_code == 422
+
+
+@pytest.mark.parametrize("language", ["en", "hi", "mr"])
+def test_the_andheri_case_uses_the_hours_the_airport_and_the_ward(language):
+    text = "\n".join(case_service.brief("Andheri", "2025-11-23", language)["lines"])
+    for figure in ("121 µg/m³", "20:00", "9,140 kg", "2,529 kg", "Western Express Highway", "MIDC Industrial Estate"):
+        assert figure in text
+    assert case_service.TEXT[language]["lead_evening"] in text and (language == "en" or "ₓ" not in text)  # not in the PDF's Devanagari font
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("question", ["अंधेरी पश्चिम का केस बनाओ, 23 नवंबर 2025", "अंधेरी पश्चिम ची केस तयार करा, 23 नोव्हेंबर 2025"])
+async def test_a_case_can_be_asked_for_without_the_word_file(question):
+    assert "Andheri West" in (await run_agent(question, "case-hi"))["response"]
+
+
+def test_andheri_west_is_not_given_the_station_of_andheri_east():
+    assert case_service.places.find("Build a case for Andheri West") == ["Andheri West"]
+    assert case_service.places.find("Build a case for Andheri East") == ["Andheri"]
+    text = "\n".join(case_service.brief("Andheri West", "2026-11-23")["lines"])
+    assert "nobody measures the air here" in text and "km away**. They do not measure this place" in text and "In short" not in text
+
+
+def test_a_station_pattern_needs_both_years():
+    from ml_engine.report import station_hours
+
+    andheri = station_hours.seasons(12236408)
+    assert [y["year"] for y in andheri] == [2025, 2026] and all(y["above"] >= 20 and y["evening"] > 1.5 * y["midday"] for y in andheri)
+    assert "In short" not in "\n".join(case_service.brief("Ghatkopar", "2025-11-23")["lines"])  # above the others in one year only

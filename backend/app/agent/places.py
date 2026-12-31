@@ -21,6 +21,7 @@ PLACES: dict[str, tuple[float, float, tuple[str, ...]]] = {
     "Bhandup": (19.1653, 72.9221, ("भांडुप",)),
     "Mulund": (19.1726, 72.9425, ("मुलुंड",)),
     "Andheri": (19.1107, 72.8608, ("अंधेरी",)),
+    "Andheri West": (19.1304, 72.8285, ("andheri (west)", "andheri (w)", "अंधेरी पश्चिम", "अंधेरी (पश्चिम)")),  # DN Nagar; the station is in Andheri East
     "Malad": (19.1879, 72.8304, ("मलाड", "मालाड")),
     "Kandivali": (19.2159, 72.8317, ("कांदिवली",)),
     "Borivali": (19.2243, 72.8658, ("बोरीवली", "बोरिवली")),
