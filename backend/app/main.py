@@ -1,6 +1,12 @@
 import os
 
-from fastapi import FastAPI
+import truststore
+
+# Before anything connects: trust the certificates Windows/macOS trust. Antivirus and office networks that inspect
+# HTTPS otherwise make every sign-in and database call fail.
+truststore.inject_into_ssl()
+
+from fastapi import FastAPI  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles

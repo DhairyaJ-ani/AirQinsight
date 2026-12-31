@@ -1,7 +1,7 @@
 """Stage 1 - cloud gap-filling of daily coarse S5P NO2 rasters.
 
 Default: space-time kriging (``kriging.py``) for partly and fully cloudy days, with a standard error per pixel. On
-real data with real cloud shapes it has about half the error of the Random Forest below (docs/ai_improvements).
+real data with real cloud shapes it has about half the error of the Random Forest below (docs/AirQ_Insight_AI_Improvements.docx).
 The forest stays available as ``GapFillConfig(method="forest")``:
 
 Tier 1 (days with enough clear sky): iterative spatiotemporal Random Forest imputation, missForest

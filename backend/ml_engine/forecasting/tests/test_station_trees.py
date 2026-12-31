@@ -79,3 +79,12 @@ def test_history_of_another_pollutant_drops_stuck_monitor_values(tmp_path):
         pd.DataFrame({"date": pd.date_range("2026-01-01", periods=2400, freq="h"), "pm25": values + sid}).to_csv(folder / f"sensor_{sid}_a.csv.gz", index=False)
     data, stations = load_history(tmp_path, "pm25", 984)
     assert list(stations.index) == [1, 2] and np.isnan(data.iloc[100]).all() and 40 < stations["mean"].min() < 80
+
+
+def test_the_no2_history_is_downloaded_to_the_folder_that_training_reads(monkeypatch):
+    from ml_engine.forecasting import station_history, station_trees
+
+    asked = []
+    monkeypatch.setattr(station_history, "download", lambda *a: asked.append(a))
+    station_trees.download("mumbai", "no2", pd.Timestamp("2027-01-01 12:00"))
+    assert asked == [("mumbai", "2025-02-01", "2026-12-31")]

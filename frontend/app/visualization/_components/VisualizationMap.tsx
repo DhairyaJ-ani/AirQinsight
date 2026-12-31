@@ -578,7 +578,7 @@ export default function VisualizationMap() {
       </div>
 
       {/* Layer 20: Region & Telemetry Info Panel (Top-Left under Back button) */}
-      <div className="absolute top-20 left-4 z-20">
+      <div className="absolute top-32 min-[1580px]:top-20 left-4 z-20">
         <RegionInfo
           bbox={currentBbox}
           no2={currentNo2}

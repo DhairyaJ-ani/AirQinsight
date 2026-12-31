@@ -29,6 +29,7 @@ LINES: list[tuple[str, str, str]] = [
     ("The PDF below holds this case file.", "नीचे की PDF में यह केस फ़ाइल है।", "खालील PDF मध्ये ही केस फाइल आहे."),
     ("NO₂ map", "NO₂ का नक्शा", "NO₂ चा नकाशा"),
     ("No stored map for this place and day", "इस जगह और दिन का नक्शा नहीं है", "या ठिकाणाचा आणि दिवसाचा नकाशा नाही"),
+    ("There is no stored map of the day you asked for, so this answer is about the closest day that has one.", "आपके पूछे गए दिन का नक्शा सहेजा हुआ नहीं है, इसलिए यह जवाब सबसे नज़दीकी दिन का है जिसका नक्शा है।", "तुम्ही विचारलेल्या दिवसाचा नकाशा साठवलेला नाही, म्हणून हे उत्तर नकाशा असलेल्या सर्वात जवळच्या दिवसाचे आहे."),
     ("You named no day, so this is the latest clear day with a stored map.", "आपने कोई दिन नहीं बताया, इसलिए यह सबसे नया साफ़ दिन है जिसका नक्शा सहेजा हुआ है।", "तुम्ही दिवस सांगितला नाही, म्हणून हा साठवलेला नकाशा असलेला सर्वात अलीकडचा निरभ्र दिवस आहे."),
     ("Measured above the CPCB limit of 80 µg/m³: {x}", "**CPCB की सीमा 80 µg/m³ से ऊपर मापा गया:** {x}", "**CPCB च्या 80 µg/m³ मर्यादेपेक्षा जास्त मोजले:** {x}"),
     ("Highest measured value: {x} µg/m³ (CPCB limit 80)", "**सबसे ऊँची मापी गई मात्रा:** {x} µg/m³ (CPCB सीमा 80)", "**सर्वाधिक मोजलेले मूल्य:** {x} µg/m³ (CPCB मर्यादा 80)"),

@@ -60,3 +60,20 @@ async def test_tools_run_side_by_side_and_one_failure_keeps_the_rest(monkeypatch
 async def test_no_simulation_unless_asked():
     state = {"user_query": "How is the air in Mumbai on 2025-11-05?", "bbox": "72.77,18.88,73.12,19.32", "observation_date": "2025-11-05"}
     assert (await simulator_agent(state))["simulator_result"]["evidence"] == ["simulator_agent: no scenario asked for"]
+
+
+@pytest.mark.asyncio
+async def test_a_day_without_a_map_is_answered_under_the_date_of_the_map_used(monkeypatch):
+    from app.agent import tools
+    from app.agent.translations import translate
+
+    async def stored(state):
+        return {"status": "success", "type": "analysis", "data": {"date": "2026-12-20"}}
+
+    monkeypatch.setitem(tools.TOOL_MAP, "analysis", stored)
+    ask = {"requested_tasks": ["analysis"], "location": "Mumbai", "bbox": "72.77,18.88,73.12,19.32"}
+    out = await tools.execute_tools({**ask, "observation_date": "2027-01-01"})
+    assert (out["observation_date"], out["date_moved"], out["artifacts"][0]["date"]) == ("2026-12-20", True, "2026-12-20")
+    assert not (await tools.execute_tools({**ask, "observation_date": "2026-12-20"})).get("date_moved")
+    line = "There is no stored map of the day you asked for, so this answer is about the closest day that has one."
+    assert all(translate(line, language) != line for language in ("hi", "mr"))

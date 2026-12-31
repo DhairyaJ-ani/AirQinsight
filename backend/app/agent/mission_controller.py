@@ -288,7 +288,9 @@ async def mission_controller(state: AgentState) -> AgentState:
     response_parts.append(f"**Location:** {location}\n")
     if state.get("observation_date") and "forecast" not in (state.get("requested_tasks") or []):  # it may be a default the user did not type
         response_parts.append(f"**Date:** {state['observation_date']}\n")
-    if state.get("date_assumed"):
+    if state.get("date_moved"):
+        response_parts.append("There is no stored map of the day you asked for, so this answer is about the closest day that has one.\n")
+    elif state.get("date_assumed"):
         response_parts.append("You named no day, so this is the latest clear day with a stored map.\n")
     if map_only:
         west, south, east, north = map(float, state["bbox"].split(","))

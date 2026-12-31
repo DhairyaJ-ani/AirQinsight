@@ -232,6 +232,14 @@ async def execute_tools(state: AgentState) -> AgentState:
                         break
             artifacts.append(artifact)
 
+    # The answer, the limits and the drone search must be about the day of the map, not a day that has none
+    asked = (state.get("observation_date") or "")[:10]
+    used = next((d for t in ("analysis", "report") if tool_results.get(t, {}).get("status") == "success"
+                 and (d := (tool_results[t].get("data") or {}).get("date"))), asked)
+    if asked and used != asked:
+        state = {**state, "observation_date": used, "date_moved": True}
+        artifacts = [{**a, "date": used} if a["type"] in ("analysis", "report") else a for a in artifacts]
+
     return {
         **state,
         "tool_results": tool_results,

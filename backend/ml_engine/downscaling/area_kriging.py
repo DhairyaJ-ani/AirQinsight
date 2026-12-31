@@ -1,6 +1,6 @@
 """Area-to-point kriging: a smooth fine map whose block means equal the satellite pixels.
 
-Tested by making real satellite maps two times coarser and sharpening them back (docs/ai_improvements): this recovers
+Tested by making real satellite maps two times coarser and sharpening them back (docs/AirQ_Insight_AI_Improvements.docx): this recovers
 the true pixels better than bilinear interpolation and better than the machine-learning ensemble alone, which puts
 land-use detail into the column that the satellite does not see. The ensemble keeps a small share of the detail.
 """

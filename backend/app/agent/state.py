@@ -170,6 +170,7 @@ class AgentState(TypedDict, total=False):
     bbox: str                             # "west,south,east,north"
     observation_date: str                 # YYYY-MM-DD
     date_assumed: bool                    # no day was named: the latest clear stored day is used
+    date_moved: bool                      # no map of the named day: ``observation_date`` is the stored day used instead
     forecast_duration: int                # hours (3 | 6 | 12 | 24)
     requested_tasks: list[str]            # e.g. ["downscale", "forecast", "report"]
     drone_asked: bool                     # the question is about drones: the answer leads with where one is needed

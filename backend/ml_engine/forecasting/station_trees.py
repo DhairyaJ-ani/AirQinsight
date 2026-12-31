@@ -154,6 +154,11 @@ def live_readings(city: str, pollutant: str, now: pd.Timestamp) -> tuple[Reading
 def download(city: str, pollutant: str, now: pd.Timestamp) -> None:
     """History since February 2025 for ``train``, one file per sensor and quarter: an interrupted run resumes.
     OpenAQ allows 60 requests a minute, so a city takes 10 to 20 minutes."""
+    if pollutant == "no2":  # its history has its own folder, which the ConvLSTM reads too
+        from .station_history import download as download_no2
+
+        download_no2(city, "2025-02-01", str((now - pd.Timedelta(days=1)).date()))
+        return
     from concurrent.futures import ThreadPoolExecutor
 
     from ..ingestion.openaq import OpenAQClient, _fetch_hours_range
