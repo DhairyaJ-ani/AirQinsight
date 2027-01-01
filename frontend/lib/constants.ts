@@ -530,7 +530,7 @@ export function complianceOf(value: number, pollutant: string): PinpointAttribut
   return value > limit * 1.8 ? 'CRITICAL_VIOLATION' : value > limit ? 'EXCEEDANCE_WARNING' : 'COMPLIANT';
 }
 
-// Source Attribution Weight Index (SAWI) from proximity and emission factor. The value, forecast and wind stay
+// The listed sources around a point, nearest first: no shares, nobody measured them. The value, forecast and wind stay
 // empty (dataStatus 'loading'): the page fills them from GET /api/v1/trends/point.
 export function calculateAttribution(
   centerLat: number,
@@ -550,48 +550,12 @@ export function calculateAttribution(
     };
   }).filter((poi) => poi.distanceKm <= 15);
 
-  // Quantitative source attribution logic:
-  // ONLY directly primary-emitted combustion species (NO2) have the calibrated SAWI model.
-  // Secondary species (O3) or uncalibrated species return attributionAvailable = false.
-  const isQuantitativeAttributionSupported = polKey === 'no2';
-
-  let attributedSources: POISource[] = [];
-  if (isQuantitativeAttributionSupported) {
-    const weights = nearby.map((poi) => {
-      const d = poi.distanceKm ?? 1;
-      const w = poi.emissionFactor / (Math.pow(d, 1.2) + 0.2);
-      return Math.max(0.05, w);
-    });
-    const totalWeight = weights.reduce((acc, val) => acc + val, 0);
-    attributedSources = nearby.map((poi, idx) => ({
-      ...poi,
-      attributionPercentage: Math.round((weights[idx] / totalWeight) * 100),
-    })).sort((a, b) => (b.attributionPercentage ?? 0) - (a.attributionPercentage ?? 0));
-  } else {
-    // For non-NO2, candidate sources are listed with proximity and context, but NO synthetic/invented percentages.
-    attributedSources = nearby.map((poi) => ({
-      ...poi,
-      attributionPercentage: undefined,
-    })).sort((a, b) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0));
-  }
-
-  let summary = '';
-  let attributionNote: string | undefined = undefined;
-
-  if (isQuantitativeAttributionSupported) {
-    const [top1, top2] = attributedSources;
-    summary = top1
-      ? `Listed sources near this point, weighted by type and distance: ${top1.name} (${top1.attributionPercentage}%)${
-          top2 ? `, then ${top2.name} (${top2.attributionPercentage}%)` : ''
-        }. This is an indication, not a measured share.`
-      : 'No listed pollution sources within 15 km of this point.';
-  } else if (polKey === 'o3') {
-    summary = `Ground-level ozone is secondary photochemical smog formed from precursor reactions under solar radiation. Proximity to nearby facilities does not establish direct emission causality.`;
-    attributionNote = 'Source attribution unavailable for this dataset. Secondary photochemical formation requires photochemical dispersion modeling.';
-  } else {
-    summary = `Candidate nearby sources are identified by spatial proximity. Quantitative receptor contribution modeling is currently unavailable for this dataset.`;
-    attributionNote = 'Quantitative source attribution unavailable for this dataset.';
-  }
+  const sources: POISource[] = nearby.sort((a, b) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0));
+  const summary = !sources.length
+    ? 'No listed pollution sources within 15 km of this point.'
+    : polKey === 'o3'
+      ? 'Ozone forms in sunlight from other gases, often far from where they were emitted, so a nearby site is not its source.'
+      : `Nearest listed source: ${sources[0].name}, ${sources[0].distanceKm} km away. Being close does not prove that a site causes the pollution here.`;
 
   return {
     locationName,
@@ -601,10 +565,9 @@ export function calculateAttribution(
     pollutantName: polInfo.formula,
     units: polInfo.units,
     measurementType: polInfo.isColumn ? 'satellite_column' : 'surface_concentration',
-    datasetId: polKey === 'no2' ? 'no2_61day_2025' : `${polKey}_cams_61day_2025`,
     hazardBand: 'NORMAL',
     forecast: [],
-    sources: attributedSources,
+    sources,
     windVector: {
       speed: 0,
       direction: '',
@@ -613,7 +576,5 @@ export function calculateAttribution(
     summary,
     regulatoryCompliance: 'COMPLIANT',
     dataStatus: 'loading',
-    attributionAvailable: isQuantitativeAttributionSupported,
-    attributionNote,
   };
 }

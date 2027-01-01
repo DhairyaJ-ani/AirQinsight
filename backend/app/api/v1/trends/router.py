@@ -1,3 +1,6 @@
+import logging
+from typing import Literal
+
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
 
@@ -11,6 +14,7 @@ from app.services import trends_service
 
 router = APIRouter()
 
+Pollutant = Literal["no2", "pm25", "pm10", "so2", "o3", "co"]
 _ALLOWED_HOURS = {3, 6, 12, 24}
 _ALLOWED_INTERVALS = {30, 60, 90, 120}
 
@@ -139,17 +143,18 @@ async def get_wind(date: str, current_user: dict = Depends(get_current_user)) ->
 
 @router.get(
     "/station",
-    summary="Live NO2 forecast (XGBoost + LightGBM) at the CPCB station nearest to a point",
+    summary="NO2 or PM2.5 forecast (XGBoost + LightGBM) at the CPCB station nearest to a point",
     tags=["trends"],
 )
 async def get_station_forecast(
     lat: float,
     lon: float,
+    pollutant: Pollutant = "no2",
     current_user: dict = Depends(get_current_user),
 ) -> dict:
     """
-    NO2 (µg/m³) at the nearest working CPCB station 1, 2, 3 and 6 hours after its latest reading (`valid_at`;
-    readings arrive about 2-3 hours late). `accuracy` holds the errors measured on days the model never saw.
+    NO2 or PM2.5 (µg/m³) at the nearest working CPCB station 1 to 24 hours after its latest reading (`valid_at`;
+    readings arrive 2 to 10 hours late). Other pollutants: the readings only. `accuracy` holds the errors measured on days the model never saw.
     The value is for the station, not for the exact point: see `distance_km`.
     """
     import asyncio
@@ -157,8 +162,28 @@ async def get_station_forecast(
     from app.services import station_forecast_service
 
     try:
-        return await asyncio.to_thread(station_forecast_service.nearest_station_forecast, lat, lon)
+        return await asyncio.to_thread(station_forecast_service.nearest_station_forecast, lat, lon, pollutant)
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
     except Exception as exc:  # CPCB feed outage, timeout
-        raise HTTPException(status_code=503, detail=f"Station forecast failed: {exc}")
+        logging.getLogger(__name__).exception("Request failed")
+        raise HTTPException(status_code=503, detail="Station forecast failed. Please try again later.")
+
+
+@router.get("/live-map", summary="Today's CPCB readings and the NO2 forecast as hourly maps of a city", tags=["trends"])
+async def get_live_map(
+    city: Literal["mumbai", "delhi"],
+    pollutant: Pollutant = "no2",
+    current_user: dict = Depends(get_current_user),
+) -> dict:
+    """Hourly frames (`values`: rows from north to south, `stations`: the readings behind them, same order as the
+    `stations` list): the last 24 h as measured and, for NO2 and PM2.5, 24 h of forecast (`forecast: true`)."""
+    import asyncio
+
+    from app.services import station_forecast_service
+
+    try:
+        return await asyncio.to_thread(station_forecast_service.live_map, city, pollutant)
+    except Exception as exc:  # CPCB feed outage, timeout
+        logging.getLogger(__name__).exception("Request failed")
+        raise HTTPException(status_code=503, detail="Live readings are not available. Please try again later.")

@@ -1,15 +1,15 @@
 # 🌍 AirQ Insight: Satellite-Based Air Quality Downscaling & Environmental Decision Support
 
-[![Tests](https://img.shields.io/badge/Tests-335%20Passed-brightgreen.svg)](file:///Users/dhairyapunitjani/Development/My%20bharat%202026/AirQinsight/SAMPLE_DATA_AND_TEST_CASES.md)
+[![Tests](https://img.shields.io/badge/Tests-747%20Passed-brightgreen.svg)](SAMPLE_DATA_AND_TEST_CASES.md)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688.svg?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
 [![Next.js](https://img.shields.io/badge/Next.js-16.3-black.svg?logo=next.js&logoColor=white)](https://nextjs.org)
 [![React](https://img.shields.io/badge/React-19.0-61DAFB.svg?logo=react&logoColor=black)](https://react.dev)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.6-EE4C2C.svg?logo=pytorch&logoColor=white)](https://pytorch.org)
-[![Python](https://img.shields.io/badge/Python-≥3.10-3776AB.svg?logo=python&logoColor=white)](https://www.python.org)
+[![Python](https://img.shields.io/badge/Python-≥3.12-3776AB.svg?logo=python&logoColor=white)](https://www.python.org)
 [![LangGraph](https://img.shields.io/badge/LangGraph-Multi--Agent-orange.svg)](https://langchain-ai.github.io/langgraph/)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-> **AirQ Insight** bridges the gap between coarse satellite Earth observations (~2.5–3.5 km Sentinel-5P TROPOMI & CAMS reanalysis), atmospheric physics, and municipal regulatory enforcement. It transforms macro-scale atmospheric columns into high-resolution spatial heatmaps (~250 m), physical plume forward trajectories, explainable source attributions (SHAP), regulatory compliance audits (CPCB/NAAQS), and automated UAV/drone inspection flight plans.
+> **AirQ Insight** bridges the gap between coarse satellite Earth observations (~3.9 km Sentinel-5P TROPOMI cells and the ~40 km CAMS model), atmospheric physics, and municipal regulatory enforcement. It transforms macro-scale atmospheric columns into high-resolution spatial heatmaps (~250 m), physical plume forward trajectories, explainable source attributions (SHAP), regulatory compliance audits (CPCB/NAAQS), and automated UAV/drone inspection flight plans.
 
 ---
 
@@ -25,7 +25,7 @@
   - [Backend Setup (FastAPI)](#backend-setup-fastapi)
   - [Frontend Setup (Next.js)](#frontend-setup-nextjs)
 - [6. Sample Data Catalog](#6-sample-data-catalog)
-- [7. Automated Testing Suite (335 Tests)](#7-automated-testing-suite-335-tests)
+- [7. Automated Testing Suite (747 Tests)](#7-automated-testing-suite-747-tests)
 - [8. API Reference](#8-api-reference)
 - [9. Regulatory & Scientific Grounding](#9-regulatory--scientific-grounding)
 - [10. Companion Documentation](#10-companion-documentation)
@@ -35,7 +35,7 @@
 ## 1. Problem Statement & Mission
 
 Satellite-borne spectrometers like **Sentinel-5P (TROPOMI)** provide daily global observations of atmospheric pollutants such as Nitrogen Dioxide ($\text{NO}_2$), Sulfur Dioxide ($\text{SO}_2$), and Carbon Monoxide ($\text{CO}$). However, utilizing this data for municipal air quality enforcement faces severe operational challenges:
-1. **Resolution Mismatch:** Native satellite pixels are coarse (~2.5 km to ~4.0 km), blurring individual industrial stacks, construction sites, and highway corridors into general regional haze.
+1. **Resolution Mismatch:** Native satellite pixels are coarse (~3.9 km as we use them), blurring individual industrial stacks, construction sites, and highway corridors into general regional haze.
 2. **Column vs. Surface Disparity:** Satellites measure tropospheric vertical column density ($\mu\text{mol/m}^2$), whereas citizen health and Central Pollution Control Board (CPCB) standards govern ground-level breathing mass concentration ($\mu\text{g/m}^3$).
 3. **Actionability Gap:** Regulators and State Pollution Control Boards (SPCBs) need actionable evidence: *Which specific source is driving this hotspot? Where will the plume drift in the next 2 hours? Where should a drone fly to collect legal air samples?*
 
@@ -50,7 +50,7 @@ Satellite-borne spectrometers like **Sentinel-5P (TROPOMI)** provide daily globa
 │                             AirQ Insight Platform                           │
 ├──────────────────────┬──────────────────────┬───────────────────────────────┤
 │ 🛰️ ML Downscaling    │ 💨 Plume Dispersion  │ 🎯 Explainable AI (SHAP)      │
-│  2.5 km → 250 m      │  2D Advection-Diff   │  Game-theoretic drivers       │
+│  3.9 km → 250 m      │  2D Advection-Diff   │  Game-theoretic drivers       │
 │  Mass conservation   │  ERA5 wind coupling  │  Entropy-scaled confidence    │
 ├──────────────────────┼──────────────────────┼───────────────────────────────┤
 │ 🧪 Multi-Pollutant   │ 🎮 What-If Simulator │ 🤖 Autonomous Swarm           │
@@ -63,9 +63,9 @@ Satellite-borne spectrometers like **Sentinel-5P (TROPOMI)** provide daily globa
 └──────────────────────┴──────────────────────┴───────────────────────────────┘
 ```
 
-- **Physics-Ensemble Satellite Downscaling:** Downscales regional satellite rasters from coarse resolution (~2.5 km) to street-level granularity (~250 m) using a blended ensemble of **XGBoost (50%)**, **Random Forest (30%)**, and **LightGBM (20%)** calibrated against CPCB ground monitoring networks. Enforces **iterative backprojection** to strictly preserve atmospheric column mass.
+- **Physics-Ensemble Satellite Downscaling:** Downscales regional satellite rasters from coarse resolution (~3.9 km) to a ~250 m grid using a blended ensemble of **XGBoost (50%)**, **Random Forest (30%)**, and **LightGBM (20%)** calibrated against CPCB ground monitoring networks. Enforces **iterative backprojection** to strictly preserve atmospheric column mass.
 - **Unified Multi-Pollutant Framework:** Complete support for 6 key pollutants ($\text{NO}_2$, $\text{PM}_{2.5}$, $\text{PM}_{10}$, $\text{SO}_2$, $\text{O}_3$, $\text{CO}$) while maintaining strict scientific separation between satellite column densities and breathing-level mass concentrations.
-- **Physical Plume Advection & Spatiotemporal Forecasting:** Physics engine solving the 2D Advection-Diffusion Equation with real-time ERA5 wind vector fields, predicting short-term plume dispersion over 30- to 120-minute lead horizons. An XGBoost + LightGBM ensemble forecasts NO₂ 1–6 hours ahead at CPCB stations in Mumbai and Delhi from their live readings, with a ConvLSTM as backup.
+- **Physical Plume Advection & Spatiotemporal Forecasting:** Physics engine solving the 2D Advection-Diffusion Equation with real-time ERA5 wind vector fields, predicting short-term plume dispersion over 30- to 120-minute lead horizons. An XGBoost + LightGBM ensemble forecasts NO₂ and PM2.5 up to 24 hours ahead at CPCB stations in Mumbai and Delhi from their live readings, with a ConvLSTM (NO₂, 6 hours) as backup. Plume Flow shows it as a live map, next to the live readings of PM10, SO₂, CO and O₃. Places within 2 km of a CPCB station are checked there; drones are planned only for the rest.
 - **Explainable AI (XAI) & Dynamic Attribution:** Employs SHAP TreeExplainers to decompose observed concentrations into feature-level drivers (road traffic density, boundary layer height, industrial proximity, wind stagnation) accompanied by entropy-grounded confidence scores.
 - **Interactive Policy "What-If" Counterfactual Simulator:** Digital twin workbench allowing municipal authorities to simulate hypothetical interventions (e.g., 30% odd-even traffic reduction, 50% industrial stack abatement, construction bans) and project local concentration decreases.
 - **Autonomous Multi-Agent Taskforce (LangGraph):** Orchestrates 8 specialist agents (Analysis, XAI, Forecast, Simulator, Compliance, Drone, Report, and Ensemble) that autonomously triage environmental hazards and synthesize PDF compliance briefs.
@@ -132,7 +132,7 @@ flowchart TB
     end
 
     subgraph DataStorage ["Data Stores & Geospatial Repositories"]
-        GeoTIFF_Store["GeoTIFF Raster Store\n(61-Day NO₂ Sentinel-5P + CAMS Multipollutant)"]
+        GeoTIFF_Store["GeoTIFF Raster Store\n(NO₂ Sentinel-5P + CAMS Multipollutant, 111 Days)"]
         StationDB["Ground Station Database\n(CPCB, NAMP, OpenAQ In-Situ)"]
         Meteo_ERA5["ERA5 Reanalysis\n(u/v Winds, Temp, PBL Height)"]
         UserDB["User & Session Store\n(In-Memory / Persistent SQLite / JWT)"]
@@ -173,7 +173,7 @@ flowchart TB
     Agent_Report --> ArtifactStore
 ```
 
-*For in-depth mathematical formulations and component specifications, see [SYSTEM_ARCHITECTURE.md](file:///Users/dhairyapunitjani/Development/My%20bharat%202026/AirQinsight/SYSTEM_ARCHITECTURE.md) and [ARCHITECTURE.md](file:///Users/dhairyapunitjani/Development/My%20bharat%202026/AirQinsight/ARCHITECTURE.md).*
+*For in-depth mathematical formulations and component specifications, see [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md) and [ARCHITECTURE.md](ARCHITECTURE.md).*
 
 ---
 
@@ -185,7 +185,7 @@ AirQinsight/
 ├── ARCHITECTURE.md                # System architectural blueprint & subsystem portal
 ├── SYSTEM_ARCHITECTURE.md         # Comprehensive technical architecture specification (470+ lines)
 ├── REQUIREMENTS_FULFILMENT.md     # Requirements traceability matrix (46/54 verified)
-├── SAMPLE_DATA_AND_TEST_CASES.md  # Detailed catalog of sample datasets and 335 test cases
+├── SAMPLE_DATA_AND_TEST_CASES.md  # Detailed catalog of sample datasets and 747 tests
 │
 ├── backend/                       # Python FastAPI Backend & ML Engine
 │   ├── pyproject.toml             # Python build configuration and dependencies (uv)
@@ -205,13 +205,13 @@ AirQinsight/
 │   │   ├── compliance.py          # CPCB NAAQS regulatory compliance auditor
 │   │   └── agent/                 # LangGraph multi-agent environmental swarm
 │   ├── data/                      # Georeferenced sample rasters & ground station CSVs
-│   │   ├── test_data/             # 61 daily real Sentinel-5P NO2 GeoTIFFs (Nov-Dec 2025)
+│   │   ├── test_data/             # 111 daily real Sentinel-5P NO2 GeoTIFFs (Nov-Dec 2025; 2026/: 1 Nov-20 Dec 2026)
 │   │   ├── sentinel_test_samples/ # 8 weekly Sentinel-5P GeoTIFF samples for CI
 │   │   ├── sample_inputs/         # 14-day sample input pipeline batch
 │   │   ├── pollutant_samples/     # 305 daily GeoTIFFs (PM2.5, PM10, SO2, O3, CO)
 │   │   ├── cpcb_stations.csv      # 550+ CPCB CAAQMS station coordinates across India
 │   │   └── cpcb_mumbai.csv        # Mumbai in-situ ground monitoring observations
-│   └── tests/                     # Comprehensive test suite (335 automated pytest tests)
+│   └── tests/                     # Comprehensive test suite (747 automated pytest tests)
 │
 └── frontend/                      # Next.js 16 (React 19) Geospatial Web Application
     ├── package.json               # Frontend dependencies & scripts
@@ -237,16 +237,23 @@ AirQinsight/
 
 | Component | Minimum Version | Recommended | Notes |
 | :--- | :---: | :---: | :--- |
-| **Python** | `3.10` | `3.12` / `3.14` | Required for backend & ML engine |
+| **Python** | `3.12` | `3.12` / `3.14` | Required for backend & ML engine |
 | **uv** | `0.4.0` | Latest | Extremely fast Python package manager |
-| **Node.js** | `18.18` | `20+` LTS | Required for Next.js 16 frontend |
+| **Node.js** | `20.9` | `22` LTS | Required for Next.js 16 frontend |
 | **npm** | `9.0` | Latest | Frontend package management |
 
 ---
 
+### One command (macOS, Linux)
+
+```bash
+./start.sh
+```
+It installs what is missing (about 2.5 GB the first time), creates the two settings files for the local demo, and opens the backend on port 8000 and the web app on port 3000. The steps below do the same by hand.
+
 ### Zero-Dependency Local Demo Mode
 
-You can run AirQ Insight immediately **without any cloud account, Supabase project, or external API keys**. The backend includes a built-in `LOCAL_DEMO_MODE` that auto-authenticates local requests and serves packaged real-world historical satellite datasets.
+The stored Mumbai data, reports, simulator results, chatbot and the Plume Flow map run **without any cloud account or key**. The Google map on the home, simulator and drone pages needs a Google Maps key. Live station forecasts need a free OpenAQ key, and maps of new places or dates need a Google Earth Engine login. The backend includes a built-in `LOCAL_DEMO_MODE` that auto-authenticates local requests and serves packaged real-world historical satellite datasets.
 
 1. In `backend/.env`, set:
    ```env
@@ -273,7 +280,7 @@ You can run AirQ Insight immediately **without any cloud account, Supabase proje
    ```bash
    uv sync
    ```
-   *(This creates a dedicated `.venv` and installs PyTorch, XGBoost, LightGBM, Rasterio, LangGraph, and FastAPI in seconds).*
+   *(This creates a dedicated `.venv` and installs PyTorch, XGBoost, LightGBM, Rasterio, LangGraph, and FastAPI: about 1.7 GB, several minutes. The first chat question also downloads a language model: ~90 MB for English, ~470 MB for Hindi and Marathi).*
 
 3. **Configure Environment Variables:**
    ```bash
@@ -330,19 +337,19 @@ You can run AirQ Insight immediately **without any cloud account, Supabase proje
 
 AirQ Insight comes pre-packaged with genuine, verified satellite and atmospheric rasters covering the Mumbai Metropolitan Region for the target monitoring window (**1 Nov 2025 to 31 Dec 2025**):
 
-- **61-Day Full Sentinel-5P NO2 Archive (`backend/data/test_data/`):** 61 daily georeferenced GeoTIFFs at $0.035^\circ$ resolution with cloudy pixels preserved as `NaN`.
+- **Sentinel-5P NO2 Archive (`backend/data/test_data/`):** 111 daily georeferenced GeoTIFFs (61 in Nov-Dec 2025, 50 in `2026/` for 1 Nov-20 Dec 2026) at $0.035^\circ$ resolution with cloudy pixels preserved as `NaN`.
 - **8-Day Fast Sample Subset (`backend/data/sentinel_test_samples/`):** Curated clear and cloudy sample rasters with complete checksum manifest (`manifest.csv`).
 - **14-Day Sample Inputs (`backend/data/sample_inputs/mumbai_2025-11-24_to_2025-12-07/`):** Plug-and-play batch for executing ML downscaling and output generation.
-- **305-Raster CAMS Multi-Pollutant Catalog (`backend/data/pollutant_samples/`):** 61 daily GeoTIFFs across $\text{PM}_{2.5}$, $\text{PM}_{10}$, $\text{SO}_2$, $\text{O}_3$, and $\text{CO}$.
+- **555-Raster CAMS Multi-Pollutant Catalog (`backend/data/pollutant_samples/`):** the same 111 days across $\text{PM}_{2.5}$, $\text{PM}_{10}$, $\text{SO}_2$, $\text{O}_3$, and $\text{CO}$.
 - **Ground Sensor Networks (`backend/data/cpcb_stations.csv` & `cpcb_mumbai.csv`):** 550+ CPCB CAAQMS monitoring station coordinates and hourly/daily ground truth readings.
 
-*For full details on projections, pixel spacing, and data formats, see [SAMPLE_DATA_AND_TEST_CASES.md](file:///Users/dhairyapunitjani/Development/My%20bharat%202026/AirQinsight/SAMPLE_DATA_AND_TEST_CASES.md).*
+*For full details on projections, pixel spacing, and data formats, see [SAMPLE_DATA_AND_TEST_CASES.md](SAMPLE_DATA_AND_TEST_CASES.md).*
 
 ---
 
-## 7. Automated Testing Suite (335 Tests)
+## 7. Automated Testing Suite (747 Tests)
 
-The backend features an automated test suite containing **335 tests** that execute in ~30 seconds with a **100% pass rate**.
+The backend features an automated test suite containing **747 tests** that run in about two minutes with a **100% pass rate**.
 
 ### Running All Tests
 
@@ -380,16 +387,18 @@ uv run pytest tests/test_sentinel_samples.py -v
 | HTTP Method | Route | Access | Description |
 | :--- | :--- | :---: | :--- |
 | `GET` | `/health` | Public | System health check and service version |
-| `GET` | `/api/v1/pollutants/registry` | Public | Catalog of supported pollutants, units, and NAAQS limits |
+| `GET` | `/api/v1/pollutants/` | Public | Catalog of supported pollutants, units, and NAAQS limits |
 | `GET` | `/api/v1/downscale/dates` | Public | List available observation dates for a given pollutant |
 | `GET` | `/api/v1/historical/{dataset_id}/{pollutant}/{date}/geotiff` | Public | Stream or download high-resolution GeoTIFF raster binary |
-| `POST` | `/api/v1/pollutants/explain` | Authenticated | Game-theoretic SHAP source attribution and confidence score |
+| `GET` | `/api/v1/evidence/accuracy` | Public | How the map compares with CPCB stations |
+| `GET` | `/api/v1/evidence/csv` | Public | Every station day: CPCB value, map value, error, sources |
+| `GET` | `/api/v1/evidence/geotiff?date=` | Public | Ground-level NO₂ map with its typical error |
 | `POST` | `/api/v1/trends/predict` | Authenticated | Spatiotemporal plume dispersion forecast (15–120 min) |
-| `POST` | `/api/v1/simulator/simulate` | Authenticated | Counterfactual policy simulation (traffic, industry, construction) |
-| `POST` | `/api/v1/drone/plan-mission` | Authenticated | Automated wind-aware drone inspection flight plan generation |
+| `POST` | `/api/v1/simulator/run` | Authenticated | Counterfactual policy simulation (traffic, industry, construction) |
+| `GET` | `/api/v1/drone/target` | Authenticated | Place without a CPCB station that a drone could check |
 | `POST` | `/api/v1/agent/chat` | Authenticated | LangGraph multi-agent conversational environmental assistant |
-| `POST` | `/api/v1/reports/generate` | Authenticated | Generate regulatory CPCB compliance PDF report |
-| `GET` | `/api/v1/globe/snapshot` | Public | 3D atmospheric globe planetary data layer |
+| `POST` | `/api/v1/reports/generate` | Authenticated | Generate the PDF report; `audience`: `general`, `researcher` (a paper, English) or `officer` (a note for the file) |
+| `GET` | `/api/v1/globe/no2` | Public | 3D atmospheric globe planetary data layer |
 
 ---
 
@@ -415,10 +424,10 @@ AirQ Insight adheres to the **Central Pollution Control Board (CPCB) National Am
 
 ## 10. Companion Documentation
 
-- 📐 **[SYSTEM_ARCHITECTURE.md](file:///Users/dhairyapunitjani/Development/My%20bharat%202026/AirQinsight/SYSTEM_ARCHITECTURE.md):** 470+ lines of complete architectural specifications, mathematical formulations, and component designs.
-- 🗺️ **[ARCHITECTURE.md](file:///Users/dhairyapunitjani/Development/My%20bharat%202026/AirQinsight/ARCHITECTURE.md):** Architectural summary blueprint and navigation portal.
-- 📊 **[SAMPLE_DATA_AND_TEST_CASES.md](file:///Users/dhairyapunitjani/Development/My%20bharat%202026/AirQinsight/SAMPLE_DATA_AND_TEST_CASES.md):** Detailed guide to all sample data rasters, ground station datasets, and the 335 automated test cases.
-- ✅ **[REQUIREMENTS_FULFILMENT.md](file:///Users/dhairyapunitjani/Development/My%20bharat%202026/AirQinsight/REQUIREMENTS_FULFILMENT.md):** Comprehensive requirements audit (46 fulfilled, 7 partially fulfilled, 1 planned).
+- 📐 **[SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md):** 470+ lines of complete architectural specifications, mathematical formulations, and component designs.
+- 🗺️ **[ARCHITECTURE.md](ARCHITECTURE.md):** Architectural summary blueprint and navigation portal.
+- 📊 **[SAMPLE_DATA_AND_TEST_CASES.md](SAMPLE_DATA_AND_TEST_CASES.md):** Detailed guide to all sample data rasters, ground station datasets, and the 747 automated test cases.
+- ✅ **[REQUIREMENTS_FULFILMENT.md](REQUIREMENTS_FULFILMENT.md):** Comprehensive requirements audit (46 fulfilled, 7 partially fulfilled, 1 planned).
 
 ---
 

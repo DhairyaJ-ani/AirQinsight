@@ -6,6 +6,9 @@ import type { ChatMessage } from '../page';
 import AnalysisCard from './AnalysisCard';
 import MissionCards from './MissionCards';
 import { CardLanguage, useCardText } from './cardText';
+import { escapeHtml } from '@/lib/escapeHtml';
+
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
 const TOOL_ICONS: Record<string, React.ReactNode> = {
   downscale: <MapPin className="w-3 h-3" />,
@@ -168,18 +171,35 @@ function Bubble({ message }: MessageBubbleProps) {
                 date={reportArtifact?.date}
                 bbox={reportArtifact?.bbox}
                 data={reportArtifact?.data}
+                focus={reportArtifact?.focus}
+                audience={reportArtifact?.audience}
               />
             );
           }
           return null;
         })()}
 
+        {/* A stored day's map, drawn by the backend */}
+        {message.artifacts?.filter((a) => a.data?.image_url).map((a) => (
+          <figure key={a.data.image_url} className="mt-2 max-w-xl rounded-lg border border-line bg-surface p-2">
+            {/* eslint-disable-next-line @next/next/no-img-element -- a picture from the API, not an asset */}
+            <img
+              src={`${API_BASE}${a.data.image_url}`}
+              alt={`Map of ground-level NO₂ for ${a.location}, ${a.date}, with the values measured at CPCB stations`}
+              className="w-full h-auto rounded"
+            />
+            <figcaption className="mt-2 text-xs text-fg-muted">
+              <a href={`${API_BASE}${a.data.geotiff_url}`} className="underline hover:text-blue-300">Download as GeoTIFF</a>
+            </figcaption>
+          </figure>
+        ))}
+
         {/* Other Artifacts (Map / Forecast / Hotspots) */}
         {message.artifacts &&
-          message.artifacts.filter((a) => a.type !== 'report' && a.type !== 'analysis').length > 0 && (
+          message.artifacts.filter((a) => a.type !== 'report' && a.type !== 'analysis' && !a.data?.image_url).length > 0 && (
             <div className="mt-2 flex flex-wrap gap-2">
               {message.artifacts
-                .filter((a) => a.type !== 'report' && a.type !== 'analysis')
+                .filter((a) => a.type !== 'report' && a.type !== 'analysis' && !a.data?.image_url)
                 .map((artifact, i) => (
                   <div
                     key={i}
@@ -221,7 +241,7 @@ function Bubble({ message }: MessageBubbleProps) {
  */
 function renderMarkdown(md: string): string {
   if (!md) return '';
-  let html = md
+  let html = escapeHtml(md) // first: only the tags added below are HTML
     // Headings
     .replace(/^### (.+)$/gm, '<h3>$1</h3>')
     .replace(/^## (.+)$/gm, '<h2>$1</h2>')
@@ -237,7 +257,8 @@ function renderMarkdown(md: string): string {
     // Bullet lists
     .replace(/^[•\-\*] (.+)$/gm, '<li>$1</li>')
     // Links
-    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer" class="text-blue-400 underline hover:text-blue-300">$1</a>')
+    .replace(/\]\(\/api\//g, `](${API_BASE}/api/`) // downloads are on the backend, not on this site
+    .replace(/\[([^\]]+)\]\(((?:https?:\/\/|\/(?!\/))[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer" class="text-blue-400 underline hover:text-blue-300">$1</a>')
     // Line breaks
     .replace(/\n\n/g, '</p><p>')
     .replace(/\n/g, '<br/>');

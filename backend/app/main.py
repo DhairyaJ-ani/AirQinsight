@@ -1,3 +1,5 @@
+import os
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
@@ -6,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from ml_engine.service import RUNS_ROOT
 
 from app.api.v1.router import v1_router
+from app.core.same_site import SameSite
 
 app = FastAPI(
     title="Air Quality Downscaling & Analysis API",
@@ -29,6 +32,7 @@ app.add_middleware(
         "http://127.0.0.1:8000",
         "http://localhost:3001",
         "http://127.0.0.1:3001",
+        *filter(None, os.getenv("FRONTEND_URLS", "").split(",")),  # a hosted web app, e.g. https://airq.example.org
     ],
     allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
     allow_credentials=True,
@@ -47,10 +51,29 @@ app.add_middleware(
 # compress JSON responses (the global NO2 grid is ~2.8 MB of base64 before compression)
 app.add_middleware(GZipMiddleware, minimum_size=4096)
 
+
+@app.middleware("http")
+async def safe_headers(request, call_next):
+    """Files and JSON are never guessed to be a page, and no other site can put this one in a frame."""
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    return response
+
+
+app.add_middleware(SameSite)  # added last, so it runs first
+
 app.include_router(v1_router, prefix="/api/v1")
 
 # GeoTIFF / GeoJSON / NetCDF files produced by the ML engine, referenced by the downscale endpoint.
-app.mount("/files", StaticFiles(directory=RUNS_ROOT, check_dir=False), name="ml-files")
+class MapFiles(StaticFiles):
+    """The maps only: a run's folder also holds model files."""
+
+    def lookup_path(self, path: str):
+        return super().lookup_path(path) if path.lower().endswith((".tif", ".geojson", ".nc", ".csv", ".json", ".png")) else ("", None)
+
+
+app.mount("/files", MapFiles(directory=RUNS_ROOT, check_dir=False), name="ml-files")
 
 
 @app.get("/health", summary="Health check", tags=["system"])

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import re
 from typing import Any
 
 from fastapi import APIRouter, Depends
@@ -88,7 +89,8 @@ async def download_simulation_report(
 
     stream = io.BytesIO(pdf_bytes)
     stream.seek(0)
-    filename = f"Simulation_Impact_Report_{body.region_name.split()[0]}.pdf"
+    area = re.sub(r"[^A-Za-z0-9]+", "_", body.region_name).strip("_")[:40] or "area"
+    filename = f"Simulation_Impact_Report_{area}.pdf"
     return StreamingResponse(
         stream,
         media_type="application/pdf",

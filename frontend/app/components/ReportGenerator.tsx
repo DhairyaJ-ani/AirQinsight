@@ -30,6 +30,8 @@ import {
 } from 'lucide-react';
 
 import DatePicker from '../visualization/_components/DatePicker';
+import { useAudience } from '@/lib/audience';
+import AudiencePicker from './AudiencePicker';
 import { supabase } from '@/lib/supabase';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
@@ -95,6 +97,8 @@ interface Analysis {
     haze?: string;
     /** One line per pre-inspection drone flight plan (full plans are in the PDF). */
     flight_plans?: string[];
+    /** Places a CPCB station within 2 km already measures, so no drone is planned. */
+    station_checks?: string[];
   };
 }
 
@@ -229,6 +233,17 @@ function AnalysisPanel({ a }: { a: Analysis }) {
         <div className="space-y-1">
           <div className="text-[13px] uppercase tracking-wide text-zinc-500">Haze (drone camera) + NO₂</div>
           <p className="text-[13px] text-zinc-300 leading-relaxed">{a.texts.haze}</p>
+        </div>
+      )}
+
+      {a.texts.station_checks && a.texts.station_checks.length > 0 && (
+        <div className="space-y-1">
+          <div className="text-[13px] uppercase tracking-wide text-zinc-500">Checked at a CPCB station</div>
+          {a.texts.station_checks.map((line) => (
+            <div key={line} className="p-2 rounded border border-emerald-500/40 bg-emerald-500/10 text-[13px] text-fg">
+              {line}
+            </div>
+          ))}
         </div>
       )}
 
@@ -467,7 +482,7 @@ function mainContributor(
   windFromDeg: number,
   points: SourcePoint[],
   lines: SourceLine[]
-): { category: string; example: string; distance: number; upwind: boolean; share: number; count: number } | null {
+): { category: string; example: string; distance: number; upwind: boolean; count: number } | null {
   const scores: Record<string, { score: number; example: string; distance: number; upwind: boolean; names: Set<string> }> = {};
   const add = (category: string, name: string, pos: [number, number], factor: number) => {
     const d = distKm(here, pos);
@@ -489,8 +504,8 @@ function mainContributor(
   const total = Object.values(scores).reduce((t, v) => t + v.score, 0);
   const top = Object.entries(scores).sort((x, y) => y[1].score - x[1].score)[0];
   if (!top || total <= 0) return null;
-  const { names, ...rest } = top[1];
-  return { category: top[0], ...rest, count: names.size, share: top[1].score / total };
+  const { names, category, example, distance, upwind } = { ...top[1], category: top[0] };
+  return { category, example, distance, upwind, count: names.size };
 }
 
 function healthAdvice(level: number): string {
@@ -544,7 +559,7 @@ function fullCheckAnswer(
   const contrib = contributor
     ? `**${CONTRIBUTOR_LABEL[contributor.category] ?? contributor.category}** — nearest: ${contributor.example} (${contributor.distance.toFixed(1)} km${
         contributor.upwind ? ', upwind of you' : ''
-      }); ${contributor.count} named source(s) of this kind within 3 km give about ${(contributor.share * 100).toFixed(0)}% of the weighted influence here.`
+      }); ${contributor.count} named source(s) of this kind within 3 km. Picked by distance, wind and kind of source; its share is not measured.`
     : fallbackSource
       ? `**${fallbackSource}** (from the model's top hotspot in this area).`
       : 'No mapped industrial, power or traffic source within 3 km; the level is mostly background urban NO₂ carried by the wind.';
@@ -635,11 +650,14 @@ function answerQuestion(id: string, a: Analysis): string {
     }
     case 'drone': {
       const plans = a.texts.flight_plans ?? [];
+      const checks = (a.texts.station_checks ?? []).map((l) => `\n• ${l}`).join('');
       const haze = a.texts.haze ? `\n\n**Haze (drone camera) + NO₂:** ${a.texts.haze}` : '';
       return plans.length
         ? `${head}\n**Pre-inspection drone flights planned for ${plans.length} site(s):**\n${plans
             .map((l) => `• ${l}`)
-            .join('\n')}\n\nThe PDF report has each full flight plan: map, wind, elevation, battery (mAh), waypoints and checklist.${haze}`
+            .join('\n')}\n\nThe PDF report has each full flight plan: map, wind, elevation, battery (mAh), waypoints and checklist.${checks}${haze}`
+        : checks
+        ? `${head}${checks}${haze}`
         : `${head}\nNo site needs a drone inspection on this day (nothing above the CPCB limit or flagged as unusual).${haze}`;
     }
     default:
@@ -669,6 +687,7 @@ export default function ReportGenerator({
 }: ReportGeneratorProps) {
   const [latestDate] = useState<string>(() => isoDate(new Date(Date.now() - WEATHER_LAG_DAYS * DAY_MS)));
   const [language, setLanguage] = useState<LanguageId>('en');
+  const [audience] = useAudience();
   const [ownDate, setOwnDate] = useState<string>(latestDate);
   const useUploaded = Boolean(availableDates && availableDates.length > 0);
   // with uploaded data the date is shared with the map and the pinpoint card
@@ -745,6 +764,7 @@ The analysis runs automatically with your first question.`,
       end_date: reportDate,
       language,
       use_ai: true,
+      audience,
       city: placeName(locationName),
       ...(useUploaded ? { data_source: 'upload' } : {}),
     };
@@ -1036,6 +1056,8 @@ The analysis runs automatically with your first question.`,
               ))}
             </div>
           </div>
+
+          <AudiencePicker />
 
           {/* Date Picker */}
           <div className="flex items-center gap-1.5">

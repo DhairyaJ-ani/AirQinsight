@@ -42,6 +42,13 @@ def _no_local_demo_mode():
         yield
 
 
+@pytest.fixture(autouse=True)
+def _no_live_readings_in_answers():
+    """The advice answers add today's CPCB readings; tests must not fetch them."""
+    with patch("app.agent.understanding._now", return_value=""):
+        yield
+
+
 @pytest_asyncio.fixture
 async def client():
     """Return an AsyncClient wired to the FastAPI app via ASGI transport."""

@@ -1,9 +1,9 @@
 # AirQ Insight — Architecture Documentation Hub (`ARCHITECTURE.md`)
 
 *Version: 2.1.0*  
-*Primary Technical Specification: [SYSTEM_ARCHITECTURE.md](file:///Users/dhairyapunitjani/Development/My%20bharat%202026/AirQinsight/SYSTEM_ARCHITECTURE.md)*  
-*Requirements Fulfilment Audit: [REQUIREMENTS_FULFILMENT.md](file:///Users/dhairyapunitjani/Development/My%20bharat%202026/AirQinsight/REQUIREMENTS_FULFILMENT.md)*  
-*Sample Data & Test Verification: [SAMPLE_DATA_AND_TEST_CASES.md](file:///Users/dhairyapunitjani/Development/My%20bharat%202026/AirQinsight/SAMPLE_DATA_AND_TEST_CASES.md)*
+*Primary Technical Specification: [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md)*  
+*Requirements Fulfilment Audit: [REQUIREMENTS_FULFILMENT.md](REQUIREMENTS_FULFILMENT.md)*  
+*Sample Data & Test Verification: [SAMPLE_DATA_AND_TEST_CASES.md](SAMPLE_DATA_AND_TEST_CASES.md)*
 
 ---
 
@@ -157,4 +157,4 @@ Supports 6 key pollutants with strict physical and regulatory isolation:
 ## 3. Detailed Architecture Specifications
 
 For the exhaustive mathematical formulations, data schemas, security architectures, and API contracts, refer to the primary architecture document:
-- [👉 Read SYSTEM_ARCHITECTURE.md (470+ lines of complete architectural specifications)](file:///Users/dhairyapunitjani/Development/My%20bharat%202026/AirQinsight/SYSTEM_ARCHITECTURE.md)
+- [👉 Read SYSTEM_ARCHITECTURE.md (470+ lines of complete architectural specifications)](SYSTEM_ARCHITECTURE.md)

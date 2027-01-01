@@ -48,8 +48,6 @@ export interface DroneState {
   callsign: string;
   role: string;
   color: string;
-  battery: number;
-  currentReading: number;
   targetZone: string;
   // Trajectory parameters
   centerLon: number;
@@ -72,7 +70,6 @@ export interface LLMDecision {
   zone: string;
   title: string;
   message: string;
-  groundTruthDelta?: string;
 }
 
 interface Cesium3DViewerProps {
@@ -90,8 +87,6 @@ const INITIAL_DRONES: DroneState[] = [
     callsign: 'Alpha',
     role: 'Plume Core Gradient Tracker',
     color: '#38bdf8', // Cyan
-    battery: 88,
-    currentReading: 364.5,
     targetZone: 'Chembur-Trombay',
     centerLon: 72.9275,
     centerLat: 19.0225,
@@ -108,8 +103,6 @@ const INITIAL_DRONES: DroneState[] = [
     callsign: 'Bravo',
     role: 'Downwind Dispersion Flank',
     color: '#f59e0b', // Amber
-    battery: 84,
-    currentReading: 278.2,
     targetZone: 'Wadala Channel',
     centerLon: 72.9050,
     centerLat: 18.9950,
@@ -126,8 +119,6 @@ const INITIAL_DRONES: DroneState[] = [
     callsign: 'Charlie',
     role: 'Cloud-Gap Ground Interceptor',
     color: '#a855f7', // Purple
-    battery: 91,
-    currentReading: 142.0,
     targetZone: 'Thane Creek Marine',
     centerLon: 72.9280,
     centerLat: 19.1850,
@@ -144,8 +135,6 @@ const INITIAL_DRONES: DroneState[] = [
     callsign: 'Delta',
     role: 'Coastal Logistics Sweep',
     color: '#10b981', // Emerald
-    battery: 79,
-    currentReading: 291.4,
     targetZone: 'JNPT Port Corridor',
     centerLon: 72.9550,
     centerLat: 18.9600,
@@ -158,176 +147,69 @@ const INITIAL_DRONES: DroneState[] = [
   },
 ];
 
-// Continuous stream of accessible, simple-language swarm intelligence decisions
-const LLM_DECISION_CATALOG: Omit<LLMDecision, 'id' | 'timestamp'>[] = [
+/** Steps of the simulated patrol. No drone is flying: nothing here is a measurement. */
+const PATROL_STEPS: Omit<LLMDecision, 'id' | 'timestamp'>[] = [
   {
     droneId: 'drone-1',
     droneName: 'AirQ-Alpha (Lead)',
     actionType: 'PLUME_ASCENT',
     badgeColor: 'border-rose-500/40 text-rose-400 bg-rose-500/10',
-    zone: 'Chembur Refining Core',
-    title: 'Plume Gradient Detected',
-    message: 'Detected an elevated NO₂ reading (368.1 µg/m³) over catalytic cracking unit #4. Directing AirQ-Bravo to flank downwind towards Wadala.',
-    groundTruthDelta: '+3.2% vs S5P estimate',
+    zone: 'Chembur-Trombay',
+    title: 'Circle the satellite hotspot',
+    message: 'Fly over the place where the satellite map shows high NO₂ and measure it at low altitude.',
   },
   {
     droneId: 'drone-3',
-    droneName: 'AirQ-Charlie (Cloud Scout)',
+    droneName: 'AirQ-Charlie (Gap Scout)',
     actionType: 'CLOUD_GAP',
     badgeColor: 'border-sky-500/40 text-sky-400 bg-sky-500/10',
-    zone: 'Thane Creek Marine Deck',
-    title: 'Penetrating Cloud Occlusion',
-    message: 'Satellite view is blocked by marine cloud cover. Descending to 180m to take direct air quality measurements beneath the clouds.',
-    groundTruthDelta: 'Imputing gap with 98.4% confidence',
+    zone: 'Thane Creek',
+    title: 'Go where nothing measures',
+    message: 'No CPCB station stands within 2 km here, so a flight adds information that no station gives.',
   },
   {
     droneId: 'drone-2',
     droneName: 'AirQ-Bravo (Flank)',
     actionType: 'DOWNWIND_FLANK',
     badgeColor: 'border-amber-500/40 text-amber-400 bg-amber-500/10',
-    zone: 'Wadala Harbor Corridor',
-    title: 'Downwind Drift Confirmed',
-    message: 'Confirmed elevated NO₂ (272.6 µg/m³) along the freight line. Logging an active ground emission corridor across the harbor.',
+    zone: 'Wadala Channel',
+    title: 'Compare both sides of the wind',
+    message: 'Measure upwind and downwind of the hotspot. More NO₂ downwind would point to a local source.',
   },
   {
     droneId: 'drone-1',
     droneName: 'AirQ-Alpha (Lead)',
     actionType: 'GROUND_TRUTH',
     badgeColor: 'border-emerald-500/40 text-emerald-400 bg-emerald-500/10',
-    zone: 'Chembur Ground Station',
-    title: 'Satellite Validation Complete',
-    message: 'Direct onboard drone sensor reading (364.5 µg/m³) matches the downscaled Sentinel-5P satellite model (368.1 µg/m³) with 99% accuracy.',
-    groundTruthDelta: 'Validation matched within 1.0%',
+    zone: 'Chembur CPCB station',
+    title: 'Check the sensor at a station',
+    message: 'Hover next to a CPCB station and compare the drone sensor with its official reading.',
   },
   {
     droneId: 'drone-4',
     droneName: 'AirQ-Delta (Patrol)',
     actionType: 'PLUME_ASCENT',
     badgeColor: 'border-emerald-500/40 text-emerald-400 bg-emerald-500/10',
-    zone: 'JNPT Port Berths',
-    title: 'Heavy Diesel Plume Tracked',
-    message: 'Detected a localized diesel exhaust spike from container vessel docking. Circling terminal perimeter to isolate ship emissions.',
-    groundTruthDelta: 'Peak reading: 295.6 µg/m³',
+    zone: 'JNPT Port',
+    title: 'Patrol the port edge',
+    message: 'Follow the port boundary to tell ship and truck exhaust from the air that blows in.',
   },
   {
     droneId: 'drone-2',
-    droneName: 'Swarm Core AI',
+    droneName: 'AirQ-Bravo (Flank)',
     actionType: 'WIND_CORRECTION',
     badgeColor: 'border-cyan-500/40 text-cyan-400 bg-cyan-500/10',
-    zone: 'Mumbai Harbor Airspace',
-    title: 'Wind Shift Realignment',
-    message: 'Sea breeze shifted northeast at 3.1 m/s. Re-orienting the 4-drone patrol formation to keep intercepting the moving smoke cloud.',
-  },
-  {
-    droneId: 'drone-3',
-    droneName: 'AirQ-Charlie (Cloud Scout)',
-    actionType: 'CLOUD_GAP',
-    badgeColor: 'border-sky-500/40 text-sky-400 bg-sky-500/10',
-    zone: 'Thane Creek Boundary',
-    title: 'Cloud Gap Successfully Filled',
-    message: 'Completed direct sampling across the occluded sector. Transmitting ground-truth readings to update the main satellite dashboard map.',
-    groundTruthDelta: 'Occlusion resolved: 142.0 µg/m³',
-  },
-  {
-    droneId: 'drone-1',
-    droneName: 'AirQ-Alpha (Lead)',
-    actionType: 'GROUND_TRUTH',
-    badgeColor: 'border-purple-500/40 text-purple-400 bg-purple-500/10',
-    zone: 'BKC Swarm Network',
-    title: 'Autonomous Sector Handover',
-    message: 'Battery at 84%. Swarm consensus handed western boundary monitoring over to AirQ-Bravo to maintain continuous sensor coverage.',
+    zone: 'Mumbai Harbour',
+    title: 'Turn with the wind',
+    message: 'When the wind turns, move the formation so that one drone stays downwind of the hotspot.',
   },
 ];
 
-// Geographically dispersed regional NO2 clusters (calibrated coordinates)
-const FALLBACK_HOTSPOTS: Hotspot[] = [
-  {
-    id: 'spot-1',
-    lat: 19.0225,
-    lon: 72.9275,
-    no2: 368.1,
-    name: 'Chembur-Trombay Industrial Basin',
-    shortName: 'Chembur Basin',
-    severity: 'CRITICAL',
-    description: 'Petroleum refining, catalytic cracking, and fertilizer complex emissions',
-  },
-  {
-    id: 'spot-2',
-    lat: 18.9875,
-    lon: 72.9625,
-    no2: 295.6,
-    name: 'JNPT Coastal Freight Terminal',
-    shortName: 'JNPT Port',
-    severity: 'HIGH',
-    description: 'Deepwater container vessel logistics and heavy marine diesel corridor',
-  },
-  {
-    id: 'spot-3',
-    lat: 18.9875,
-    lon: 72.8925,
-    no2: 272.6,
-    name: 'Wadala Harbor & Freight Yard',
-    shortName: 'Wadala Rail',
-    severity: 'HIGH',
-    description: 'Rail transit nexus and petroleum pipeline staging terminal',
-  },
-  {
-    id: 'spot-4',
-    lat: 19.0225,
-    lon: 72.9975,
-    no2: 265.7,
-    name: 'Nerul Industrial Sector',
-    shortName: 'Nerul MIDC',
-    severity: 'HIGH',
-    description: 'Chemical formulations and electronic component manufacturing hub',
-  },
-  {
-    id: 'spot-5',
-    lat: 18.9175,
-    lon: 72.9625,
-    no2: 237.2,
-    name: 'Uran Energy Generation Hub',
-    shortName: 'Uran Energy',
-    severity: 'HIGH',
-    description: 'Gas turbine power generation and offshore hydrocarbon landing',
-  },
-  {
-    id: 'spot-6',
-    lat: 19.0925,
-    lon: 73.0325,
-    no2: 222.0,
-    name: 'Ghansoli-MIDC Industrial Belt',
-    shortName: 'Ghansoli',
-    severity: 'HIGH',
-    description: 'High-density industrial manufacturing and transport facilities',
-  },
-  {
-    id: 'spot-7',
-    lat: 18.9525,
-    lon: 72.9275,
-    no2: 217.7,
-    name: 'Elephanta Maritime Passage',
-    shortName: 'Elephanta Channel',
-    severity: 'HIGH',
-    description: 'Harbor ferry routes and coastal freight shipping lanes',
-  },
-  {
-    id: 'spot-8',
-    lat: 18.9175,
-    lon: 73.0325,
-    no2: 208.2,
-    name: 'Panvel-Dronagiri Transit Basin',
-    shortName: 'Panvel Basin',
-    severity: 'HIGH',
-    description: 'Heavy arterial logistics corridor and highway interchange',
-  },
-];
-
-// Persistent Cloud-Gap occluded zones
+// Places without a CPCB station within 2 km; km = distance to the nearest one (cpcb_no2_stations.csv)
 const CLOUD_GAP_ZONES = [
-  { id: 'zone-1', name: 'Navi Mumbai Gap', lat: 18.9950, lon: 73.0450, radius: 3200, gapScore: 0.88, color: '#f43f5e' },
-  { id: 'zone-2', name: 'Thane Creek Marine', lat: 19.1850, lon: 72.9280, radius: 3400, gapScore: 0.79, color: '#38bdf8' },
-  { id: 'zone-3', name: 'Kalyan Valley Basin', lat: 19.2450, lon: 73.1150, radius: 3000, gapScore: 0.84, color: '#f59e0b' },
+  { id: 'zone-1', name: 'Navi Mumbai', lat: 18.9950, lon: 73.0450, radius: 3200, km: 3.3, color: '#f43f5e' },
+  { id: 'zone-2', name: 'Thane Creek', lat: 19.1850, lon: 72.9280, radius: 3400, km: 2.3, color: '#38bdf8' },
+  { id: 'zone-3', name: 'Kalyan', lat: 19.2450, lon: 73.1150, radius: 3000, km: 4.3, color: '#f59e0b' },
 ];
 
 // Non-uniform organic plume profiles for natural atmospheric diffusion
@@ -434,7 +316,7 @@ export default function Cesium3DViewer({ onCoordsChange }: Cesium3DViewerProps) 
   const viewerRef = useRef<any>(null);
 
   // Hotspots State
-  const [hotspots, setHotspots] = useState<Hotspot[]>(FALLBACK_HOTSPOTS);
+  const [hotspots, setHotspots] = useState<Hotspot[]>([]);
   const [selectedHotspot, setSelectedHotspot] = useState<Hotspot | null>(null);
 
   // Drones State & Positions
@@ -444,35 +326,10 @@ export default function Cesium3DViewer({ onCoordsChange }: Cesium3DViewerProps) 
   const droneCoordsRef = useRef<{ lon: number; lat: number; alt: number; heading: number }[]>([]);
 
   // LLM Decision Stream State
-  const [decisions, setDecisions] = useState<LLMDecision[]>([
-    {
-      id: 'init-1',
-      timestamp: '21:24:10',
-      droneId: 'drone-1',
-      droneName: 'AirQ-Alpha (Lead)',
-      actionType: 'PLUME_ASCENT',
-      badgeColor: 'border-rose-500/40 text-rose-400 bg-rose-500/10',
-      zone: 'Chembur Refining Core',
-      title: 'Plume Gradient Detected',
-      message: 'Detected elevated NO₂ reading (368.1 µg/m³) over catalytic cracking unit. Coordinating with AirQ-Bravo to measure downwind drift.',
-      groundTruthDelta: '+3.2% vs S5P estimate',
-    },
-    {
-      id: 'init-2',
-      timestamp: '21:24:16',
-      droneId: 'drone-3',
-      droneName: 'AirQ-Charlie (Cloud Scout)',
-      actionType: 'CLOUD_GAP',
-      badgeColor: 'border-sky-500/40 text-sky-400 bg-sky-500/10',
-      zone: 'Thane Creek Marine Deck',
-      title: 'Penetrating Cloud Occlusion',
-      message: 'Descending beneath coastal clouds at 180m altitude to capture direct air quality ground truth where satellite is blind.',
-      groundTruthDelta: 'Imputing gap with 98.4% confidence',
-    },
-  ]);
+  const [decisions, setDecisions] = useState<LLMDecision[]>([{ ...PATROL_STEPS[0], id: 'first', timestamp: '' }]);
   const [isDecisionStreamPaused, setIsDecisionStreamPaused] = useState<boolean>(false);
   const [isDecisionsTabMinimized, setIsDecisionsTabMinimized] = useState<boolean>(false);
-  const decisionCatalogIndexRef = useRef<number>(2);
+  const decisionCatalogIndexRef = useRef<number>(1);
 
   // DOM Refs for 60FPS Direct Overlay Tracking (ZERO React re-renders in render loop!)
   const hangarPinRef = useRef<HTMLDivElement>(null);
@@ -540,7 +397,7 @@ export default function Cesium3DViewer({ onCoordsChange }: Cesium3DViewerProps) 
           }
         }
       } catch (err) {
-        console.warn('[Cesium3DViewer] Using calibrated NO2 hotspot catalog:', err);
+        console.warn('[Cesium3DViewer] Hotspots unavailable:', err);
       }
     };
     fetchHotspots();
@@ -554,8 +411,8 @@ export default function Cesium3DViewer({ onCoordsChange }: Cesium3DViewerProps) 
     if (isDecisionStreamPaused) return;
 
     const timer = setInterval(() => {
-      const idx = decisionCatalogIndexRef.current % LLM_DECISION_CATALOG.length;
-      const template = LLM_DECISION_CATALOG[idx];
+      const idx = decisionCatalogIndexRef.current % PATROL_STEPS.length;
+      const template = PATROL_STEPS[idx];
       decisionCatalogIndexRef.current += 1;
 
       const now = new Date();
@@ -1376,9 +1233,6 @@ export default function Cesium3DViewer({ onCoordsChange }: Cesium3DViewerProps) 
             >
               <Navigation className="w-3 h-3 animate-pulse" style={{ color: d.color }} />
               <span className="text-xs font-bold text-fg">{d.callsign}</span>
-              <span className="text-[10px] font-mono font-bold" style={{ color: d.color }}>
-                {d.currentReading}
-              </span>
             </div>
           ))}
 
@@ -1423,7 +1277,7 @@ export default function Cesium3DViewer({ onCoordsChange }: Cesium3DViewerProps) 
             >
               <CloudRain className="w-3 h-3 text-sky-400" />
               <span className="text-[11px] font-medium text-zinc-200">{z.name}</span>
-              <span className="text-[9px] font-mono text-sky-400 font-bold">{Math.round(z.gapScore * 100)}%</span>
+              <span className="text-[9px] font-mono text-sky-400 font-bold">CPCB {z.km} km away</span>
             </div>
           ))}
       </div>
@@ -1433,10 +1287,10 @@ export default function Cesium3DViewer({ onCoordsChange }: Cesium3DViewerProps) 
         <div className="absolute inset-0 bg-core/90 backdrop-blur-md flex flex-col items-center justify-center z-50">
           <Globe2 className="w-10 h-10 text-cyan-400 animate-spin mb-3" style={{ animationDuration: '6s' }} />
           <span className="text-sm font-bold text-fg tracking-wide">
-            Deploying Coordinated 3D UAV Swarm & AI Engine...
+            Loading the 3D patrol demo...
           </span>
           <span className="text-xs text-zinc-400 mt-1">
-            Synchronizing drone flight trajectories with real Sentinel-5P NO₂ plumes
+            Placing simulated drones around the Sentinel-5P NO₂ hotspots
           </span>
         </div>
       )}
@@ -1767,8 +1621,8 @@ export default function Cesium3DViewer({ onCoordsChange }: Cesium3DViewerProps) 
                   <span className="text-xs font-mono font-bold text-rose-400 block">
                     {spot.no2}
                   </span>
-                  <span className="text-[9px] font-mono text-zinc-500 uppercase block">
-                    µg/m³
+                  <span className="text-[9px] font-mono text-zinc-500 block">
+                    µmol/m²
                   </span>
                 </div>
               </button>
@@ -1787,14 +1641,14 @@ export default function Cesium3DViewer({ onCoordsChange }: Cesium3DViewerProps) 
             </div>
             <div>
               <div className="flex items-center gap-1.5">
-                <span className="text-xs font-bold text-fg tracking-wide">Swarm Intelligence Insights</span>
+                <span className="text-xs font-bold text-fg tracking-wide">Simulated Patrol Plan</span>
                 <span className="flex h-1.5 w-1.5 relative">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                   <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-500" />
                 </span>
               </div>
               <span className="text-[10px] text-zinc-400 block">
-                Continuous AI decisions · ~5.5s readable pace
+                Demo: no drone is flying, nothing here is measured
               </span>
             </div>
           </div>
@@ -1867,9 +1721,9 @@ export default function Cesium3DViewer({ onCoordsChange }: Cesium3DViewerProps) 
         <div className="px-3 py-2 bg-core border-t border-fg/5 flex items-center justify-between text-[10px] text-zinc-400 font-mono">
           <div className="flex items-center gap-1.5">
             <Radio className="w-3 h-3 text-emerald-400 animate-pulse" />
-            <span>4 UAVs Synchronized</span>
+            <span>4 simulated UAVs</span>
           </div>
-          <span className="text-zinc-500">LLM Consensus Loop</span>
+          <span className="text-zinc-500">Scripted steps</span>
         </div>
       </div>
 

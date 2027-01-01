@@ -1,0 +1,78 @@
+"""Everything needed to check the NO2 map from outside: scores, station pairs, and a map file with its error."""
+
+import io
+import re
+
+import numpy as np
+import rasterio
+import xarray as xr
+from fastapi import APIRouter, HTTPException, Response
+
+from app.services import map_picture, research_service, upload_data
+from ml_engine.report import accuracy
+from ml_engine.service import _files_run_dir
+
+router = APIRouter()
+CITE = ("AirQ Insight ground-level NO2 map for Mumbai. Contains modified Copernicus Sentinel data (Sentinel-5P) and "
+        "ERA5-Land; calibrated with CPCB readings through OpenAQ. See DATASET_CARD.md.")
+
+
+@router.get("/accuracy", summary="How the map compares with the CPCB stations", tags=["evidence"])
+def get_accuracy() -> dict:
+    return {"scores": accuracy.scores(), "often_above_limit": accuracy.priorities(), "limit_ugm3": accuracy.LIMIT, "cite": CITE}
+
+
+@router.get("/stations", summary="Days above the CPCB limit measured by each station, per period", tags=["evidence"])
+def get_stations() -> list[dict]:
+    return accuracy.record().to_dict("records")
+
+
+@router.get("/csv", summary="Every station day: CPCB value, map value, error, sources and model run", tags=["evidence"])
+def get_csv() -> Response:
+    return Response(accuracy.PAIRS_CSV.read_bytes(), media_type="text/csv",
+                    headers={"Content-Disposition": f"attachment; filename={accuracy.PAIRS_CSV.name}"})
+
+
+@router.get("/research", summary="Hourly readings, daily wind and nearby sites of one Mumbai neighbourhood's station (ZIP of CSV files)", tags=["evidence"])
+def get_research(place: str, date: str) -> Response:
+    try:
+        content, station = research_service.data_file(place, date)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail="No station data for this place and day") from exc
+    name = re.sub(r"[^A-Za-z0-9]+", "_", f"airq_{station}_{date}")
+    return Response(content, media_type="application/zip", headers={"Content-Disposition": f"attachment; filename={name}.zip"})
+
+
+@router.get("/map", summary="Picture of a stored day's ground-level NO2 with the CPCB readings on top", tags=["evidence"])
+def get_map(date: str, lat: float | None = None, lon: float | None = None) -> Response:
+    png = map_picture.map_png(date, lat, lon)
+    if png is None:
+        raise HTTPException(status_code=404, detail=f"No NO2 map is stored for {date}")
+    return Response(png, media_type="image/png")
+
+
+@router.get("/geotiff", summary="Ground-level NO2 of a day (band 1) and the map's typical error (band 2), ug/m3", tags=["evidence"])
+def get_geotiff(date: str) -> Response:
+    if date not in upload_data.available_dates():
+        raise HTTPException(status_code=404, detail=f"No NO2 map for {date}")
+    path = _files_run_dir(upload_data.period_dir(date)) / "no2_surface_fine.nc"
+    if not path.exists():
+        raise HTTPException(status_code=503, detail="The model run of this period is not on this computer")
+    with xr.open_dataset(path, engine="h5netcdf") as ds:
+        day = ds[next(iter(ds.data_vars))].sel(time=date).squeeze()
+        values, x, y = day.values.astype(np.float32), day.x.values, day.y.values
+    if y[0] < y[-1]:
+        values, y = values[::-1], y[::-1]
+    dx, dy = float(x[1] - x[0]), float(y[0] - y[1])
+    error = next(s["rmse"] for s in accuracy.scores() if s["period"].endswith(date[:4]))
+    buffer = io.BytesIO()
+    with rasterio.open(buffer, "w", driver="GTiff", dtype="float32", count=2, height=values.shape[0], width=values.shape[1],
+                       crs="EPSG:4326", nodata=np.nan, compress="deflate",
+                       transform=rasterio.Affine(dx, 0, float(x[0]) - dx / 2, 0, -dy, float(y[0]) + dy / 2)) as dst:
+        dst.write(values, 1)
+        dst.write(np.where(np.isnan(values), np.nan, error).astype(np.float32), 2)
+        dst.set_band_description(1, "ground-level NO2, daily mean")
+        dst.set_band_description(2, "typical error (RMSE against CPCB stations, same for every cell)")
+        dst.update_tags(units="ug m-3", date=date, citation=CITE, model_run=path.parent.name)
+    return Response(buffer.getvalue(), media_type="image/tiff",
+                    headers={"Content-Disposition": f"attachment; filename=airq_no2_ground_{date}.tif"})

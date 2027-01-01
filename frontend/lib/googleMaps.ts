@@ -3,6 +3,8 @@ import type { Theme } from './theme';
 export const STORAGE_KEY_MAPS_KEY = 'aeroscale_google_maps_key';
 export const STORAGE_KEY_MAPS_POOL = 'aeroscale_google_maps_pool';
 export const STORAGE_KEY_AUTO_CYCLE = 'aeroscale_google_maps_autocycle';
+/** Sent when no Google map can be drawn: no key, or every key refused. */
+export const MAPS_UNAVAILABLE = 'airq:maps_unavailable';
 export const STORAGE_KEY_FAILED_KEYS = 'aeroscale_failed_maps_keys';
 
 /**
@@ -20,7 +22,7 @@ export function getEnvKeyPool(): string[] {
     val
       .split(/[,;\s]+/)
       .map((k) => k.trim())
-      .filter((k) => k.length > 0);
+      .filter((k) => k.length > 0 && !k.startsWith('your-')); // "your-..." is the example file's placeholder
 
   const combined = [...extractKeys(rawPrimary), ...extractKeys(rawFallback)];
   return Array.from(new Set(combined));
@@ -63,7 +65,7 @@ export function markKeyAsFailed(key: string) {
 export function getActiveGoogleMapsApiKey(): string {
   const pool = getEnvKeyPool();
   if (pool.length === 0) {
-    return process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '';
+    return '';
   }
 
   if (typeof window !== 'undefined') {
@@ -86,7 +88,7 @@ export function getActiveGoogleMapsApiKey(): string {
     }
   }
 
-  return pool[0] || process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '';
+  return pool[0];
 }
 
 export function getKeyPool(): string[] {
@@ -163,6 +165,10 @@ export function loadGoogleMaps(): Promise<any> {
   }
 
   const activeKey = getActiveGoogleMapsApiKey();
+  if (!activeKey) {
+    window.dispatchEvent(new CustomEvent(MAPS_UNAVAILABLE));
+    return Promise.reject(new Error('No Google Maps key set (NEXT_PUBLIC_GOOGLE_MAPS_API_KEY)'));
+  }
 
   googleMapsPromise = new Promise((resolve, reject) => {
     // Check if script element already exists in document
@@ -200,6 +206,7 @@ export function loadGoogleMaps(): Promise<any> {
           window.location.reload();
         }, 500);
       } else {
+        window.dispatchEvent(new CustomEvent(MAPS_UNAVAILABLE));
         console.error(
           '[GoogleMaps] All configured Google Maps API keys (including fallback) have failed or exhausted quota.'
         );

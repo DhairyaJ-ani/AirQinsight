@@ -57,6 +57,7 @@ class ComplianceResult(TypedDict, total=False):
 
 class DroneResult(TypedDict, total=False):
     """Output of the Drone Mission Agent."""
+    day_search: bool                          # places were searched on the day's stored map, because the user asked
     deploy: bool
     flight_plans: list[dict[str, Any]]
     haze_summary: dict[str, Any] | None
@@ -64,6 +65,7 @@ class DroneResult(TypedDict, total=False):
     airspace_ok: bool | None
     battery_ok: bool | None
     weather_ok: bool | None
+    status: str                             # go | no_go | not_needed | permission | check_visibility | not_checked
     decision_reason: str
     evidence: list[str]
     pollutant: str
@@ -122,7 +124,7 @@ class EnsembleConfidenceResult(TypedDict, total=False):
 
 class MissionBrief(TypedDict, total=False):
     """Unified output of the Mission Controller — the final intelligence product."""
-    risk_level: Literal["low", "moderate", "high", "critical"]
+    risk_level: Literal["low", "moderate", "high", "critical", "unknown"]
     status_label: str
     headline: str                             # one-line summary
     situation: str                            # detailed situation report
@@ -164,11 +166,20 @@ class AgentState(TypedDict, total=False):
     # ── Extracted / validated parameters ───────────────────────────────────
     organization: str
     role: str
+    audience: str                        # who reads the answer: general | researcher | officer
     location: str
     bbox: str                             # "west,south,east,north"
     observation_date: str                 # YYYY-MM-DD
+    place_assumed: bool                   # no place was named: Mumbai is used
+    last_query: str                       # the question before, with its follow-up words filled in
+    last_places: list[str]                # the last two neighbourhoods named, for "which of the two is worse"
+    last_cut: str                         # the last what-if, as "cut traffic by {percent}%"
+    date_assumed: bool                    # no day was named: the latest clear stored day is used
     forecast_duration: int                # hours (3 | 6 | 12 | 24)
     requested_tasks: list[str]            # e.g. ["downscale", "forecast", "report"]
+    drone_asked: bool                     # the question is about drones: the answer leads with where one is needed
+    case_asked: bool                      # a case file for one neighbourhood
+    sources_asked: bool                   # a report about what adds NO2, not about the whole area
     additional_notes: str
     language: Literal["en", "hi", "mr"]
 
@@ -192,6 +203,7 @@ class AgentState(TypedDict, total=False):
     current_tool: str                     # which tool is executing right now
 
     # ── Multi-agent specialist results ─────────────────────────────────────
+    station_day: dict[str, Any] | None    # last 24 h at the CPCB stations (live questions), see station_forecast_service.last_day
     analysis_result: AnomalyResult | None
     forecast_result: ForecastResult | None
     compliance_result: ComplianceResult | None

@@ -1,8 +1,16 @@
+import asyncio
+import math
+
 from fastapi import HTTPException
 from supabase import Client
 
 from app.models.analyze import PinpointResponse, PollutionSource
+from app.services import pois_service
 from app.services.activity_service import log_activity
+
+
+def _distance_km(lat: float, lon: float, lat2: float, lon2: float) -> float:
+    return math.hypot((lat2 - lat) * 111.2, (lon2 - lon) * 111.2 * math.cos(math.radians(lat)))
 
 
 async def pinpoint_sources(
@@ -12,53 +20,22 @@ async def pinpoint_sources(
     lon: float,
     radius_km: float,
 ) -> PinpointResponse:
-    """
-    Identify the top pollution sources near a given coordinate.
-
-    Currently fetches all pollution_sources rows from Supabase and returns the
-    top 3 with stubbed attribution weights and distances.
-
-    Args:
-        supabase: Active Supabase client.
-        user_id: UUID of the requesting user.
-        lat: Latitude of the point of interest.
-        lon: Longitude of the point of interest.
-        radius_km: Search radius in kilometres (stored but not yet used for filtering).
-
-    Returns:
-        A PinpointResponse with top sources and a human-readable summary.
-    """
+    """The nearest mapped sites (OpenStreetMap) around a point. No shares: nobody has measured them."""
+    dlat = radius_km / 111.2
+    dlon = dlat / math.cos(math.radians(lat))
     try:
-        response = supabase.table("pollution_sources").select("name, category").execute()
-        rows = response.data or []
-    except Exception:
-        raise HTTPException(status_code=500, detail="Failed to query pollution sources")
+        area = await asyncio.to_thread(pois_service.get_pois, (lon - dlon, lat - dlat, lon + dlon, lat + dlat))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
 
-    # TODO: replace with real PostGIS ST_DWithin query
-
-    # Stub: assign realistic fake attribution weights and distances to top 3
-    stub_weights = [0.65, 0.25, 0.10]
-    stub_distances = [1.2, 2.8, 4.1]
-    category_defaults = [
-        {"name": "Mumbai Industrial Cluster", "category": "FACTORY"},
-        {"name": "Western Express Highway", "category": "TRAFFIC_CORRIDOR"},
-        {"name": "Trombay Power Station", "category": "POWER_PLANT"},
-    ]
-
-    top_rows = rows[:3] if len(rows) >= 3 else rows
-    # Pad with defaults if database has fewer than 3 rows
-    while len(top_rows) < 3:
-        top_rows.append(category_defaults[len(top_rows)])
-
+    found = sorted(((_distance_km(lat, lon, *p["coordinates"]), p) for p in area["points"]), key=lambda f: f[0])
     sources = [
-        PollutionSource(
-            name=row.get("name", category_defaults[idx]["name"]),
-            category=row.get("category", category_defaults[idx]["category"]),
-            attribution_weight=stub_weights[idx],
-            distance_km=stub_distances[idx],
-        )
-        for idx, row in enumerate(top_rows[:3])
-    ]
+        PollutionSource(name=p["name"], category=p["category"], distance_km=round(d, 1))
+        for d, p in found
+        if d <= radius_km
+    ][:3]
 
     await log_activity(
         supabase,
@@ -72,7 +49,9 @@ async def pinpoint_sources(
         radius_km=radius_km,
         sources=sources,
         summary=(
-            "Elevated NO\u2082 attributed 65% to vehicular emissions "
-            "and 35% to industrial activity."
+            f"Nearest mapped site: {sources[0].name}, {sources[0].distance_km} km away. "
+            "Being close does not prove that it causes the NO\u2082 here."
+            if sources
+            else f"No mapped pollution site within {radius_km:g} km."
         ),
     )

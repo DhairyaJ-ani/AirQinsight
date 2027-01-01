@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import './globals.css';
+import MapKeyNotice from './components/MapKeyNotice';
 import { AuthProvider } from '@/lib/auth-context';
 import { UploadProvider } from '@/lib/upload-context';
 
@@ -26,6 +27,7 @@ export default function RootLayout({
         suppressHydrationWarning
         className="h-full bg-core text-fg flex flex-col overflow-hidden selection:bg-[#3b82f6]/30 selection:text-fg font-sans"
       >
+        <MapKeyNotice />
         <AuthProvider>
           <UploadProvider>
             <div className="flex flex-col h-full w-full overflow-hidden">

@@ -11,6 +11,7 @@ interface RequestFormProps {
 }
 
 const AVAILABLE_TASKS = [
+  { id: 'case', label: 'Build a Case File', icon: '🗂️' },
   { id: 'downscale', label: 'Downscale NO₂ Map', icon: '🗺️' },
   { id: 'forecast', label: 'Forecast Trends', icon: '📈' },
   { id: 'report', label: 'Generate Report', icon: '📄' },

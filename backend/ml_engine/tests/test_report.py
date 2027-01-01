@@ -201,7 +201,8 @@ def test_generate_report_end_to_end(runs_root, monkeypatch, tmp_path):
         generate_report(bbox=SMALL_BBOX, date="2025-11-20", language="fr", source="synthetic")
 
 
-def test_public_facts_are_json_with_plain_texts(facts):
+def test_public_facts_are_json_with_plain_texts(facts, monkeypatch):
+    monkeypatch.setattr("ml_engine.report.station_check.measured", lambda *_: [])  # real stations were above 80 that day
     out = public_facts(facts, "mr")
     text = json.dumps(out, ensure_ascii=False)
     assert "surface_map" not in out and "grid" not in out and "<sub>" not in text

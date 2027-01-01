@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { AlertTriangle, Compass, ShieldAlert, Cpu, Radio, Gauge, Box } from 'lucide-react';
 import Attitude3D from './Attitude3D';
+import { useAttitude } from './useAttitude';
 
 export default function Instruments() {
   const [pitch, setPitch] = useState<number>(0);
@@ -13,70 +14,22 @@ export default function Instruments() {
   const [magAvailable, setMagAvailable] = useState<boolean>(false);
   const [viewMode, setViewMode] = useState<'gauges' | '3d'>('gauges');
 
-  useEffect(() => {
-    let isSubscribed = true;
-    let ws: WebSocket | null = null;
-    let pollInterval: NodeJS.Timeout | null = null;
+  useAttitude((data) => {
+    if (!data) return setFcConnected(false);
+    setPitch(data.pitch || 0);
+    setRoll(data.roll || 0);
+    // Corrected heading (reversed mapping from FC)
+    const rawHeading = data.heading !== undefined ? data.heading : ((-data.yaw % 360 + 360) % 360);
+    setHeading(Math.round(rawHeading));
+    setCardinal(data.cardinal || 'N');
+    setFcConnected(Boolean(data.connected));
 
-    const host = typeof window !== 'undefined' ? window.location.hostname || 'localhost' : 'localhost';
-    const httpUrl = `http://${host}:8000/api/v1/drone/attitude`;
-    const wsUrl = `ws://${host}:8000/api/v1/drone/ws/attitude`;
-
-    const handleData = (data: any) => {
-      if (!isSubscribed) return;
-      setPitch(data.pitch || 0);
-      setRoll(data.roll || 0);
-      // Corrected heading (reversed mapping from FC)
-      const rawHeading = data.heading !== undefined ? data.heading : ((-data.yaw % 360 + 360) % 360);
-      setHeading(Math.round(rawHeading));
-      setCardinal(data.cardinal || 'N');
-      setFcConnected(Boolean(data.connected));
-
-      // Magnetometer detection check
-      const isMagDetected = data.mag_available !== undefined
-        ? Boolean(data.mag_available)
-        : Boolean(data.mag?.detected);
-      setMagAvailable(isMagDetected);
-    };
-
-    const startPollingFallback = () => {
-      if (pollInterval) return;
-      pollInterval = setInterval(async () => {
-        try {
-          const res = await fetch(httpUrl);
-          if (!res.ok) return;
-          const data = await res.json();
-          handleData(data);
-        } catch {
-          if (isSubscribed) setFcConnected(false);
-        }
-      }, 35); // ~30Hz
-    };
-
-    try {
-      ws = new WebSocket(wsUrl);
-
-      ws.onmessage = (event) => {
-        try {
-          const data = JSON.parse(event.data);
-          handleData(data);
-        } catch {
-          // ignore
-        }
-      };
-
-      ws.onerror = () => startPollingFallback();
-      ws.onclose = () => startPollingFallback();
-    } catch {
-      startPollingFallback();
-    }
-
-    return () => {
-      isSubscribed = false;
-      if (ws) ws.close();
-      if (pollInterval) clearInterval(pollInterval);
-    };
-  }, []);
+    // Magnetometer detection check
+    const isMagDetected = data.mag_available !== undefined
+      ? Boolean(data.mag_available)
+      : Boolean(data.mag?.detected);
+    setMagAvailable(isMagDetected);
+  });
 
   // Compass numbers: 0=N, 3=30°, 6=60°, E=90°, 12=120°, 15=150°, S=180°, 21=210°, 24=240°, W=270°, 30=300°, 33=330°
   const compassLabels = [

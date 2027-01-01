@@ -45,11 +45,26 @@ interface AnalysisCardProps {
   date?: string;
   bbox?: string;
   data?: AnalysisData;
+  /** The question was about drones or sources only: just that PDF is offered, not the area's figures. */
+  focus?: string;
+  /** Who the PDF is laid out for. */
+  audience?: string;
 }
+
+const FOR: Record<string, { download: string; file: string }> = {
+  researcher: { download: 'Download as Research Paper (PDF)', file: 'Paper' },
+  officer: { download: 'Download Note for File (PDF)', file: 'File_Note' },
+};
+
+const ONLY: Record<string, { title: string; download: string; file: string }> = {
+  drone: { title: 'Drone Survey Report', download: 'Download Drone Report (PDF)', file: 'Drone_Survey_Report' },
+  case: { title: 'Case File', download: 'Download Case File (PDF)', file: 'Case_File' },
+  sources: { title: 'Pollution Sources Report', download: 'Download Sources Report (PDF)', file: 'Pollution_Sources_Report' },
+};
 
 const STATUS_CONFIG: Record<string, { label: string; bg: string; text: string; border: string }> = {
   normal: {
-    label: 'COMPLIANT (NORMAL)',
+    label: 'NORMAL (MAP ONLY)',
     bg: 'bg-emerald-500/15',
     text: 'text-emerald-400',
     border: 'border-emerald-500/30',
@@ -79,9 +94,13 @@ export default function AnalysisCard({
   date = '',
   bbox = '',
   data,
+  focus,
+  audience,
 }: AnalysisCardProps) {
   const t = useCardText();
   const language = useContext(CardLanguage);
+  const only = focus ? ONLY[focus] : undefined;
+  const reader = audience ? FOR[audience] : undefined;
   const [isDownloading, setIsDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
 
@@ -115,6 +134,8 @@ export default function AnalysisCard({
           end_date: endD,
           language,
           city: location,
+          ...(only ? { focus } : {}),
+          ...(reader ? { audience } : {}),
         }),
       });
 
@@ -128,7 +149,7 @@ export default function AnalysisCard({
       const link = document.createElement('a');
       link.href = url;
       const cleanLoc = location.replace(/[^a-zA-Z0-9]/g, '_');
-      link.download = `NO2_Regulatory_Report_${cleanLoc}_${date || 'analysis'}.pdf`;
+      link.download = `${only ? only.file : 'NO2_Regulatory_Report'}${reader ? `_${reader.file}` : ''}_${cleanLoc}_${date || 'analysis'}.pdf`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -158,21 +179,21 @@ export default function AnalysisCard({
                 </span>
               )}
             </h4>
-            <p className="text-[10px] text-zinc-400">{t('Regulatory Analysis & Benchmark')}</p>
+            <p className="text-[10px] text-zinc-400">{t(only ? only.title : 'Regulatory Analysis & Benchmark')}</p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        {!only && <div className="flex items-center gap-2">
           <span
             className={`text-[10px] font-mono px-2 py-0.5 rounded-full border font-semibold ${statusCfg.bg} ${statusCfg.text} ${statusCfg.border}`}
           >
             {t(statusCfg.label)}
           </span>
-        </div>
+        </div>}
       </div>
 
       {/* Metrics Row */}
-      <div className="p-4 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+      {!only && <div className="p-4 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
         {/* Mean NO2 */}
         <div className="p-2.5 rounded-lg bg-surface border border-line">
           <div className="text-[10px] text-zinc-400 mb-0.5 flex items-center justify-between">
@@ -209,10 +230,10 @@ export default function AnalysisCard({
           <div className="flex items-baseline gap-1.5">
             <span
               className={`text-lg font-bold font-mono ${
-                (meanNO2 || 48) > 80 ? 'text-rose-400' : 'text-emerald-400'
+                (meanNO2 ?? 0) > 80 ? 'text-rose-400' : 'text-amber-400'
               }`}
             >
-              {t((meanNO2 || 48) > 80 ? 'EXCEEDED' : 'COMPLIANT')}
+              {t(meanNO2 == null ? 'NOT ASSESSED' : meanNO2 > 80 ? 'EXCEEDED' : 'NOT CONFIRMED')}
             </span>
           </div>
           <div className="mt-1 text-[10px] text-zinc-400">
@@ -236,10 +257,10 @@ export default function AnalysisCard({
             {t('near {n}', { n: current?.max_near || 'Traffic Corridor' })}
           </div>
         </div>
-      </div>
+      </div>}
 
       {/* Hotspots Section (if available) */}
-      {data?.hotspots && data.hotspots.length > 0 && (
+      {!only && data?.hotspots && data.hotspots.length > 0 && (
         <div className="px-4 pb-3">
           <div className="text-[11px] font-semibold text-zinc-300 mb-1.5 flex items-center gap-1">
             <AlertTriangle className="w-3 h-3 text-amber-400" />
@@ -265,7 +286,7 @@ export default function AnalysisCard({
       )}
 
       {/* Summary Note */}
-      {data?.texts?.summary && (
+      {!only && data?.texts?.summary && (
         <div className="px-4 pb-3">
           <p className="text-[11px] text-zinc-400 bg-surface/40 p-2.5 rounded-lg border border-line/40 leading-relaxed">
             {data.texts.summary}
@@ -296,7 +317,7 @@ export default function AnalysisCard({
           ) : (
             <>
               <Download className="w-3.5 h-3.5" />
-              {t('Download Official PDF Report')}
+              {t(reader ? reader.download : only ? only.download : 'Download Official PDF Report')}
             </>
           )}
         </button>

@@ -7,17 +7,15 @@ import {
   TrendingUp,
   AlertTriangle,
   Factory,
-  Car,
-  Zap,
-  Building,
   ShieldCheck,
   Download,
-  Info,
 } from 'lucide-react';
 import { PinpointAttributionResult } from '@/lib/types';
 import StatusBadge from './StatusBadge';
 import DatePicker from '../visualization/_components/DatePicker';
 import { REGULATORY_SCALES, getHazardCategory } from '@/lib/constants';
+import LiveStationCheck from './LiveStationCheck';
+import SourceContributions from './SourceContributions';
 
 interface TrendPanelProps {
   data: PinpointAttributionResult | null;
@@ -57,19 +55,6 @@ export default function TrendPanel({
     onTimeSliderChange?.(offset);
   };
 
-  const getSourceIcon = (category: string) => {
-    switch (category) {
-      case 'TRAFFIC_CORRIDOR':
-        return <Car className="w-3.5 h-3.5 text-blue-400" />;
-      case 'FACTORY':
-        return <Factory className="w-3.5 h-3.5 text-amber-400" />;
-      case 'POWER_PLANT':
-        return <Zap className="w-3.5 h-3.5 text-rose-400" />;
-      default:
-        return <Building className="w-3.5 h-3.5 text-purple-400" />;
-    }
-  };
-
   // Find max forecast for relative sparkline bar heights
   const maxForecast = Math.max(...data.forecast.map((f) => f.value ?? f.no2Value), 100);
 
@@ -86,12 +71,10 @@ export default function TrendPanel({
           (f) => `+${f.timeOffsetHours}h,${f.value ?? f.no2Value},${f.dispersionFactor}`
         ),
         '',
-        'Source_Name,Category,Distance_km,Attribution_Status',
+        'Source_Name,Category,Distance_km',
         ...data.sources.map(
           (s) =>
-            `"${s.name}",${s.category},${s.distanceKm || 0},${
-              s.attributionPercentage !== undefined ? `${s.attributionPercentage}%` : 'Candidate nearby source'
-            }`
+            `"${s.name}",${s.category},${s.distanceKm || 0}`
         ),
       ].join('\n');
 
@@ -146,11 +129,13 @@ export default function TrendPanel({
 
       {/* Main Content Area */}
       <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
+        <LiveStationCheck lat={data.coordinates[0]} lon={data.coordinates[1]} pollutant={polKey} name={data.locationName} />
+
         {/* Real-time Concentration & Hazard Badge */}
         <div className="p-3 rounded-md bg-surface border border-line">
           <div className="flex items-center justify-between mb-1.5">
             <span className="text-[11px] text-zinc-400 font-medium flex items-center gap-1.5">
-              <span>Current {polName}</span>
+              <span>{polName} that day</span>
               <span className="text-[9px] font-mono text-zinc-500">
                 ({isColumn ? 'Tropospheric Column' : 'Surface Concentration'})
               </span>
@@ -263,84 +248,30 @@ export default function TrendPanel({
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5 font-semibold text-zinc-200">
               <Factory className="w-3.5 h-3.5 text-rose-400" />
-              <span>
-                {data.attributionAvailable
-                  ? 'Likely Nearby Sources (SAWI)'
-                  : 'Candidate Nearby Sources'}
-              </span>
+              <span>What Adds NO₂ Here</span>
             </div>
             <span className="text-[10px] font-mono text-zinc-400">15KM RADIUS</span>
           </div>
 
-          {/* Natural Language Summary */}
-          <div className="p-2.5 rounded bg-blue-950/20 border border-blue-900/40 text-[11px] text-blue-200/90 leading-relaxed flex items-start gap-2">
-            <Info className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
-            <p>{data.summary}</p>
-          </div>
-
-          {data.attributionNote && (
-            <div className="p-2 rounded bg-amber-950/20 border border-amber-900/40 text-[10px] text-amber-300 font-mono flex items-center gap-1.5">
-              <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-amber-400" />
-              <span>{data.attributionNote}</span>
-            </div>
-          )}
-
-          <div className="space-y-1.5">
-            {data.sources.map((src) => (
-              <div
-                key={src.id}
-                className="p-2 rounded bg-surface border border-line space-y-1.5"
-              >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-1.5 font-medium text-zinc-200 truncate">
-                    {getSourceIcon(src.category)}
-                    <span className="truncate">{src.name}</span>
-                  </div>
-                  {data.attributionAvailable && src.attributionPercentage !== undefined ? (
-                    <span className="font-mono font-semibold text-blue-400 text-xs shrink-0">
-                      {src.attributionPercentage}%
-                    </span>
-                  ) : (
-                    <span className="font-mono text-[10px] text-zinc-500 shrink-0">
-                      Nearby Facility
-                    </span>
-                  )}
-                </div>
-
-                {/* Progress bar showing attribution contribution (only if calibrated quantitative attribution is supported) */}
-                {data.attributionAvailable && src.attributionPercentage !== undefined ? (
-                  <div className="w-full h-1.5 bg-hover rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-blue-500 rounded-full"
-                      style={{ width: `${src.attributionPercentage}%` }}
-                    />
-                  </div>
-                ) : (
-                  <div className="text-[10px] text-zinc-500 italic">
-                    Proximity alone does not establish emission causality
-                  </div>
-                )}
-
-                <div className="flex items-center justify-between text-[10px] text-zinc-400 font-mono">
-                  <span>Proximity: {src.distanceKm || 0} km</span>
-                  <span className="capitalize">{src.category.replace('_', ' ').toLowerCase()}</span>
-                </div>
-              </div>
-            ))}
-          </div>
+          <SourceContributions
+            lat={data.coordinates[0]}
+            lon={data.coordinates[1]}
+            date={selectedDate}
+            pollutant={polKey}
+            sources={data.sources}
+            summary={data.summary}
+          />
         </div>
 
-        {/* Regulatory Compliance Verdict */}
-        {hasData && <div className="p-2.5 rounded bg-surface border border-line flex items-center justify-between text-[11px]">
+        {/* Regulatory Compliance Verdict (for the NO₂ column, SourceContributions judges it from the station) */}
+        {hasData && !isColumn && <div className="p-2.5 rounded bg-surface border border-line flex items-center justify-between text-[11px]">
           <div className="flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-emerald-400" />
             <div>
               <div className="font-medium text-zinc-200">Regulatory Audit Status</div>
               <div className="text-[10px] text-zinc-400">
-                {isColumn
-                  ? 'Satellite column (not directly compared to surface NAAQS standard)'
-                  : data.regulatoryCompliance === 'COMPLIANT'
-                  ? 'Within national standards'
+                {data.regulatoryCompliance === 'COMPLIANT'
+                  ? 'Below the national limit on the map; check a station'
                   : data.regulatoryCompliance === 'EXCEEDANCE_WARNING'
                   ? `Exceeds 24-hr NAAQS guideline for ${polName}`
                   : `Critical ${polName} threshold alert triggered`}
@@ -349,16 +280,14 @@ export default function TrendPanel({
           </div>
           <span
             className={`font-mono text-[10px] font-bold px-1.5 py-0.5 rounded ${
-              isColumn
-                ? 'bg-zinc-500/20 text-zinc-300'
-                : data.regulatoryCompliance === 'COMPLIANT'
+              data.regulatoryCompliance === 'COMPLIANT'
                 ? 'bg-emerald-500/20 text-emerald-400'
                 : data.regulatoryCompliance === 'EXCEEDANCE_WARNING'
                 ? 'bg-amber-500/20 text-amber-400'
                 : 'bg-red-500/20 text-red-400'
             }`}
           >
-            {isColumn ? 'NOT ASSESSED' : data.regulatoryCompliance}
+            {data.regulatoryCompliance}
           </span>
         </div>}
       </div>

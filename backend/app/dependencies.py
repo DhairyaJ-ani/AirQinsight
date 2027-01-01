@@ -98,3 +98,13 @@ async def require_admin(current_user: dict = Depends(get_current_user)) -> dict:
     if current_user.get("role") != "ADMIN":
         raise HTTPException(status_code=403, detail="Admin access required")
     return current_user
+
+
+async def require_operator(current_user: dict = Depends(get_current_user)) -> dict:
+    """
+    For the drone's hardware, its readings and file uploads: an admin, or the owner at this very computer in local
+    demo mode (off by default). Every other logged-in user gets a 403.
+    """
+    if current_user is DEMO_USER:  # only get_current_user hands this out, and only to this machine
+        return current_user
+    return await require_admin(current_user)

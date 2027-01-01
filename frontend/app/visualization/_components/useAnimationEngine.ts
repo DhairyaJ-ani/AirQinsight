@@ -7,7 +7,7 @@ import type { AdvectMessage, AdvectResultMessage } from './NavierStokesWorker';
 export type UseAnimationEngineProps = {
   timestamps: string[];
   frames: Map<string, Frame>;
-  loadFrame: (ts: string) => Promise<Frame>;
+  loadFrame: (ts: string) => Promise<Frame | null>;
   workerRef: React.RefObject<Worker | null>;
   isPlaying: boolean;
   speedMultiplier: 1 | 2 | 4 | 10;

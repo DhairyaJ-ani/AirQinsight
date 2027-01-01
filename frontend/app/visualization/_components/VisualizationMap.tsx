@@ -4,7 +4,7 @@ import React, { useRef, useEffect, useState, useCallback, useMemo } from 'react'
 import { currentTheme, useTheme, type Theme } from '@/lib/theme';
 import ThemeToggle from '@/app/components/ThemeToggle';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Map, setWorkerUrl } from 'maplibre-gl';
+import { Map, Marker, Popup, setWorkerUrl } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {
   Layers,
@@ -16,6 +16,7 @@ import {
   CheckCircle2,
   X,
   Satellite,
+  Radio,
 } from 'lucide-react';
 
 import HeatmapCanvas from './HeatmapCanvas';
@@ -23,16 +24,22 @@ import PlayerControls from './PlayerControls';
 import RegionInfo from './RegionInfo';
 import ColorScale from './ColorScale';
 
-import { useGeoTiffLoader } from './useGeoTiffLoader';
+import { useGeoTiffLoader, type Frame } from './useGeoTiffLoader';
 import { useAnimationEngine } from './useAnimationEngine';
-import { DEFAULT_BBOX, USE_STUB_DATA, generateSyntheticTimestamps, DEFAULT_AVAILABLE_DATES } from './stubs';
+import { useLiveFrames, warningEnd, type LiveCity } from './useLiveFrames';
+import { DEFAULT_BBOX, USE_STUB_DATA, generateSyntheticTimestamps } from './stubs';
 
 // Initialize MapLibre Worker from local public bundle
 setWorkerUrl('/maplibre/maplibre-gl-worker.mjs');
 
-const API_BASE = 'http://localhost:8000';
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 const MUMBAI_CENTER: [number, number] = [72.85, 19.05];
 const INITIAL_ZOOM = 9;
+const LIVE_ZOOM = 9.9;
+const LIVE_CITIES: { key: LiveCity; label: string; center: [number, number] }[] = [
+  { key: 'mumbai', label: 'CPCB Mumbai', center: [72.945, 19.08] },
+  { key: 'delhi', label: 'CPCB Delhi', center: [77.095, 28.62] },
+];
 
 interface PollutantDef {
   key: string;
@@ -106,11 +113,35 @@ const BASE_STYLE: Record<Theme, string> = {
   dark: 'https://tiles.openfreemap.org/styles/dark',
 };
 
+interface StationRecord {
+  period: string; station: string; lat: number; lon: number; days_above: number; days: number; highest: number;
+}
+
+const indianTime = (ms: number) =>
+  new Date(ms).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
+
+/** Player texts for station data, in Indian time: "31 Dec, 03:00 IST" and "+6h forecast" or "-3h measured". */
+function livePlayer(latest?: string, frame?: { time: string; forecast: boolean }, model?: string) {
+  if (!latest || !frame) return { time: 'Loading…', lead: '–', method: 'CPCB stations' };
+  const at = new Date(frame.time);
+  const hours = Math.round((at.getTime() - new Date(latest).getTime()) / 3_600_000);
+  return {
+    time: `${at.toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })} IST`,
+    lead: frame.forecast ? `+${hours}h forecast` : hours ? `${hours}h measured` : `Latest reading, ${Math.max(0, Math.round((Date.now() - at.getTime()) / 3_600_000))}h old`,
+    method: frame.forecast ? `${model} forecast` : 'CPCB readings',
+  };
+}
+
+const NO_TIMES: string[] = [];
+const NO_FRAMES = new globalThis.Map<string, Frame>();
+
 export default function VisualizationMap() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  const initialDataset = searchParams?.get('dataset') || 'no2_61day_2025';
+  const requested = searchParams?.get('dataset') || 'no2_50day_2026';
+  const initialLive = LIVE_CITIES.find((c) => `live_${c.key}` === requested);
+  const initialDataset = initialLive ? 'no2_50day_2026' : requested;
   const initialPollutant = searchParams?.get('pollutant') || 'no2';
 
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
@@ -125,8 +156,8 @@ export default function VisualizationMap() {
   const [unsupportedPol, setUnsupportedPol] = useState<PollutantDef | null>(null);
 
   // Application State
-  const [availableDates, setAvailableDates] = useState<string[]>(DEFAULT_AVAILABLE_DATES);
-  const [selectedDate, setSelectedDate] = useState<string>('2025-11-05');
+  const [availableDates, setAvailableDates] = useState<string[]>([]);
+  const [selectedDate, setSelectedDate] = useState<string>('');
   const [isLoadingDate, setIsLoadingDate] = useState(false);
   const [timestamps, setTimestamps] = useState<string[]>([]);
   const [currentNo2, setCurrentNo2] = useState<Float32Array | null>(null);
@@ -136,10 +167,13 @@ export default function VisualizationMap() {
   const [isPlaying, setIsPlaying] = useState(true);
   const [speedMultiplier, setSpeedMultiplier] = useState<1 | 2 | 4 | 10>(1);
   const [opacity, setOpacity] = useState(0.75);
+  // Live CPCB readings of a city instead of the stored satellite days (?dataset=live_mumbai)
+  const [liveCity, setLiveCity] = useState<LiveCity | null>(initialLive?.key ?? null);
 
   const activePolDef = useMemo(() => {
-    return POLLUTANTS.find((p) => p.key === selectedPollutant) || POLLUTANTS[0];
-  }, [selectedPollutant]);
+    const def = POLLUTANTS.find((p) => p.key === selectedPollutant) || POLLUTANTS[0];
+    return liveCity ? { ...def, units: 'µg/m³', measurementType: 'live_station' } : def;
+  }, [selectedPollutant, liveCity]);
 
   // 1. Initialize Web Worker on client mount
   useEffect(() => {
@@ -170,40 +204,30 @@ export default function VisualizationMap() {
         const headers: Record<string, string> = {};
         if (token) headers['Authorization'] = `Bearer ${token}`;
 
-        // Attempt historical coverage endpoint
-        const coverageUrl = `${API_BASE}/api/v1/historical/${datasetId}/${selectedPollutant}/coverage`;
-        const res = await fetch(coverageUrl, { headers });
-
-        if (res.ok) {
-          const data = await res.json();
-          if (!isCancelled && Array.isArray(data?.dates)) {
-            const validDates: string[] = data.dates
-              .filter((d: { available: boolean }) => d.available)
-              .map((d: { date: string }) => d.date);
-
-            if (validDates.length > 0) {
-              setAvailableDates(validDates);
-              if (!validDates.includes(selectedDate)) {
-                setSelectedDate(validDates[0]);
-              }
-              return;
-            }
-          }
-        }
-
-        // Fallback to downscale/dates
-        const fallbackRes = await fetch(`${API_BASE}/api/v1/downscale/dates?pollutant=${encodeURIComponent(selectedPollutant)}`, { headers });
-        if (fallbackRes.ok) {
-          const data = await fallbackRes.json();
-          if (!isCancelled && Array.isArray(data?.dates) && data.dates.length > 0) {
-            setAvailableDates(data.dates);
-            if (!data.dates.includes(selectedDate)) {
-              setSelectedDate(data.dates[0]);
-            }
-          }
-        }
+        // The eight samples are a dataset of their own; everything else shows all uploaded periods in one calendar
+        const samples = datasetId === 'no2_samples_8day';
+        const res = await fetch(
+          samples
+            ? `${API_BASE}/api/v1/historical/${datasetId}/${selectedPollutant}/coverage`
+            : `${API_BASE}/api/v1/downscale/dates?pollutant=${encodeURIComponent(selectedPollutant)}`,
+          { headers },
+        );
+        if (!res.ok || isCancelled) return;
+        const data = await res.json();
+        const dates: string[] = samples
+          ? data.dates.filter((d: { available: boolean }) => d.available).map((d: { date: string }) => d.date)
+          : data.dates;
+        if (isCancelled || !dates.length) return;
+        setAvailableDates(dates);
+        // A dataset opened from the list starts in its own period
+        const period = datasetId.match(/_(20\d\d)$/)?.[1];
+        setSelectedDate((current) => {
+          if (dates.includes(current)) return current;
+          const inPeriod = period && !data.default_date?.startsWith(period) ? dates.filter((d) => d.startsWith(period)).pop() : null;
+          return inPeriod ?? data.default_date ?? dates[dates.length - 1];
+        });
       } catch (err) {
-        console.warn('Could not load dates from backend, using default date set:', err);
+        console.warn('Could not load dates from backend, please check the backend:', err);
       }
     }
 
@@ -215,6 +239,7 @@ export default function VisualizationMap() {
 
   // 3. Update 30-minute timestamp intervals whenever selectedDate changes
   useEffect(() => {
+    if (!selectedDate) return; // the dates are still loading
     setIsLoadingDate(true);
     const newTimestamps = generateSyntheticTimestamps(48, selectedDate);
     setTimestamps(newTimestamps);
@@ -231,8 +256,8 @@ export default function VisualizationMap() {
     const map = new Map({
       container: mapContainerRef.current,
       style: BASE_STYLE[currentTheme()],
-      center: MUMBAI_CENTER,
-      zoom: INITIAL_ZOOM,
+      center: initialLive?.center ?? MUMBAI_CENTER,
+      zoom: initialLive ? LIVE_ZOOM : INITIAL_ZOOM,
       pitch: 0,
       bearing: 0,
       attributionControl: false,
@@ -255,7 +280,9 @@ export default function VisualizationMap() {
   }, [theme]);
 
   // 5. Data loader hook for GeoTIFF frame acquisition & caching
-  const { frames, loadFrame } = useGeoTiffLoader(timestamps, datasetId, selectedPollutant);
+  const satellite = useGeoTiffLoader(timestamps, datasetId, selectedPollutant);
+  const { live, loadFrame: loadLiveFrame, failed: liveFailed } = useLiveFrames(liveCity, selectedPollutant);
+  const shownTimes = liveCity ? (live?.timestamps ?? NO_TIMES) : timestamps;
 
   // 6. Callback triggered by animation loop whenever advected grid is ready for display
   const handleFrameReady = useCallback(
@@ -275,14 +302,79 @@ export default function VisualizationMap() {
 
   // 7. Animation Engine hook driving timeline progress and Navier-Stokes worker iterations
   const { currentIndex, t, seek } = useAnimationEngine({
-    timestamps,
-    frames,
-    loadFrame,
+    timestamps: shownTimes,
+    frames: liveCity ? (live?.grids ?? NO_FRAMES) : satellite.frames,
+    loadFrame: liveCity ? loadLiveFrame : satellite.loadFrame,
     workerRef,
     isPlaying,
     speedMultiplier,
     onFrameReady: handleFrameReady,
   });
+
+  // Live data opens at the latest reading, not 24 h earlier
+  const mayStayHigh = live?.may_stay_high;
+  const liveFrame = live?.frames[Math.min(currentIndex, live.frames.length - 1)];
+  useEffect(() => {
+    if (!live) return;
+    const next = live.frames.findIndex((f) => f.forecast);
+    seek((next < 0 ? live.frames.length : next) - 1);
+  }, [live, seek]);
+
+  // One dot per CPCB station with its value at the shown hour
+  const dotsRef = useRef<HTMLElement[]>([]);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !live) return;
+    const markers = live.stations.map((s, i) => {
+      const el = document.createElement('div');
+      const high = live.may_stay_high?.stations.find((h) => h.index === i);
+      el.className = `rounded-full border border-line px-1.5 py-0.5 text-[10px] font-mono font-bold shadow ${high ? 'bg-red-700 text-white z-[12]' : 'bg-panel/95 text-fg z-[11]'}`;
+      el.title = high ? `${s.name}: averaged ${Math.round(high.mean)} µg/m³ over 24 hours, may stay high until ${indianTime(warningEnd(live.latest_reading))}` : s.name;
+      return new Marker({ element: el }).setLngLat([s.lon, s.lat]).addTo(map);
+    });
+    dotsRef.current = markers.map((m) => m.getElement());
+    return () => markers.forEach((m) => m.remove());
+  }, [live]);
+  useEffect(() => {
+    dotsRef.current.forEach((el, i) => {
+      const value = liveFrame?.stations[i];
+      el.textContent = value == null ? '–' : String(Math.round(value));
+    });
+  }, [liveFrame]);
+
+  // On satellite NO₂ days: how often each CPCB station measured more than the limit in that period (no prediction)
+  const [stationRecord, setStationRecord] = useState<StationRecord[]>([]);
+  useEffect(() => {
+    fetch(`${API_BASE}/api/v1/evidence/stations`)
+      .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+      .then(setStationRecord)
+      .catch(() => {}); // the map works without the dots
+  }, []);
+  const recordPeriod = !liveCity && selectedPollutant === 'no2' && timestamps.length ? `Nov-Dec ${timestamps[0].slice(0, 4)}` : '';
+  const shownRecord = useMemo(() => stationRecord.filter((s) => s.period === recordPeriod), [stationRecord, recordPeriod]);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const markers = shownRecord.map((s) => {
+      const el = document.createElement('button');
+      const color = s.days_above ? 'bg-red-700 text-white z-[12]' : 'bg-panel/95 text-fg z-[11]';
+      el.className = `rounded-full border border-line px-1.5 py-0.5 text-[10px] font-mono font-bold shadow cursor-pointer ${color}`;
+      el.textContent = `${s.days_above}/${s.days}`;
+      const text = `${s.station}: above 80 µg/m³ on ${s.days_above} of ${s.days} measured days, ${s.period}. Highest day: ${Math.round(s.highest)} µg/m³.`;
+      el.title = text;
+      const popup = new Popup({ offset: 14, className: 'z-[13]' }).setText(text);
+      popup.on('open', () => popup.getElement()?.style.setProperty('color', '#18181b')); // the popup is white in both themes
+      return new Marker({ element: el }).setLngLat([s.lon, s.lat]).setPopup(popup).addTo(map);
+    });
+    return () => markers.forEach((m) => m.remove());
+  }, [shownRecord]);
+
+  const handleSelectLive = (city: LiveCity | null) => {
+    setCurrentNo2(null);
+    setLiveCity(city);
+    const center = LIVE_CITIES.find((c) => c.key === city)?.center ?? MUMBAI_CENTER;
+    mapRef.current?.jumpTo({ center, zoom: city ? LIVE_ZOOM : INITIAL_ZOOM });
+  };
 
   const handleSelectPollutant = (pol: PollutantDef) => {
     if (!pol.hasRasters) {
@@ -296,20 +388,21 @@ export default function VisualizationMap() {
     setCurrentBbox(DEFAULT_BBOX);
     setSelectedPollutant(pol.key);
     if (pol.key === 'no2') {
-      setDatasetId('no2_61day_2025');
+      setDatasetId('no2_50day_2026');
     } else {
-      setDatasetId(`${pol.key}_cams_61day_2025`);
+      setDatasetId(`${pol.key}_cams_50day_2026`);
     }
   };
 
   const handleSelectDataset = (newDsId: string) => {
+    if (liveCity) handleSelectLive(null);
     setDatasetId(newDsId);
   };
 
   return (
     <div className="relative w-full h-full overflow-hidden bg-core select-none">
-      {/* Layer 0: MapLibre GL Canvas Container */}
-      <div ref={mapContainerRef} className="absolute inset-0 z-0 w-full h-full" />
+      {/* MapLibre container, without a z-index so that its station dots can lie above the heatmap (z-10) */}
+      <div ref={mapContainerRef} className="absolute inset-0 w-full h-full" />
 
       {/* Layer 10: Canvas 2D Advected Heatmap Overlay */}
       <HeatmapCanvas
@@ -318,7 +411,7 @@ export default function VisualizationMap() {
         width={gridWidth}
         height={gridHeight}
         mapRef={mapRef}
-        opacity={opacity}
+        opacity={liveCity ? opacity * 0.65 : opacity} // softer: between stations it is a rough estimate
         pollutant={selectedPollutant}
       />
 
@@ -336,33 +429,43 @@ export default function VisualizationMap() {
           </button>
           <ThemeToggle className="shadow-2xl" />
 
-          {/* Dataset Switcher (NO₂ only) */}
-          {selectedPollutant === 'no2' && (
+          {/* Dataset Switcher */}
             <div className="flex items-center bg-panel/95 border border-line rounded-xl p-1 shadow-2xl backdrop-blur-md">
+              {LIVE_CITIES.slice(0, liveCity ? undefined : 1).map((c) => (
+                <button
+                  key={c.key}
+                  onClick={() => handleSelectLive(c.key)}
+                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-all ${
+                    liveCity === c.key ? 'bg-blue-600 text-white shadow-sm' : 'text-zinc-400 hover:text-zinc-200'
+                  }`}
+                >
+                  <Radio className="w-3.5 h-3.5" />
+                  <span>{liveCity ? c.label : 'CPCB stations'}</span>
+                </button>
+              ))}
               <button
-                onClick={() => handleSelectDataset('no2_61day_2025')}
+                onClick={() => handleSelectDataset(selectedPollutant === 'no2' ? 'no2_50day_2026' : `${selectedPollutant}_cams_50day_2026`)}
                 className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-all ${
-                  datasetId === 'no2_61day_2025'
+                  !liveCity && datasetId !== 'no2_samples_8day'
                     ? 'bg-blue-600 text-white shadow-sm'
                     : 'text-zinc-400 hover:text-zinc-200'
                 }`}
               >
                 <Database className="w-3.5 h-3.5" />
-                <span>61-Day Full Series</span>
+                <span>Satellite Days</span>
               </button>
-              <button
+              {selectedPollutant === 'no2' && <button
                 onClick={() => handleSelectDataset('no2_samples_8day')}
                 className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-all ${
-                  datasetId === 'no2_samples_8day'
+                  !liveCity && datasetId === 'no2_samples_8day'
                     ? 'bg-blue-600 text-white shadow-sm'
                     : 'text-zinc-400 hover:text-zinc-200'
                 }`}
               >
                 <Satellite className="w-3.5 h-3.5" />
                 <span>8-Day Samples</span>
-              </button>
+              </button>}
             </div>
-          )}
         </div>
 
         {/* Center: Multi-Pollutant Selector Bar */}
@@ -405,6 +508,8 @@ export default function VisualizationMap() {
               <span className="hidden md:inline">
                 {activePolDef.measurementType === 'satellite_column'
                   ? 'Tropospheric Column'
+                  : liveCity
+                  ? 'CPCB Stations'
                   : 'Surface Concentration'}
               </span>
               <span className="text-[10px] bg-amber-500/20 px-1 py-0.2 rounded border border-amber-500/30">
@@ -428,6 +533,16 @@ export default function VisualizationMap() {
                     </p>
                     <p className="text-[11px] text-zinc-400 leading-relaxed">
                       This represents integrated molecules per unit area, <span className="underline decoration-amber-400">not surface concentration (µg/m³)</span> at human breathing height. Cloud-masked pixels are masked to null.
+                    </p>
+                  </>
+                ) : liveCity ? (
+                  <>
+                    <p className="text-[11px] leading-relaxed">
+                      Hourly <strong className="text-amber-200">ground-level readings ({activePolDef.units})</strong> of the CPCB stations (dots), spread between them.
+                      {live && live.frames.some((f) => f.forecast) && ` The next 24 hours are forecast by ${live.model}.`}
+                    </p>
+                    <p className="text-[11px] text-zinc-400 leading-relaxed">
+                      Between stations the map is a rough estimate (typical NO₂ error 19–28 µg/m³). Readings reach us 2 to 10 hours late.
                     </p>
                   </>
                 ) : (
@@ -467,20 +582,20 @@ export default function VisualizationMap() {
         <RegionInfo
           bbox={currentBbox}
           no2={currentNo2}
-          availableDates={availableDates}
+          availableDates={liveCity ? [] : availableDates}
           selectedDate={selectedDate}
           onDateChange={setSelectedDate}
           isLoadingDate={isLoadingDate}
+          sourceLabel={!liveCity ? undefined : liveFrame?.forecast ? 'Station Forecast' : 'CPCB Readings'}
+          regionLabel={liveCity ? LIVE_CITIES.find((c) => c.key === liveCity)?.label : undefined}
           pollutant={activePolDef.key}
           pollutantName={activePolDef.formula}
           units={activePolDef.units}
           measurementType={activePolDef.measurementType}
           datasetName={
-            datasetId === 'no2_61day_2025'
-              ? '61-Day Sentinel-5P (NO₂)'
-              : datasetId === 'no2_samples_8day'
+            datasetId === 'no2_samples_8day'
               ? '8-Day Samples (NO₂)'
-              : `61-Day CAMS (${activePolDef.formula})`
+              : `${availableDates.length}-Day ${selectedPollutant === 'no2' ? 'Sentinel-5P' : 'CAMS'} (${activePolDef.formula})`
           }
         />
       </div>
@@ -494,7 +609,8 @@ export default function VisualizationMap() {
 
       {/* Layer 20: Interactive Player Controls Panel (Fixed Bottom) */}
       <PlayerControls
-        timestamps={timestamps}
+        timestamps={shownTimes}
+        live={liveCity ? livePlayer(live?.latest_reading, liveFrame, live?.model) : undefined}
         currentIndex={currentIndex}
         t={t}
         isPlaying={isPlaying}
@@ -502,11 +618,50 @@ export default function VisualizationMap() {
         onPlayPause={() => setIsPlaying((p) => !p)}
         onSpeedChange={setSpeedMultiplier}
         onSeek={seek}
-        availableDates={availableDates}
+        availableDates={liveCity ? [] : availableDates}
         selectedDate={selectedDate}
         onDateChange={setSelectedDate}
         isLoadingDate={isLoadingDate}
       />
+
+      {shownRecord.length > 0 && (
+        <p className="hidden md:block absolute bottom-24 left-4 z-20 max-w-xs bg-panel/95 border border-line rounded-xl px-3 py-2 text-[11px] text-zinc-300 shadow-2xl">
+          <strong className="text-fg">CPCB stations, {recordPeriod}:</strong> days measured above 80 µg/m³ / days measured. Red: at least one
+          day above. Click one for details. Past readings, not a forecast.
+        </p>
+      )}
+
+      {mayStayHigh && live && (
+        <p role="status" className="hidden md:block absolute bottom-24 left-4 z-20 max-w-xs bg-panel/95 border border-line rounded-xl px-3 py-2 text-[11px] text-zinc-300 shadow-2xl">
+          {mayStayHigh.stations.length > 0 ? (
+            <>
+              <strong className="text-fg">May stay high until {indianTime(warningEnd(live.latest_reading))} (red): </strong>
+              {mayStayHigh.stations.map((h) => `${live.stations[h.index].name.split(',')[0]} (${Math.round(h.mean)})`).join(', ')}. Average NO₂ was
+              above {mayStayHigh.limit} µg/m³ in the 24 hours to {indianTime(warningEnd(live.latest_reading) - 24 * 3600_000)}.
+            </>
+          ) : mayStayHigh.judged > 0 ? (
+            <>
+              <strong className="text-fg">No high-NO₂ warning.</strong> None of the {mayStayHigh.judged} CPCB stations with enough readings averaged above{' '}
+              {mayStayHigh.limit} µg/m³ in the 24 hours to {indianTime(warningEnd(live.latest_reading) - 24 * 3600_000)}. A new high day can still start.
+            </>
+          ) : (
+            <strong className="text-fg">Too few CPCB readings for a high-NO₂ warning.</strong>
+          )}{' '}
+          Simple rule, not AI: in {mayStayHigh.period}, {mayStayHigh.right}% of its warnings were right and it caught {mayStayHigh.found}% of the high periods.
+        </p>
+      )}
+
+      {!liveCity && satellite.error && !currentNo2 && (
+        <div role="alert" className="absolute top-1/2 left-1/2 -translate-x-1/2 z-30 bg-panel/95 border border-line rounded-xl px-4 py-3 text-xs text-fg shadow-2xl">
+          {satellite.error}
+        </div>
+      )}
+
+      {liveCity && !live && (
+        <div role="status" className="absolute top-1/2 left-1/2 -translate-x-1/2 z-30 bg-panel/95 border border-line rounded-xl px-4 py-3 text-xs text-fg shadow-2xl">
+          {liveFailed ? 'CPCB readings are not available right now. The satellite maps still work.' : 'Loading the latest CPCB readings, up to a minute the first time…'}
+        </div>
+      )}
 
       {/* Unsupported Pollutant Modal */}
       {unsupportedModalOpen && unsupportedPol && (

@@ -1,15 +1,18 @@
 import asyncio
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
+from app.dependencies import get_current_user, require_operator
 from app.services.drone_service import (
     check_msp_connection,
-    get_cloud_covered_zones,
     get_drone_attitude,
     get_drone_telemetry,
     calibrate_drone_acc,
     calibrate_drone_mag,
 )
+from app.services.flight_service import simulator_targets
 
 router = APIRouter(prefix="/drone", tags=["drone"])
+
+MAX_FRAME_BYTES = 10 * 1024 * 1024
 
 @router.get("/status")
 def get_drone_status():
@@ -28,7 +31,7 @@ def get_attitude():
 
 
 @router.get("/telemetry", summary="Full iNav telemetry: attitude + GPS + battery + nav status")
-def get_telemetry():
+def get_telemetry(_user: dict = Depends(require_operator)):
     """
     Returns the complete iNav MSP telemetry snapshot including:
     - Attitude (roll, pitch, yaw, heading, cardinal)
@@ -41,7 +44,7 @@ def get_telemetry():
     return get_drone_telemetry()
 
 @router.post("/calibrate_acc")
-def calibrate_acc():
+def calibrate_acc(_user: dict = Depends(require_operator)):
     """
     Trigger hardware accelerometer calibration on the flight controller.
     """
@@ -49,7 +52,7 @@ def calibrate_acc():
     return {"success": success}
 
 @router.post("/calibrate_mag")
-def calibrate_mag():
+def calibrate_mag(_user: dict = Depends(require_operator)):
     """
     Trigger hardware 3D magnetometer calibration on the flight controller.
     """
@@ -72,25 +75,22 @@ async def websocket_attitude(websocket: WebSocket):
     except Exception:
         pass
 
-@router.get("/cloud_zones")
-def get_cloud_zones():
+@router.get("/targets")
+def get_targets():
     """
-    Get cloud-covered zones pulled from satellite data/coarse GeoTIFFs.
+    Places where a drone would add most on the newest stored day, each with a launch point outside the airports' no-drone zones.
     """
-    zones = get_cloud_covered_zones()
-    return {"zones": zones}
+    return simulator_targets()
 
 @router.get("/target")
 def get_target():
     """
-    Get the nearest primary cloud-occluded target coordinate for the simulation.
+    The first of those places.
     """
-    zones = get_cloud_covered_zones()
-    if zones:
-        return {"lat": zones[0]["lat"], "lon": zones[0]["lng"]}
-    return {"lat": 19.0760, "lon": 72.8777}
-
-
+    targets = simulator_targets()["targets"]
+    if not targets:
+        raise HTTPException(status_code=404, detail="No place for a drone flight on the stored days")
+    return {"lat": targets[0]["lat"], "lon": targets[0]["lng"], "name": targets[0]["name"]}
 
 
 @router.post("/haze", summary="Analyse a drone camera frame with the Dark Channel Prior and store the reading")
@@ -99,6 +99,7 @@ async def post_haze(
     haze_index: float | None = Form(None, description="Client-side haze index when no frame is sent"),
     lat: float | None = Form(None),
     lon: float | None = Form(None),
+    _user: dict = Depends(require_operator),  # reports use these readings
 ):
     """
     Runs OpenCV DCP (dark channel, atmospheric light, guided-filter transmission) on the frame and stores the
@@ -110,8 +111,11 @@ async def post_haze(
     from ml_engine.report import haze
 
     if image is not None:
+        frame = await image.read(MAX_FRAME_BYTES + 1)
+        if len(frame) > MAX_FRAME_BYTES:
+            raise HTTPException(status_code=413, detail="The frame is larger than 10 MB")
         try:
-            reading = await asyncio.to_thread(haze.analyse_frame, await image.read())
+            reading = await asyncio.to_thread(haze.analyse_frame, frame)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc))
         source = "drone camera (server DCP)"
@@ -126,7 +130,7 @@ async def post_haze(
 
 
 @router.get("/haze", summary="Recent haze readings and their summary")
-def get_haze(hours: float = 72.0):
+def get_haze(hours: float = 72.0, _user: dict = Depends(get_current_user)):
     from ml_engine.report import haze
 
     return {"summary": haze.summary(hours), "readings": haze.recent_readings(hours)[-50:]}

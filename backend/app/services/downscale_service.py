@@ -1,3 +1,4 @@
+import logging
 import asyncio
 from pathlib import Path
 from typing import List
@@ -66,7 +67,8 @@ async def get_downscaled_map(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
     except Exception as exc:  # Earth Engine outages, quota, missing satellite data
-        raise HTTPException(status_code=503, detail=f"Map generation failed: {exc}")
+        logging.getLogger(__name__).exception("Request failed")
+        raise HTTPException(status_code=503, detail="Map generation failed. Please try again later.")
 
     return DownscaleMapResponse(
         resolution=f"{result['resolution_m']}m",

@@ -14,7 +14,7 @@ function LoginForm() {
   const { isAuthenticated, isBlocked: authBlocked, blockedMessage } = useAuth();
 
   const redirectPath = searchParams.get('redirect') || '/';
-  const targetDestination = redirectPath.startsWith('/') ? redirectPath : '/';
+  const targetDestination = /^\/(?![\/\\])/.test(redirectPath) ? redirectPath : '/' // a path here, never another site;
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');

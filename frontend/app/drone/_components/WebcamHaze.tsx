@@ -42,7 +42,8 @@ export default function WebcamHaze({ isSimulating }: WebcamHazeProps) {
         if (!blob) return;
         const form = new FormData();
         form.append('image', blob, 'frame.jpg');
-        fetch(`${API_BASE}/api/v1/drone/haze`, { method: 'POST', body: form }).catch(() => {
+        const token = localStorage.getItem('access_token');
+        fetch(`${API_BASE}/api/v1/drone/haze`, { method: 'POST', headers: token ? { Authorization: `Bearer ${token}` } : {}, body: form }).catch(() => {
           /* offline: the live index on screen still works */
         });
       }, 'image/jpeg', 0.8);

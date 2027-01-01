@@ -63,3 +63,36 @@ def test_numbers_and_placeholders_survive():
 def test_place_names_and_unknown_lines_stay():
     assert translate("Something new the code says", "hi") == "Something new the code says"
     assert "Navi Mumbai" in translate("**Location:** Navi Mumbai", "mr")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("language", ["en", "hi", "mr"])
+async def test_no_drone_where_a_station_can_check(language):
+    checks = [{"near": "Sion", "station": "Kurla", "km": 1.2, "model": 130.0, "reading": 90.0}]
+    state = await _answer(language, {**SEVERE, "flight_plans": [], "station_checks": checks})
+    assert state["drone_result"]["deploy"] is False
+    assert "Kurla" in state["response"] and "90 µg/m³" in state["response"]
+    if language != "en":
+        assert not _english(state["response"])
+
+
+@pytest.mark.parametrize("language", ["hi", "mr"])
+def test_station_forecast_lines_leave_no_english(language):
+    for line in ("PM2.5 forecast (XGBoost + LightGBM on CPCB readings), average of 17 CPCB stations in Mumbai:",
+                 "• 30 Dec 21:00: 71 µg/m³ (latest reading, 12 h old)"):
+        out = translate(line, language)
+        assert not any(word in out for word in ("forecast", "average", "stations", "latest", "old")), out
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("language", ["en", "hi", "mr"])
+@pytest.mark.parametrize("wind", [(3.0, 270.0), None])
+async def test_live_question_gets_a_checked_drone_target(monkeypatch, language, wind):
+    from app.services import flight_service
+
+    monkeypatch.setattr(flight_service, "wind_now", lambda *_: wind)
+    day = {"stations": [{"name": "Sion"}] * 3, "city": "Mumbai", "whole_city": True, "nearest_km": 1.0}
+    out = (await drone_agent({"station_day": day}))["drone_result"]
+    assert out["airspace_ok"] is not None and (out["weather_ok"] is None) == (wind is None) and out["deploy"] is False
+    if language != "en":
+        assert not _english(translate(out["decision_reason"], language))

@@ -16,13 +16,13 @@ export type Frame = {
 
 export type UseGeoTiffLoaderReturn = {
   frames: Map<string, Frame>;
-  loadFrame: (timestamp: string) => Promise<Frame>;
+  loadFrame: (timestamp: string) => Promise<Frame | null>;
   isLoading: boolean;
   error: string | null;
   bbox: [number, number, number, number] | null;
 };
 
-const API_BASE = 'http://localhost:8000';
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
 function getSeedFromTimestamp(ts: string): number {
   const time = new Date(ts).getTime();
@@ -32,7 +32,7 @@ function getSeedFromTimestamp(ts: string): number {
 
 export function useGeoTiffLoader(
   timestamps: string[] = [],
-  datasetId: string = 'no2_61day_2025',
+  datasetId: string = 'no2_50day_2026',
   pollutant: string = 'no2'
 ): UseGeoTiffLoaderReturn {
   const cacheRef = useRef<Map<string, Frame>>(new Map());
@@ -52,7 +52,10 @@ export function useGeoTiffLoader(
   }
 
   // Fetch or generate frame implementation
-  const fetchSingleFrame = useCallback(async (timestamp: string): Promise<Frame> => {
+  // A frame that failed is asked for again after 10 s, not on every animation tick
+  const failedAt = useRef(new Map<string, number>());
+  const requestFrame = useCallback(async (timestamp: string): Promise<Frame | null> => {
+    if (Date.now() - (failedAt.current.get(timestamp) ?? 0) < 10_000) return null;
     // 1. Check local in-memory cache first
     if (cacheRef.current.has(timestamp)) {
       return cacheRef.current.get(timestamp)!;
@@ -90,7 +93,7 @@ export function useGeoTiffLoader(
       const polKey = (pollutant || 'no2').toLowerCase();
 
       // Dataset-aware URL construction:
-      // – no2 (61-day, and the 8 sample days, which are copies of the same files) → downscale/geotiff,
+      // – no2 (both periods, and the 8 sample days, which are copies of the same files) → downscale/geotiff,
       //   where cloudy cells are filled with the model's estimate
       // – all other pollutants → their own CAMS historical dataset endpoint
       //   (e.g. o3_cams_61day_2025/o3/{date}/geotiff)
@@ -98,7 +101,7 @@ export function useGeoTiffLoader(
       if (polKey !== 'no2') {
         // Route non-NO2 pollutants through their CAMS historical dataset endpoint.
         // This ensures Plume Flow never silently falls back to a NO2 raster.
-        const camsDatasetId = datasetId.startsWith(`${polKey}_`) ? datasetId : `${polKey}_cams_61day_2025`;
+        const camsDatasetId = `${polKey}_cams_${dateStr.startsWith('2026') ? '50day_2026' : '61day_2025'}`;
         url = `${API_BASE}/api/v1/historical/${camsDatasetId}/${polKey}/${dateStr}/geotiff`;
       } else {
         // NO2 — use the downscale endpoint (served from test_data)
@@ -135,6 +138,8 @@ export function useGeoTiffLoader(
       const u = rasters.length > 1 ? (rasters[1] as Float32Array) : new Float32Array(width * height).fill(3.0);
       const v = rasters.length > 2 ? (rasters[2] as Float32Array) : new Float32Array(width * height).fill(2.0);
 
+      if (prevParamsRef.current.datasetId !== datasetId || prevParamsRef.current.pollutant !== pollutant) return null; // late answer for another map
+
       const frame: Frame = {
         no2,
         u,
@@ -153,31 +158,26 @@ export function useGeoTiffLoader(
       return frame;
     } catch (err: unknown) {
       const errorMsg = err instanceof Error ? err.message : 'Failed to fetch GeoTIFF frame';
-      console.warn(`Falling back to synthetic frame: ${errorMsg}`);
-      setError(`Backend error (${errorMsg}). Using physics simulation.`);
-
-      // Fallback to synthetic frame on backend failure
-      const seed = getSeedFromTimestamp(timestamp);
-      const synth = generateSyntheticFrame(100, 100, DEFAULT_BBOX, seed);
-      const fallbackFrame: Frame = {
-        no2: synth.no2,
-        u: synth.u,
-        v: synth.v,
-        width: synth.width,
-        height: synth.height,
-        bbox: synth.bbox,
-        timestamp,
-      };
-
-      cacheRef.current.set(timestamp, fallbackFrame);
-      setFrames(new Map(cacheRef.current));
-      setBbox(fallbackFrame.bbox);
-      return fallbackFrame;
+      console.warn(`No map for ${timestamp}: ${errorMsg}`);
+      setError('The map could not be loaded. Is the backend running?');
+      failedAt.current.set(timestamp, Date.now());
+      return null;
     }
   }, [datasetId, pollutant]);
 
+  // The animation asks on every tick: one request per frame at a time
+  const pending = useRef(new Map<string, Promise<Frame | null>>());
+  const fetchSingleFrame = useCallback((timestamp: string): Promise<Frame | null> => {
+    const key = `${datasetId}|${pollutant}|${timestamp}`;
+    const running = pending.current.get(key);
+    if (running) return running;
+    const request = requestFrame(timestamp).finally(() => pending.current.delete(key));
+    pending.current.set(key, request);
+    return request;
+  }, [requestFrame, datasetId, pollutant]);
+
   const loadFrame = useCallback(
-    async (timestamp: string): Promise<Frame> => {
+    async (timestamp: string): Promise<Frame | null> => {
       setIsLoading(true);
       try {
         const frame = await fetchSingleFrame(timestamp);

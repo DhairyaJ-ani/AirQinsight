@@ -6,6 +6,7 @@ from app.services import pois_service
 OVERPASS = {"elements": [
     {"type": "way", "id": 1, "center": {"lat": 19.02, "lon": 72.85}, "tags": {"landuse": "industrial", "name": "Estate"}},
     {"type": "node", "id": 2, "lat": 19.03, "lon": 72.86, "tags": {"power": "plant", "plant:source": "gas"}},
+    {"type": "node", "id": 6, "lat": 19.05, "lon": 72.88, "tags": {"power": "plant", "plant:source": "solar", "plant:output:electricity": "yes"}},
     {"type": "node", "id": 3, "lat": 19.04, "lon": 72.87, "tags": {"man_made": "works", "product": "cement"}},
     {"type": "way", "id": 4, "tags": {"highway": "motorway", "name": "WEH"},
      "geometry": [{"lat": 19.0 + i / 100, "lon": 72.84} for i in range(50)]},

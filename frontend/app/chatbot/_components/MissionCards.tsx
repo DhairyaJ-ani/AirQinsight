@@ -77,6 +77,13 @@ const RISK_CONFIG: Record<string, { bg: string; border: string; text: string; gl
     glow: 'shadow-emerald-500/10',
     label: '🟢 LOW',
   },
+  unknown: {
+    bg: 'from-slate-900/60 to-slate-800/30',
+    border: 'border-slate-500/40',
+    text: 'text-slate-300',
+    glow: 'shadow-slate-500/10',
+    label: '⚪ NOT CONFIRMED',
+  },
 };
 
 const CLASSIFICATION_CONFIG: Record<string, { bg: string; text: string; label: string }> = {
@@ -139,28 +146,33 @@ function AnalysisAgentCard({ card }: { card: MissionCard }) {
           <div className="p-1.5 rounded-lg bg-amber-500/10 text-amber-400">
             <AlertTriangle className="w-4 h-4" />
           </div>
-          <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">{t('Anomaly Intelligence')}</span>
+          <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">{t(card.station_day ? 'CPCB station readings' : 'Anomaly Intelligence')}</span>
         </div>
-        <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase ${sevConfig.bg} ${sevConfig.text}`}>
-          {t(card.severity || 'normal')}
-        </span>
+        {!card.station_day && (
+          <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase ${sevConfig.bg} ${sevConfig.text}`}>
+            {t(card.severity || 'normal')}
+          </span>
+        )}
       </div>
 
       <div className="grid grid-cols-3 gap-3 mt-3">
-        <div className="text-center">
-          <div className="text-lg font-bold text-zinc-100">{card.anomaly_count || 0}</div>
-          <div className="text-[10px] text-zinc-500 uppercase">{t('Anomalies')}</div>
-        </div>
-        <div className="text-center">
-          <div className="text-lg font-bold text-zinc-100">{card.hotspot_count || 0}</div>
-          <div className="text-[10px] text-zinc-500 uppercase">{t('Hotspots')}</div>
-        </div>
-        <div className="text-center">
-          <div className="text-lg font-bold text-zinc-100">
-            {card.affected_area_km2 ? `${card.affected_area_km2}` : '—'}
+        {(card.station_day
+          ? [
+              [Math.round(card.station_day.mean), '24 h average (µg/m³)'],
+              [card.station_day.worst, 'Worst hour (µg/m³)'],
+              [card.station_day.stations, 'Stations'],
+            ]
+          : [
+              [card.anomaly_count || 0, 'Anomalies'],
+              [card.hotspot_count || 0, 'Hotspots'],
+              [card.affected_area_km2 || '—', 'km² affected'],
+            ]
+        ).map(([value, label]) => (
+          <div key={label} className="text-center">
+            <div className="text-lg font-bold text-zinc-100">{value}</div>
+            <div className="text-[10px] text-zinc-500">{t(label as string)}</div>
           </div>
-          <div className="text-[10px] text-zinc-500 uppercase">{t('km² affected')}</div>
-        </div>
+        ))}
       </div>
 
       {card.population_exposed != null && (
@@ -294,6 +306,14 @@ function ComplianceCard({ card }: { card: MissionCard }) {
 
 function DroneCard({ card }: { card: MissionCard }) {
   const t = useCardText();
+  const [badge, tone] = ({
+    go: ['GO', 'text-emerald-400 bg-emerald-500/15'],
+    no_go: ['NO-GO', 'text-rose-400 bg-rose-500/15'],
+    not_needed: ['Not needed', 'text-emerald-400 bg-emerald-500/15'],
+    recommended: ['Flight suggested', 'text-amber-400 bg-amber-500/15'],
+    permission: ['Needs permission', 'text-amber-400 bg-amber-500/15'],
+    check_visibility: ['Check visibility', 'text-amber-400 bg-amber-500/15'],
+  } as Record<string, [string, string]>)[card.status] ?? ['Not checked', 'text-zinc-400 bg-zinc-500/15'];
   const StatusDot = ({ ok }: { ok: boolean | null }) =>
     ok === null ? <span className="w-3 text-center text-zinc-500" title={t('Not checked')}>–</span> : ok ? <CheckCircle2 className="w-3 h-3 text-emerald-400" /> : <XCircle className="w-3 h-3 text-rose-400" />;
 
@@ -306,31 +326,31 @@ function DroneCard({ card }: { card: MissionCard }) {
           </div>
           <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">{t('Drone Reconnaissance')}</span>
         </div>
-        <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${card.deploy ? 'text-emerald-400 bg-emerald-500/15' : 'text-rose-400 bg-rose-500/15'}`}>
-          {card.deploy ? 'GO' : 'NO-GO'}
-        </span>
+        <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${tone}`}>{t(badge)}</span>
       </div>
-      <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 mt-3">
-        <div className="flex items-center gap-2 text-xs text-zinc-300">
-          <StatusDot ok={card.vlos_ok} /> <Eye className="w-3 h-3 text-zinc-500" /> VLOS
+      {card.status !== 'not_needed' && (
+        <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 mt-3">
+          <div className="flex items-center gap-2 text-xs text-zinc-300">
+            <StatusDot ok={card.vlos_ok} /> <Eye className="w-3 h-3 text-zinc-500" /> VLOS
+          </div>
+          <div className="flex items-center gap-2 text-xs text-zinc-300">
+            <StatusDot ok={card.airspace_ok} /> <Shield className="w-3 h-3 text-zinc-500" /> {t('Airspace')}
+          </div>
+          <div className="flex items-center gap-2 text-xs text-zinc-300">
+            <StatusDot ok={card.battery_ok} /> <Battery className="w-3 h-3 text-zinc-500" /> {t('Battery')}
+          </div>
+          <div className="flex items-center gap-2 text-xs text-zinc-300">
+            <StatusDot ok={card.weather_ok} /> <Wind className="w-3 h-3 text-zinc-500" /> {t('Weather')}
+          </div>
         </div>
-        <div className="flex items-center gap-2 text-xs text-zinc-300">
-          <StatusDot ok={card.airspace_ok} /> <Shield className="w-3 h-3 text-zinc-500" /> {t('Airspace')}
-        </div>
-        <div className="flex items-center gap-2 text-xs text-zinc-300">
-          <StatusDot ok={card.battery_ok} /> <Battery className="w-3 h-3 text-zinc-500" /> {t('Battery')}
-        </div>
-        <div className="flex items-center gap-2 text-xs text-zinc-300">
-          <StatusDot ok={card.weather_ok} /> <Wind className="w-3 h-3 text-zinc-500" /> {t('Weather')}
-        </div>
-      </div>
+      )}
       {card.flight_plan_count > 0 && (
         <div className="mt-2 text-[11px] text-zinc-500">
           {card.flight_plan_count} {t('flight plan(s) generated').replace('(s)', card.flight_plan_count > 1 ? 's' : '')}
         </div>
       )}
       {card.summary && (
-        <p className="mt-2 text-xs text-zinc-400 leading-relaxed">{card.summary.replace(/\*\*/g, '')}</p>
+        <p className="mt-2 text-xs text-zinc-400 leading-relaxed whitespace-pre-line">{card.summary.replace(/\*\*/g, '')}</p>
       )}
     </div>
   );

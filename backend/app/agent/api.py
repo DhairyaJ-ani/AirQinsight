@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import uuid
 from typing import Any
@@ -13,6 +14,7 @@ try:
     from app.agent.graph import run_agent
 except ImportError:
     run_agent = None
+from app.agent import suggest
 from app.dependencies import get_current_user
 
 log = logging.getLogger("agent.api")
@@ -35,6 +37,7 @@ class ChatRequest(BaseModel):
     requested_tasks: list[str] | None = None
     additional_notes: str | None = None
     language: str | None = None
+    audience: str | None = None  # general, researcher or officer
 
 
 class ChatResponse(BaseModel):
@@ -53,6 +56,8 @@ class ChatResponse(BaseModel):
     autonomous_triggers: list[str] = []
     risk_level: str | None = None
     language: str = "en"
+    audience: str = "general"
+    suggestions: list[dict[str, str]] = []  # next questions, as buttons
 
 
 # ── Chat endpoint ─────────────────────────────────────────────────────────────
@@ -78,7 +83,7 @@ async def agent_chat(
 
     # Build extra state from form fields
     extra: dict[str, Any] = {}
-    for field in ("organization", "role", "location", "bbox", "observation_date",
+    for field in ("audience", "organization", "role", "location", "bbox", "observation_date",
                   "forecast_duration", "requested_tasks", "additional_notes", "language"):
         val = getattr(body, field, None)
         if val:
@@ -88,7 +93,7 @@ async def agent_chat(
         result = await run_agent(body.message, session_id, extra_state=extra or None)
     except Exception as exc:
         log.exception("Agent execution failed")
-        raise HTTPException(status_code=500, detail=f"Agent error: {exc}")
+        raise HTTPException(status_code=500, detail="The answer could not be made. Please try again.")
 
     return ChatResponse(
         response=result.get("response") or result.get("follow_up_question", "Something went wrong."),
@@ -105,7 +110,20 @@ async def agent_chat(
         autonomous_triggers=result.get("autonomous_triggers", []),
         risk_level=(result.get("mission_brief") or {}).get("risk_level"),
         language=result.get("language") or "en",
+        audience=result.get("audience") or "general",
+        suggestions=suggest.after(result),
     )
+
+
+MAX_FORM_BYTES = 2 * 1024 * 1024
+
+
+def _form_message(parsed: dict[str, Any]) -> str:
+    """The form as a chat message: place, tasks and date only, never its free text or file name."""
+    parts = [f"{label}: {value}." for label, value in (("Location", str(parsed.get("location", ""))[:100]),
+                                                       ("Tasks", ", ".join(parsed.get("requested_tasks", []))),
+                                                       ("Date", str(parsed.get("observation_date", ""))[:20])) if value]
+    return " ".join(["Request Form Submission:", *parts, "Please proceed with the analysis."])
 
 
 # ── DOCX upload endpoint ─────────────────────────────────────────────────────
@@ -119,6 +137,7 @@ async def agent_chat(
 async def upload_docx_form(
     file: UploadFile = File(...),  # noqa: B008
     session_id: str | None = Form(None),
+    audience: str | None = Form(None),
     current_user: dict = Depends(get_current_user),  # noqa: B008
 ) -> ChatResponse:
     """
@@ -128,24 +147,24 @@ async def upload_docx_form(
     if not file.filename or not file.filename.lower().endswith(".docx"):
         raise HTTPException(status_code=422, detail="Only .docx files are accepted")
 
-    file_bytes = await file.read()
-    if len(file_bytes) > 10 * 1024 * 1024:  # 10 MB limit
-        raise HTTPException(status_code=413, detail="File too large (max 10 MB)")
+    file_bytes = await file.read(MAX_FORM_BYTES + 1)
+    if len(file_bytes) > MAX_FORM_BYTES:
+        raise HTTPException(status_code=413, detail="File too large (max 2 MB)")
 
     from app.agent.docx_parser import parse_docx
 
     try:
-        parsed = parse_docx(file_bytes)
+        parsed = await asyncio.to_thread(parse_docx, file_bytes)
     except Exception as exc:
         log.exception("DOCX parsing failed")
-        raise HTTPException(status_code=422, detail=f"Could not parse document: {exc}")
+        raise HTTPException(status_code=422, detail="This file could not be read as a Word form")
 
     sid = session_id or str(uuid.uuid4())
 
     if not parsed:
         return ChatResponse(
             response=(
-                f"### 📄 Document Received: `{file.filename}`\n\n"
+                "### 📄 Document received\n\n"
                 "I have successfully ingested the **NO₂ Air Quality Analysis Request Form** template. "
                 "The study area fields and requested analysis checkboxes are currently blank placeholders (`____`).\n\n"
                 "**Please provide the target details:**\n"
@@ -160,30 +179,13 @@ async def upload_docx_form(
             follow_up_question="Which city and observation date should I process for this request form?",
         )
 
-    # Build a natural-language summary from the parsed fields
-    summary_parts = [f"Request form uploaded ({file.filename})."]
-    if "location" in parsed:
-        summary_parts.append(f"Location: {parsed['location']}.")
-    if "requested_tasks" in parsed:
-        summary_parts.append(f"Tasks: {', '.join(parsed['requested_tasks'])}.")
-    if "observation_date" in parsed:
-        summary_parts.append(f"Date: {parsed['observation_date']}.")
-
-    message = " ".join(summary_parts) + " Please proceed with the analysis."
-
-    # Map city name to bbox if not already present
-    if "location" in parsed and "bbox" not in parsed:
-        from app.agent.parser import CITY_BBOXES
-        city_key = parsed["location"].lower()
-        city_info = CITY_BBOXES.get(city_key)
-        if city_info:
-            parsed["bbox"] = city_info["bbox"]
+    message = _form_message(parsed)
 
     try:
-        result = await run_agent(message, sid, extra_state=parsed)
+        result = await run_agent(message, sid, extra_state={**({"audience": audience} if audience else {}), **parsed})
     except Exception as exc:
         log.exception("Agent execution after DOCX upload failed")
-        raise HTTPException(status_code=500, detail=f"Agent error: {exc}")
+        raise HTTPException(status_code=500, detail="The answer could not be made. Please try again.")
 
     return ChatResponse(
         response=result.get("response") or result.get("follow_up_question", "Something went wrong."),
@@ -200,6 +202,8 @@ async def upload_docx_form(
         autonomous_triggers=result.get("autonomous_triggers", []),
         risk_level=(result.get("mission_brief") or {}).get("risk_level"),
         language=result.get("language") or "en",
+        audience=result.get("audience") or "general",
+        suggestions=suggest.after(result),
     )
 
 
@@ -211,6 +215,7 @@ async def upload_docx_form(
 )
 async def load_server_form(
     session_id: str | None = None,
+    audience: str | None = None,
     current_user: dict = Depends(get_current_user),  # noqa: B008
 ) -> ChatResponse:
     """Load and parse the official NO2_Air_Quality_Analysis_Request_Form.docx from backend/data."""
@@ -218,18 +223,16 @@ async def load_server_form(
 
     from app.agent.docx_parser import parse_docx
 
-    doc_path = Path("data/NO2_Air_Quality_Analysis_Request_Form.docx")
+    doc_path = Path(__file__).resolve().parents[2] / "data" / "sample_inputs" / "NO2_Air_Quality_Analysis_Request_Form.docx"
     if not doc_path.exists():
-        doc_path = Path(__file__).resolve().parents[3] / "data" / "NO2_Air_Quality_Analysis_Request_Form.docx"
-    if not doc_path.exists():
-        raise HTTPException(status_code=404, detail="Server form document not found in backend/data")
+        raise HTTPException(status_code=404, detail="Server form document not found")
 
     file_bytes = doc_path.read_bytes()
     try:
-        parsed = parse_docx(file_bytes)
+        parsed = await asyncio.to_thread(parse_docx, file_bytes)
     except Exception as exc:
         log.exception("Server form parse failed")
-        raise HTTPException(status_code=500, detail=f"Failed to parse server document: {exc}")
+        raise HTTPException(status_code=500, detail="The form could not be read")
 
     sid = session_id or str(uuid.uuid4())
 
@@ -250,21 +253,13 @@ async def load_server_form(
             follow_up_question="Which city and date should I analyze using this request form?",
         )
 
-    summary_parts = ["Loaded server form NO2_Air_Quality_Analysis_Request_Form.docx."]
-    if "location" in parsed:
-        summary_parts.append(f"Location: {parsed['location']}.")
-    if "requested_tasks" in parsed:
-        summary_parts.append(f"Tasks: {', '.join(parsed['requested_tasks'])}.")
-    if "observation_date" in parsed:
-        summary_parts.append(f"Date: {parsed['observation_date']}.")
-
-    message = " ".join(summary_parts) + " Please proceed with the analysis."
+    message = _form_message(parsed)
 
     try:
-        result = await run_agent(message, sid, extra_state=parsed)
+        result = await run_agent(message, sid, extra_state={**({"audience": audience} if audience else {}), **parsed})
     except Exception as exc:
         log.exception("Agent execution failed for server form")
-        raise HTTPException(status_code=500, detail=f"Agent error: {exc}")
+        raise HTTPException(status_code=500, detail="The answer could not be made. Please try again.")
 
     return ChatResponse(
         response=result.get("response") or result.get("follow_up_question", "Something went wrong."),
@@ -281,4 +276,6 @@ async def load_server_form(
         autonomous_triggers=result.get("autonomous_triggers", []),
         risk_level=(result.get("mission_brief") or {}).get("risk_level"),
         language=result.get("language") or "en",
+        audience=result.get("audience") or "general",
+        suggestions=suggest.after(result),
     )

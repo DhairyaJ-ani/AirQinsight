@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import re
 import time
 import urllib.parse
 import urllib.request
@@ -101,6 +102,12 @@ def _line(el: dict) -> dict | None:
     return {"id": f"osm-way-{el['id']}", "name": name, "kind": kind, "emissionFactor": factor, "path": path}
 
 
+def _emitting(points: list[dict]) -> list[dict]:
+    """Without power plants that burn nothing (solar, wind, hydro, nuclear)."""
+    clean = re.compile(r"Power plant \((solar|wind|hydro|water|nuclear|tidal|battery)[^;)]*\)")
+    return [{**p, "name": re.sub(r"[<>]", "", p["name"]), "details": p["details"].replace(", yes.", ".")} for p in points if not clean.match(p["details"])]
+
+
 def get_pois(bbox: tuple[float, float, float, float]) -> dict:
     """Point sources and corridors inside ``bbox`` (west, south, east, north)."""
     w, s, e, n = bbox
@@ -116,7 +123,8 @@ def get_pois(bbox: tuple[float, float, float, float]) -> dict:
     key = hashlib.sha1(json.dumps([w, s, e, n, 3]).encode()).hexdigest()[:16]
     cache = CACHE_DIR / f"{key}.json"
     if cache.exists():
-        return json.loads(cache.read_text())
+        result = json.loads(cache.read_text())
+        return {**result, "points": _emitting(result["points"])}
     b = f"{s},{w},{n},{e}"
     elements = _overpass(QUERY.format(b=b, np=MAX_POINTS, nl=MAX_CORRIDORS))["elements"]
     lines = [el for el in elements if "geometry" in el]
@@ -125,4 +133,4 @@ def get_pois(bbox: tuple[float, float, float, float]) -> dict:
     result = {"bbox": [w, s, e, n], "points": points, "corridors": corridors, "source": "OpenStreetMap"}
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps(result))
-    return result
+    return {**result, "points": _emitting(points)}

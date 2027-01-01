@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Acquisition and conversion script for historical multi-pollutant raster data.
 Target period: 1 November 2025 to 31 December 2025 (61 days).
+Other periods: ``python scripts/acquire_pollutant_samples.py 2026-11-01 2026-12-20 2026`` writes them to a subfolder
+``<pollutant>/2026/`` and leaves the 2025 files and their manifest as they are.
 Target region: Mumbai, India (matching existing Sentinel-5P NO2 GeoTIFF extent).
 
 Sources:
@@ -150,11 +152,11 @@ def fetch_cams_batch(lats: list[float], lons: list[float], start_date: str, end_
     raise RuntimeError(f"Failed to fetch data from CAMS API for coordinates batch after 3 attempts.")
 
 
-def acquire_and_convert(output_dir: Path) -> list[dict]:
+def acquire_and_convert(output_dir: Path, start: str = START_DATE, end: str = END_DATE, subfolder: str = "") -> list[dict]:
     """Acquire real multi-pollutant data, save GeoTIFFs, and generate manifest entries."""
     lats, lons, indices = get_grid_coords()
     total_pts = len(lats)
-    log.info("Acquiring 61 days of CAMS data for Mumbai grid (%d points)...", total_pts)
+    log.info("Acquiring CAMS data %s to %s for Mumbai grid (%d points)...", start, end, total_pts)
 
     # Split into 2 batches of 65 points each to comply with query parameter sizing
     batch_size = 65
@@ -163,7 +165,7 @@ def acquire_and_convert(output_dir: Path) -> list[dict]:
         b_lats = lats[i : i + batch_size]
         b_lons = lons[i : i + batch_size]
         log.info("Requesting batch %d (%d coordinates)...", (i // batch_size) + 1, len(b_lats))
-        resp_list = fetch_cams_batch(b_lats, b_lons, START_DATE, END_DATE)
+        resp_list = fetch_cams_batch(b_lats, b_lons, start, end)
         all_responses.extend(resp_list)
 
     if len(all_responses) != total_pts:
@@ -182,7 +184,7 @@ def acquire_and_convert(output_dir: Path) -> list[dict]:
 
     # For each pollutant, construct daily mean raster and write GeoTIFF
     for pol_key, cfg in POLLUTANT_CONFIGS.items():
-        pol_dir = output_dir / cfg["folder"]
+        pol_dir = output_dir / cfg["folder"] / subfolder
         pol_dir.mkdir(parents=True, exist_ok=True)
         var_api = cfg["variable_api"]
         log.info("Processing %s (%s)...", pol_key, cfg["long_name"])
@@ -338,6 +340,9 @@ def main():
     output_dir = repo_root / "data" / "pollutant_samples"
     output_dir.mkdir(parents=True, exist_ok=True)
 
+    if len(sys.argv) > 1:
+        acquire_and_convert(output_dir, *sys.argv[1:4])
+        return
     rows = acquire_and_convert(output_dir)
     write_manifest_and_readme(output_dir, rows)
     log.info("Multi-pollutant acquisition and GeoTIFF conversion completed successfully!")

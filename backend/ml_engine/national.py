@@ -350,7 +350,7 @@ def main(argv=None) -> int:
                    help="local hours averaged from hourly station data, e.g. 12-16 (overpass) or 'all' (24 h mean)")
     args = p.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)-7s %(name)s: %(message)s", datefmt="%H:%M:%S")
-    gee.initialize(project=args.ee_project)
+    gee.initialize(project=args.ee_project, interactive=True)
     cache = Path(args.cache_dir)
     cache.mkdir(parents=True, exist_ok=True)
     hours = None if args.station_hours == "all" else tuple(int(v) for v in args.station_hours.split("-"))

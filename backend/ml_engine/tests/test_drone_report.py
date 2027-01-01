@@ -57,8 +57,26 @@ def test_flight_plan_out_of_range_gets_a_forward_launch_point():
 
 def test_airspace_rules_near_an_airport():
     near_bom = flightplan.plan({"lat": 19.10, "lon": 72.88, "near": "x"}, 1.0, 0.0, home=(19.09, 72.87))
-    assert near_bom["airspace"]["zone"] == "yellow" and "airspace" in near_bom["issues"]
-    assert near_bom["decision"] == "conditional"
+    assert near_bom["airspace"]["zone"] == "red" and near_bom["issues"] == ["red_zone"] and near_bom["decision"] == "no_go"
+
+
+@pytest.mark.parametrize(("edge_km", "zone", "ceiling"), [(4.9, "red", 0), (5.1, "yellow", 0), (7.9, "yellow", 0), (8.1, "yellow_8_12", 60), (12.1, "green", 120)])
+def test_airport_zones_start_at_the_airports_edge(edge_km, zone, ceiling):
+    lat, lon = flightplan.AIRPORTS["Pune (PNQ)"]
+    place = (lat + (edge_km + flightplan.PERIMETER_KM) / 111.195, lon)
+    air = flightplan._airspace(place, place)
+    assert (air["zone"], air["max_agl_m"]) == (zone, ceiling) and air["distance_km"] == pytest.approx(edge_km, abs=0.06)
+
+
+def test_a_report_plans_no_flight_in_a_red_zone(monkeypatch):
+    from ml_engine.report import station_check, texts
+
+    monkeypatch.setattr(station_check, "split", lambda targets, date: (targets, []))
+    facts = {"date": "2025-11-23", "anomalies": [{"lat": 19.0896, "lon": 72.8656, "near": "Airport"}, {"lat": 19.2, "lon": 73.3, "near": "Far"}]}
+    facts["flight_plans"] = flightplan.plans_for(facts)
+    assert [p["target"]["near"] for p in facts["flight_plans"]] == ["Far"] and facts["red_sites"] == ["Airport"]
+    for lang in ("en", "hi", "mr"):
+        assert texts.flight_plan_lines(facts, lang)[-1].startswith("Airport: ")
 
 
 def test_head_and_tailwind():

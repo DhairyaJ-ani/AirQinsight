@@ -148,9 +148,25 @@ body {
   padding: 0 !important;
 }
 
-:root:not(.light) .gm-style button.gm-ui-hover-effect {
-  filter: invert(1) !important;
+.gm-style .gm-style-iw-chr {
+  align-items: center;
+}
+
+.gm-style .gm-style-iw-ch {
+  padding: 0 0 0 2px !important;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-fg) !important;
+}
+
+.gm-style button.gm-ui-hover-effect {
+  width: 32px !important;
+  height: 32px !important;
+}
+
+.gm-style button.gm-ui-hover-effect > span {
   margin: 4px !important;
+  background-color: var(--color-fg) !important;
 }
 
 .gm-style-cc {

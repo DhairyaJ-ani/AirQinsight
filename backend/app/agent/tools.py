@@ -53,28 +53,22 @@ def _bbox_parts(bbox_str: Any) -> tuple[float, float, float, float]:
 
 # ── Tool implementations ─────────────────────────────────────────────────────
 
+def _stored_picture(state: AgentState) -> dict[str, str]:
+    """Links to the picture and the file of a stored day's map, around the neighbourhood when one is named."""
+    from app.agent import places
+
+    day, spot = state["observation_date"][:10], places.PLACES.get(state.get("location", ""))
+    near = f"&lat={spot[0]}&lon={spot[1]}" if spot else ""
+    return {"image_url": f"/api/v1/evidence/map?date={day}{near}", "geotiff_url": f"/api/v1/evidence/geotiff?date={day}"}
+
+
 async def run_downscale(state: AgentState) -> dict[str, Any]:
-    """Call the downscale service to produce a high-res NO₂ map."""
-    from app.services import downscale_service
+    """The stored 250 m NO₂ map of the day. The chat starts no new maps: that is what the map page is for."""
+    from app.services import upload_data
 
-    bbox_tuple = _bbox_parts(state.get("bbox"))
-    bbox = f"{bbox_tuple[0]},{bbox_tuple[1]},{bbox_tuple[2]},{bbox_tuple[3]}"
-    timestamp = state.get("observation_date", "")
-    if timestamp and "T" not in timestamp:
-        timestamp += "T12:00:00Z"
-
-    try:
-        result = await downscale_service.get_downscaled_map(
-            _supabase(), _demo_user()["id"], bbox, timestamp
-        )
-        return {
-            "status": "success",
-            "type": "map",
-            "data": result.model_dump() if hasattr(result, "model_dump") else dict(result),
-        }
-    except Exception as exc:  # noqa: BLE001
-        log.error("Downscale tool error: %s", exc)
-        return {"status": "error", "error": str(exc)}
+    if upload_data.covers(_bbox_parts(state.get("bbox"))) and (state.get("observation_date") or "")[:10] in upload_data.available_dates():
+        return {"status": "success", "type": "map", "data": {"stored": True, **_stored_picture(state)}}
+    return {"status": "error", "error": "no stored map"}
 
 
 async def run_forecast(state: AgentState) -> dict[str, Any]:
@@ -221,7 +215,14 @@ async def execute_tools(state: AgentState) -> AgentState:
                 "date": state.get("observation_date", ""),
                 "bbox": state.get("bbox", ""),
             }
+            if state.get("drone_asked"):
+                artifact["focus"] = "drone"  # its PDF is about the flights
+            elif state.get("sources_asked"):
+                artifact["focus"] = "sources"
             data = result.get("data", {})
+            if state.get("case_asked"):
+                artifact["focus"] = "case"
+                data = {**data, **_stored_picture(state)}
             if isinstance(data, dict):
                 artifact["data"] = data
                 for url_key in ("grid_url", "netcdf_url", "geotiff_url"):
