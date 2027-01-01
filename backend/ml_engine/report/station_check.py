@@ -8,6 +8,7 @@ from __future__ import annotations
 import functools
 import logging
 import math
+import os
 from pathlib import Path
 
 import numpy as np
@@ -25,6 +26,11 @@ STUCK_RANGE = 1.0  # ug/m3; daily averages of real air vary more than this withi
 MIN_HOURS = 12  # fewer hourly readings are no 24-hour average
 
 
+def latest_dir() -> Path:
+    """What ``app.services.latest_days`` fetched after the bundled days; its folder may not exist."""
+    return Path(os.environ.get("LATEST_DATA_DIR") or Path(__file__).resolve().parents[2] / "data/latest")
+
+
 @functools.lru_cache(maxsize=1)
 def stations() -> pd.DataFrame:
     return pd.read_csv(STATIONS_CSV)
@@ -39,9 +45,9 @@ def _flat(d: pd.DataFrame) -> pd.Series:
     return d.groupby("sensor_id")["no2"].transform(one).astype(bool)
 
 
-def readings(path: Path) -> pd.DataFrame:
-    """One period's daily station averages, without the days on which a sensor was stuck."""
-    d = pd.read_csv(path).sort_values(["sensor_id", "date"])
+def readings(*paths: Path) -> pd.DataFrame:
+    """One period's daily station averages, without the days on which a sensor was stuck. A later file adds the days that the first ones lack."""
+    d = pd.concat(map(pd.read_csv, paths)).drop_duplicates(["sensor_id", "date"]).sort_values(["sensor_id", "date"])
     d = d[~_flat(d)]
     same = (d["no2"] != d.groupby("sensor_id")["no2"].shift()).cumsum()
     return d[d.groupby(same)["no2"].transform("size") < STUCK_DAYS]
@@ -49,7 +55,9 @@ def readings(path: Path) -> pd.DataFrame:
 
 @functools.lru_cache(maxsize=1)
 def _stored() -> dict[tuple[int, str], float]:
-    d = pd.concat(map(readings, DAILY_CSVS))
+    latest = latest_dir() / "stations_no2_daily.csv"
+    last = (DAILY_CSVS[-1], latest) if latest.exists() else DAILY_CSVS[-1:]
+    d = pd.concat([*map(readings, DAILY_CSVS[:-1]), readings(*last)])
     return dict(zip(zip(d["sensor_id"], d["date"]), d["no2"]))
 
 

@@ -1,4 +1,5 @@
 """The days after the bundled maps: when they are fetched, how they are marked, and that they join the others."""
+import asyncio
 import json
 from datetime import datetime, timedelta, timezone
 
@@ -81,3 +82,36 @@ def test_a_day_after_the_scored_periods_uses_the_newest_score():
     from ml_engine.report import accuracy
 
     assert accuracy.score_of("2027-01-01") == accuracy.score_of("2026-12-20") != accuracy.score_of("2025-12-20")
+
+
+def test_whole_days_of_station_readings_join_the_stored_ones(home):
+    from app.api.v1.historical.router import list_datasets
+    from ml_engine.report import station_check, station_hours
+
+    station = station_check.stations().set_index("sensor_id").loc[station_hours._store()[0][0]]
+    sensor, asked = int(station.name), []
+
+    class Client:
+        def get(self, path, params=None):
+            asked.append(path)
+            if path == "/locations":
+                return {"results": [{"datetimeLast": {"local": "2027-01-01T10:00"}, "sensors": [{"id": sensor, "parameter": {"id": 5}}, {"id": 99, "parameter": {"id": 2}}]}]}
+            hours = pd.date_range("2026-12-31", "2027-01-01 09:00", freq="h")
+            return {"results": [{"value": 40 + h.hour % 2, "period": {"datetimeFrom": {"local": h.isoformat()}}} for h in hours]}
+
+    try:
+        latest_days.update_stations(Client(), today="2027-01-01")
+        latest_days.forget()
+        assert len(asked) == 3
+        for pollutant in ("no2", "pm25"):
+            assert [r["value"] for r in station_hours.readings_of("2026-12-31", pollutant)] == [40]
+            assert station_hours.readings_of("2027-01-01", pollutant) == []  # not over yet
+        assert station_hours.trend(sensor, "2026-12-31")["hours"][:2] == [40, 41]
+        assert len(station_hours.readings_of("2026-12-19")) > 15  # the bundled days stay
+        (home / "NO2").mkdir()
+        (home / "NO2" / "no2_raw_coarse_2026-12-31.tif").touch()
+        assert [d.id for d in asyncio.run(list_datasets()) if "latest" in d.id] == ["no2_latest"]
+    finally:
+        for f in home.glob("*.csv"):
+            f.unlink()
+        latest_days.forget()

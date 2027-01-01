@@ -424,6 +424,7 @@ export default function MapInner({
   }, [activeLayers.downscaled, geoTiffData, mapInstance, selectedPollutant]);
 
   // The stations' own readings of the day, as numbered circles above every layer
+  const [noReadings, setNoReadings] = useState(false);
   useEffect(() => {
     const google = (window as any).google;
     const limits = STATION_LIMITS[selectedPollutant.toLowerCase()];
@@ -434,6 +435,7 @@ export default function MapInner({
       .then((res) => (res.ok ? res.json() : []))
       .then((readings: StationReading[]) => {
         if (abort.signal.aborted) return;
+        setNoReadings(readings.length === 0);
         markers = readings.map((r) => {
           const marker = new google.maps.Marker({
             position: { lat: r.lat, lng: r.lon },
@@ -457,6 +459,7 @@ export default function MapInner({
       .catch(() => {}); // the map works without the circles
     return () => {
       abort.abort();
+      setNoReadings(false);
       markers.forEach((m) => m.setMap(null));
     };
   }, [mapInstance, selectedDate, selectedPollutant]);
@@ -720,6 +723,11 @@ export default function MapInner({
   return (
     <div className="relative w-full h-full bg-core">
       <div ref={mapContainerRef} className="w-full h-full" />
+      {noReadings && (
+        <p role="status" className="absolute bottom-8 left-4 max-w-[16rem] bg-panel/95 border border-line rounded-md px-2.5 py-1.5 text-[11px] text-zinc-300 shadow-xl max-xl:bottom-auto max-xl:top-[13.5rem]">
+          No CPCB station readings for this day yet. Pick an earlier day to see them as numbered circles.
+        </p>
+      )}
     </div>
   );
 }

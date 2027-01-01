@@ -331,7 +331,7 @@ export default function GlobePage() {
 
   return (
     <div className="flex h-full w-full overflow-hidden">
-      <div className="hidden md:flex h-full">
+      <div className="flex h-full">
         <Sidebar />
       </div>
 

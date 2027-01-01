@@ -309,7 +309,7 @@ export default function SourcePopup({
   return (
     <div
       id="source-popup-panel"
-      className="absolute right-4 top-16 z-40 w-[360px] max-h-[calc(100vh-96px)] overflow-y-auto
+      className="absolute right-4 top-16 z-40 w-[360px] max-h-[calc(100vh-96px)] max-xl:top-auto max-xl:bottom-4 max-xl:max-h-[55%] max-sm:left-2 max-sm:right-2 max-sm:bottom-2 max-sm:w-auto overflow-y-auto
         bg-core/98 border border-line rounded-xl shadow-2xl backdrop-blur-md
         flex flex-col text-xs text-zinc-200 animate-fade-in"
       style={{ scrollbarWidth: 'thin' }}

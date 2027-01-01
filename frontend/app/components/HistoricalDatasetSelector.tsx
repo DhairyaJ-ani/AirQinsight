@@ -18,6 +18,13 @@ import {
 } from 'lucide-react';
 import { HistoricalDatasetInfo, PollutantAvailability } from '@/lib/types';
 
+/** Days with a map: the NO₂ datasets without the 8-day sample, whose days are in the others already. */
+export function mapDays(datasets: HistoricalDatasetInfo[]): number {
+  return datasets
+    .filter((d) => d.pollutant === 'no2' && !d.id.includes('sample'))
+    .reduce((n, d) => n + Math.round((Date.parse(d.date_end) - Date.parse(d.date_start)) / 86_400_000) + 1, 0);
+}
+
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
 export default function HistoricalDatasetSelector() {
@@ -102,6 +109,8 @@ export default function HistoricalDatasetSelector() {
     fetchHistoricalData();
   }, []);
 
+  const dayCount = mapDays(datasets);
+
   const handleLaunchVisualization = (dsId: string, pol: string = 'no2') => {
     router.push(`/visualization?dataset=${encodeURIComponent(dsId)}&pollutant=${encodeURIComponent(pol)}`);
   };
@@ -114,10 +123,10 @@ export default function HistoricalDatasetSelector() {
           <Info className="h-5 w-5 text-blue-400 mt-0.5 shrink-0" />
           <div className="space-y-1 text-xs">
             <span className="font-semibold text-blue-300">
-              Multi-Pollutant Real Datasets Ready (Nov–Dec 2025 and Nov–Dec 2026)
+              Multi-Pollutant Real Datasets Ready (Nov–Dec 2025 and from Nov 2026)
             </span>
             <p className="text-zinc-300 leading-relaxed">
-              All 6 pollutants have real daily maps of the Mumbai study domain: 61 days in 2025 and 50 days in 2026.
+              All 6 pollutants have real daily maps of the Mumbai study domain: {dayCount} days, from 1 November to 31 December 2025 and from 1 November 2026 on.
               <strong className="text-amber-200"> NO₂</strong> is measured as tropospheric column density (µmol/m²) from Sentinel-5P TROPOMI.
               <strong className="text-emerald-200"> PM₂.₅, PM₁₀, SO₂, O₃, and CO</strong> are surface-level concentration analyses (µg/m³) from the Copernicus Atmosphere Monitoring Service (CAMS). Cloud-masked or missing observations are preserved as null.
             </p>
@@ -131,7 +140,7 @@ export default function HistoricalDatasetSelector() {
           <div className="flex items-center gap-2">
             <Database className="w-4 h-4 text-blue-400" />
             <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-200">
-              Bundled Multi-Pollutant Datasets (111 Days)
+              Multi-Pollutant Datasets ({dayCount} Days)
             </h2>
           </div>
           <button
@@ -240,7 +249,7 @@ export default function HistoricalDatasetSelector() {
             <Layers className="w-4 h-4 text-emerald-400" />
             <div>
               <h3 className="text-sm font-semibold text-zinc-100">
-                Multi-Pollutant Historical Coverage (Nov–Dec 2025 and 2026)
+                Multi-Pollutant Historical Coverage (Nov–Dec 2025 and from Nov 2026)
               </h3>
               <p className="text-xs text-zinc-400 mt-0.5">
                 Scientific audit of satellite and ground observations across all 6 tracked pollutants.
@@ -251,12 +260,12 @@ export default function HistoricalDatasetSelector() {
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
           {[
-            { key: 'no2', label: 'NO₂', status: 'available', desc: '111 TROPOMI rasters (µmol/m²)' },
-            { key: 'pm25', label: 'PM₂.₅', status: 'available', desc: '111 CAMS rasters (µg/m³)' },
-            { key: 'pm10', label: 'PM₁₀', status: 'available', desc: '111 CAMS rasters (µg/m³)' },
-            { key: 'so2', label: 'SO₂', status: 'available', desc: '111 CAMS rasters (µg/m³)' },
-            { key: 'co', label: 'CO', status: 'available', desc: '111 CAMS rasters (µg/m³)' },
-            { key: 'o3', label: 'O₃', status: 'available', desc: '111 CAMS rasters (µg/m³)' },
+            { key: 'no2', label: 'NO₂', status: 'available', desc: `${dayCount} TROPOMI rasters (µmol/m²)` },
+            { key: 'pm25', label: 'PM₂.₅', status: 'available', desc: `${dayCount} CAMS rasters (µg/m³)` },
+            { key: 'pm10', label: 'PM₁₀', status: 'available', desc: `${dayCount} CAMS rasters (µg/m³)` },
+            { key: 'so2', label: 'SO₂', status: 'available', desc: `${dayCount} CAMS rasters (µg/m³)` },
+            { key: 'co', label: 'CO', status: 'available', desc: `${dayCount} CAMS rasters (µg/m³)` },
+            { key: 'o3', label: 'O₃', status: 'available', desc: `${dayCount} CAMS rasters (µg/m³)` },
           ].map((item) => {
             const availInfo = pollutantsAvail[item.key];
             const isAvail = availInfo?.has_raster_data_nov_dec_2025 ?? (item.status === 'available');

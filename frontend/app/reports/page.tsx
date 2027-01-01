@@ -1,14 +1,30 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import Navbar from '../components/Navbar';
 import ReportGenerator from '../components/ReportGenerator';
 import { PRESET_REGIONS } from '@/lib/constants';
 
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+
 export default function ReportsPage() {
   const router = useRouter();
+  const [dates, setDates] = useState<string[]>([]);
+  const [date, setDate] = useState('');
+
+  // The stored days and the newest one, as on the map page
+  useEffect(() => {
+    fetch(`${API_BASE}/api/v1/downscale/dates`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!data?.dates?.length) return;
+        setDates(data.dates);
+        setDate(data.default_date);
+      })
+      .catch(() => {}); // the report then offers any day
+  }, []);
   return (
     <div className="flex flex-col h-screen w-full bg-core text-zinc-100 overflow-hidden">
       <Navbar />
@@ -32,7 +48,9 @@ export default function ReportsPage() {
             onClose={() => router.push('/')}
             locationName={PRESET_REGIONS[0].name}
             coords={PRESET_REGIONS[0].center}
-            selectedDate={new Date().toISOString().split('T')[0]}
+            availableDates={dates}
+            selectedDate={date || undefined}
+            onDateChange={setDate}
           />
         </div>
       </div>

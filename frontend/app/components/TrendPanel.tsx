@@ -117,7 +117,7 @@ export default function TrendPanel({
   );
 
   return (
-    <div className="absolute right-4 top-[4.25rem] bottom-4 w-96 max-w-[calc(100vw-2rem)] bg-panel/95 border border-line-strong rounded-lg shadow-2xl backdrop-blur-md flex flex-col z-30 select-none overflow-hidden text-xs">
+    <div className="absolute right-4 top-[4.25rem] bottom-4 w-96 max-xl:top-auto max-xl:h-[55%] max-sm:left-2 max-sm:right-2 max-sm:bottom-2 max-sm:w-auto bg-panel/95 border border-line-strong rounded-lg shadow-2xl backdrop-blur-md flex flex-col z-30 select-none overflow-hidden text-xs">
       {/* Header */}
       <div className="p-3.5 border-b border-line flex items-start justify-between bg-surface">
         <div>

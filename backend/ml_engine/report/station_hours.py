@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .station_check import MIN_HOURS, STATIONS_CSV, STUCK_DAYS, stored_day_mean
+from .station_check import MIN_HOURS, STATIONS_CSV, STUCK_DAYS, latest_dir, stored_day_mean
 
 STORE = STATIONS_CSV.with_name("station_hours_mumbai.npz")
 YEARS = (2025, 2026)
@@ -51,7 +51,18 @@ def build(cache: Path = Path("cache/hindcast/mumbai")) -> None:
 @functools.lru_cache(maxsize=1)
 def _store() -> tuple[list[int], list[str], dict[str, np.ndarray]]:
     with np.load(STORE) as z:
-        return z["stations"].tolist(), z["days"].tolist(), {k: np.where(z[k] < 0, np.nan, z[k] / 10) for k in ("no2", "pm25")}
+        ids, days, cubes = z["stations"].tolist(), z["days"].tolist(), {k: np.where(z[k] < 0, np.nan, z[k] / 10) for k in ("no2", "pm25")}
+    latest = latest_dir() / "stations.csv"
+    if latest.exists():  # the newest days: date, hour, sensor_id, no2, pm25; they only fill what the file above lacks
+        new = pd.read_csv(latest)
+        new = new[new["sensor_id"].isin(ids)]
+        more = sorted(set(new["date"]) - set(days))
+        days += more
+        at = new["sensor_id"].map(ids.index), new["date"].map({d: i for i, d in enumerate(days)}), new["hour"]
+        for k, old in cubes.items():
+            cubes[k] = np.concatenate([old, np.full((len(ids), len(more), 24), np.nan)], axis=1)
+            cubes[k][at] = np.where(np.isfinite(cubes[k][at]), cubes[k][at], new[k])
+    return ids, days, cubes
 
 
 @functools.lru_cache(maxsize=128)

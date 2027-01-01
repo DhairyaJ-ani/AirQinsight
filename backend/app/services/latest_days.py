@@ -3,6 +3,8 @@
 ``python -m app.services.latest_days`` fetches what is new and makes the maps (about 3 minutes); ``watch`` runs it in the
 background. Everything is stored in ``data/latest`` and ``outputs/runs/latest_*``; the bundled periods stay as they are.
 
+The CPCB stations of Mumbai come with them from OpenAQ (about 50 requests a run, whole days only).
+
 Earth Engine is asked once whether anything is new (1 request) and about 10 times when there is; at most ``MAX_RUNS_A_DAY``
 runs a day. A day is preliminary until the reprocessed satellite product (about 10 days late) and the ERA5-Land weather
 (about 6 days late) are out; until then it uses the near-real-time product and ECMWF forecast weather (Open-Meteo, no key),
@@ -31,6 +33,7 @@ import pandas as pd
 import xarray as xr
 
 from ml_engine.env import offline, setting
+from ml_engine.report.station_check import DAILY_CSVS, MIN_HOURS, STUCK_DAYS, latest_dir, stations
 
 log = logging.getLogger(__name__)
 
@@ -46,7 +49,7 @@ HOURS_BETWEEN = 3
 
 
 def home() -> Path:
-    return Path(os.environ.get("LATEST_DATA_DIR") or "data/latest")
+    return latest_dir()
 
 
 def _read(name: str) -> dict:
@@ -276,6 +279,52 @@ def update() -> bool:
     return True
 
 
+PARAMETERS = {"no2": 5, "pm25": 2}  # OpenAQ's numbers
+HIGHEST = {"no2": 500, "pm25": 900}  # ug/m3; more is a broken sensor
+
+
+def update_stations(client=None, today: str | None = None) -> None:
+    """Hourly NO2 and PM2.5 of Mumbai's stations for the whole days after the bundled ones: stations.csv, and daily NO2 in stations_no2_daily.csv"""
+    from ml_engine.forecasting.hindcast_data import CITY_BBOX
+    from ml_engine.ingestion.openaq import OpenAQClient, _fetch_hours_range
+
+    client = client or OpenAQClient()
+    path, day = home() / "stations.csv", pd.Timedelta(days=1)
+    today = today or datetime.now(IST).date().isoformat()  # not over yet: its average would be too early
+    old = pd.read_csv(path) if path.exists() else pd.DataFrame(columns=["date", "hour", "sensor_id", "no2", "pm25"])
+    bundled_end = pd.Timestamp(pd.read_csv(DAILY_CSVS[-1])["date"].max())
+    first = bundled_end + day if old.empty else max(bundled_end + day, pd.Timestamp(old["date"].max()) - 3 * day)  # late readings
+    start = str(first.date())
+    west, south, east, north = CITY_BBOX["mumbai"]
+    places = client.get("/locations", {"bbox": f"{west},{south},{east},{north}", "limit": 1000})["results"]
+    known, found = set(stations()["sensor_id"]), []
+    for place in places:
+        sensors = {k: [s["id"] for s in place["sensors"] if s["parameter"]["id"] == n] for k, n in PARAMETERS.items()}
+        owner = next((i for i in sensors["no2"] if i in known), None)
+        if owner is None or ((place.get("datetimeLast") or {}).get("local") or "")[:10] < start:
+            continue
+        for column, ids in sensors.items():
+            for sensor in [owner] if column == "no2" else ids[:1]:
+                h = _fetch_hours_range(client, sensor, str((first - day).date()), today).rename(columns={"no2": "value"})
+                h = h[(h["value"] > 0) & (h["value"] <= HIGHEST[column])].drop_duplicates("date").sort_values("date")
+                h = h[h.groupby((h["value"] != h["value"].shift()).cumsum())["value"].transform("size") < STUCK_DAYS]
+                found.append(pd.DataFrame({"date": h["date"].str[:10], "hour": h["date"].str[11:13].astype(int), "sensor_id": owner, "what": column, "value": h["value"]}))
+    if not found or not sum(map(len, found)):
+        return
+    new = pd.concat(found).pivot_table(index=["date", "hour", "sensor_id"], columns="what", values="value").reindex(columns=["no2", "pm25"]).reset_index()
+    new = new[(new["date"] >= start) & (new["date"] < today)]
+    both = pd.concat([f for f in (new, old) if len(f)]).drop_duplicates(["date", "hour", "sensor_id"]).sort_values(["date", "hour", "sensor_id"])
+    daily = both.dropna(subset="no2").groupby(["sensor_id", "date"])["no2"].agg(["mean", "size"]).reset_index()
+    daily = daily[daily["size"] >= MIN_HOURS].rename(columns={"mean": "no2"})[["sensor_id", "date", "no2"]].round(1)
+    _write_csv("stations_no2_daily.csv", daily)
+    _write_csv("stations.csv", both)
+
+
+def _write_csv(name: str, d: pd.DataFrame) -> None:
+    d.to_csv(home() / f"{name}.part", index=False)
+    os.replace(home() / f"{name}.part", home() / name)
+
+
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
@@ -376,9 +425,11 @@ def _started() -> None:
 def forget() -> None:
     """Drops what the app keeps in memory about the stored days."""
     from app.services import flight_service, map_picture, site_evidence, upload_data
+    from ml_engine.report import station_check, station_hours
 
     for cached in (site_evidence._days, site_evidence._mixing_height, upload_data.plume_day, upload_data.hourly_wind,
-                   flight_service.simulator_targets, map_picture.map_png):
+                   flight_service.simulator_targets, map_picture.map_png, station_check._stored, station_hours._store, station_hours._pair,
+                   station_hours.pm25_days, station_hours.seasons):
         cached.cache_clear()
 
 
@@ -387,8 +438,7 @@ def watch() -> None:
     seen, child = None, None
     while True:
         try:
-            path = home() / "days.json"
-            changed = path.stat().st_mtime if path.exists() else None
+            changed = [p.stat().st_mtime for n in ("days.json", "stations.csv") if (p := home() / n).exists()]
             if changed != seen:
                 seen = changed
                 forget()
@@ -423,6 +473,10 @@ def main() -> int:
         return 0
     try:
         _started()
+        try:  # on its own: the maps do not wait for a slow OpenAQ, nor the readings for Earth Engine
+            update_stations()
+        except Exception:
+            log.exception("No new station readings this time; the stored ones stay")
         log.info("New days stored" if update() else "Nothing new")
         return 0
     except Exception:

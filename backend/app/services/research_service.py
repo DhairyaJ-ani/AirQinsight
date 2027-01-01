@@ -171,7 +171,7 @@ def start(place: str, bbox: str, date: str) -> list[str]:
 
 README = """AirQ Insight, research data for {station} (CPCB sensor {sensor} on OpenAQ), made for {place}, {date}
 
-hourly.csv   November and December of 2025 and 2026, Indian time. Empty = no valid reading.
+hourly.csv   November and December of 2025 and 2026 and any newer days stored here, Indian time. Empty = no valid reading.
              no2_ugm3, pm25_ugm3: this station. *_others_ugm3: median of the other Mumbai stations in the same hour
              (at least {least} of them). Readings of a sensor stuck on one value are left out.
 days.csv     measured_ugm3: daily mean of the station. map_ugm3: our 250 m estimate at the same spot (not a measurement).

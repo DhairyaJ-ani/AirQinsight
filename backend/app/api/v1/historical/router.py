@@ -38,6 +38,8 @@ from pydantic import BaseModel
 
 from ml_engine.pollutant_config import POLLUTANTS, get_pollutant
 
+from app.services import latest_days
+
 log = logging.getLogger(__name__)
 
 router = APIRouter(tags=["historical"])
@@ -253,8 +255,20 @@ UNAVAILABLE_POLLUTANTS: dict[str, dict[str, str]] = {}
 
 
 
-def _get_dataset(dataset_id: str) -> dict[str, Any]:
+def _datasets() -> list[dict[str, Any]]:
+    """The bundled datasets and, per pollutant, the newer days this computer fetched (``latest_days``)."""
+    found = list(BUNDLED_DATASETS)
     for ds in BUNDLED_DATASETS:
+        folder = latest_days.home() / ds["pollutant"].upper()
+        if "50day_2026" in ds["id"] and (days := sorted(f.stem[-10:] for f in folder.glob("*.tif"))):
+            found.append({**ds, "id": ds["id"].replace("50day_2026", "latest"), "display_name": ds["display_name"].split("(")[0] + "(newest days)",
+                          "description": f"{len(days)} days from {days[0]} to {days[-1]}, added by the app itself. The newest ones are preliminary until the final data is out.",
+                          "date_start": days[0], "date_end": days[-1], "data_dirs": [str(folder)], "manifest_csv": None})
+    return found
+
+
+def _get_dataset(dataset_id: str) -> dict[str, Any]:
+    for ds in _datasets():
         if ds["id"] == dataset_id:
             return ds
     raise HTTPException(status_code=404, detail=f"Dataset '{dataset_id}' not found.")
@@ -380,7 +394,7 @@ class RasterGrid(BaseModel):
 )
 async def list_datasets() -> list[DatasetInfo]:
     result = []
-    for ds in BUNDLED_DATASETS:
+    for ds in _datasets():
         try:
             _resolve_dir(ds)
         except HTTPException:
@@ -415,7 +429,7 @@ async def pollutant_availability() -> dict:
     for pol, cfg in POLLUTANTS.items():
         has_data = any(
             ds["pollutant"] == pol
-            for ds in BUNDLED_DATASETS
+            for ds in _datasets()
             if _find_dir(*ds["data_dirs"]) is not None
         )
         entry: dict[str, Any] = {
@@ -430,7 +444,7 @@ async def pollutant_availability() -> dict:
             entry["acquisition_script"] = UNAVAILABLE_POLLUTANTS[pol]["acquisition_script"]
         elif has_data:
             entry["dataset_ids"] = [
-                ds["id"] for ds in BUNDLED_DATASETS if ds["pollutant"] == pol
+                ds["id"] for ds in _datasets() if ds["pollutant"] == pol
             ]
         available[pol] = entry
     return available
