@@ -2,7 +2,9 @@
 
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { useAuth } from '@/lib/auth-context';
+import { type Audience, useAudience } from '@/lib/audience';
 import Navbar from '../components/Navbar';
+import AudiencePicker from '../components/AudiencePicker';
 import ChatWindow from './_components/ChatWindow';
 import RequestForm from './_components/RequestForm';
 import SuggestedPrompts from './_components/SuggestedPrompts';
@@ -19,6 +21,7 @@ export interface ChatMessage {
   executedTools?: string[];
   artifacts?: Array<{
     focus?: string;
+    audience?: string;
     type: string;
     url?: string;
     data?: any;
@@ -35,6 +38,7 @@ export interface ChatMessage {
   autonomousTriggers?: string[];
   riskLevel?: string | null;
   language?: string;
+  suggestions?: Array<{ label: string; query: string }>;
 }
 
 export interface FormData {
@@ -51,6 +55,7 @@ export interface FormData {
 
 export default function ChatbotPage() {
   const { session } = useAuth();
+  const [audience, setAudience] = useAudience();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [sessionId, setSessionId] = useState<string>('');
   const [isLoading, setIsLoading] = useState(false);
@@ -95,6 +100,7 @@ export default function ChatbotPage() {
         const body: Record<string, unknown> = {
           message: text,
           session_id: sessionId,
+          audience,
         };
 
         if (formData) {
@@ -118,6 +124,7 @@ export default function ChatbotPage() {
         const data = await res.json();
 
         if (data.session_id) setSessionId(data.session_id);
+        if (data.audience) setAudience(data.audience as Audience); // "I am a researcher", or the role on a form
 
         const assistantMsg: ChatMessage = {
           id: crypto.randomUUID(),
@@ -134,6 +141,7 @@ export default function ChatbotPage() {
           autonomousTriggers: data.autonomous_triggers,
           riskLevel: data.risk_level,
           language: data.language,
+          suggestions: data.suggestions,
         };
 
         setMessages((prev) =>
@@ -154,7 +162,7 @@ export default function ChatbotPage() {
         setIsLoading(false);
       }
     },
-    [sessionId, authHeaders]
+    [sessionId, authHeaders, audience, setAudience]
   );
 
   const handleFormSubmit = useCallback(
@@ -204,6 +212,7 @@ export default function ChatbotPage() {
         const formData = new FormData();
         formData.append('file', file);
         if (sessionId) formData.append('session_id', sessionId);
+        formData.append('audience', audience);
 
         const headers: Record<string, string> = {};
         if (session?.access_token) headers['Authorization'] = `Bearer ${session.access_token}`;
@@ -218,6 +227,7 @@ export default function ChatbotPage() {
 
         const data = await res.json();
         if (data.session_id) setSessionId(data.session_id);
+        if (data.audience) setAudience(data.audience as Audience); // "I am a researcher", or the role on a form
 
         const assistantMsg: ChatMessage = {
           id: crypto.randomUUID(),
@@ -234,6 +244,7 @@ export default function ChatbotPage() {
           autonomousTriggers: data.autonomous_triggers,
           riskLevel: data.risk_level,
           language: data.language,
+          suggestions: data.suggestions,
         };
 
         setMessages((prev) =>
@@ -254,7 +265,7 @@ export default function ChatbotPage() {
         setIsLoading(false);
       }
     },
-    [sessionId, session]
+    [sessionId, session, audience, setAudience]
   );
 
   const handleLoadServerForm = useCallback(async () => {
@@ -285,7 +296,7 @@ export default function ChatbotPage() {
       }
 
       const res = await fetch(
-        `${API_BASE}/api/v1/agent/load-server-form?session_id=${encodeURIComponent(sessionId)}`,
+        `${API_BASE}/api/v1/agent/load-server-form?session_id=${encodeURIComponent(sessionId)}&audience=${audience}`,
         {
           method: 'POST',
           headers,
@@ -327,7 +338,7 @@ export default function ChatbotPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [sessionId, session]);
+  }, [sessionId, session, audience]);
 
   const handleStartAnalysis = useCallback(() => {
     setHasStarted(true);
@@ -364,8 +375,8 @@ export default function ChatbotPage() {
             </h1>
 
             <p className="text-fg-muted text-sm sm:text-base mb-10 max-w-lg mx-auto leading-relaxed">
-              AI-powered satellite NO₂ analysis for researchers and government agencies.
-              Downscale maps, forecast trends, generate reports, and identify pollution hotspots.
+              Name a place and a day in Mumbai. You get what was measured, which places to check,
+              and a report for officers or researchers.
             </p>
 
             {/* Action buttons */}
@@ -384,7 +395,7 @@ export default function ChatbotPage() {
                 className="flex items-center gap-2.5 px-5 py-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 font-semibold text-sm transition-all"
               >
                 <FileText className="w-4 h-4" />
-                Attach NO₂ Request Form
+                Try a Sample Form
               </button>
 
               <button
@@ -392,7 +403,7 @@ export default function ChatbotPage() {
                 className="flex items-center gap-2.5 px-5 py-3 rounded-xl border border-line-strong bg-surface hover:bg-raised hover:border-line-strong text-zinc-300 font-semibold text-sm transition-all"
               >
                 <Upload className="w-4 h-4 text-blue-400" />
-                Browse File
+                Upload a Form
               </button>
 
               <button
@@ -400,7 +411,7 @@ export default function ChatbotPage() {
                 className="flex items-center gap-2.5 px-5 py-3 rounded-xl border border-line-strong bg-surface hover:bg-raised hover:border-line-strong text-zinc-300 font-semibold text-sm transition-all"
               >
                 <FileText className="w-4 h-4" />
-                Use Request Form
+                Fill in a Form
               </button>
 
               <input
@@ -419,13 +430,17 @@ export default function ChatbotPage() {
               />
             </div>
 
+            <div className="flex justify-center mb-6">
+              <AudiencePicker />
+            </div>
+
             {/* Suggested prompts */}
             <SuggestedPrompts onSelect={(text) => { setHasStarted(true); sendMessage(text); }} />
 
             {/* Trust badge */}
             <div className="mt-10 flex items-center justify-center gap-2 text-xs text-fg-subtle">
               <Shield className="w-3.5 h-3.5" />
-              <span>Government-grade environmental analysis • Session data not stored</span>
+              <span>Uses stored satellite maps and CPCB station readings, and says when it does not know</span>
             </div>
           </div>
         </div>
@@ -451,6 +466,9 @@ export default function ChatbotPage() {
 
         {/* Main chat area */}
         <div className="flex-1 min-w-0 flex flex-col">
+          <div className="shrink-0 px-4 py-1.5 border-b border-line">
+            <AudiencePicker />
+          </div>
           <ChatWindow
             messages={messages}
             isLoading={isLoading}

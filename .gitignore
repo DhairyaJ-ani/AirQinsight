@@ -50,3 +50,11 @@ dist/
 build/
 
 backend/data/latest/
+
+# Team notes, kept on this computer only
+/.claude/
+/CALL_SCRIPT.md
+/HANDOFF.md
+/NEXT_PROMPT.md
+/PILOT_KIT.md
+/RESEARCHER_TEST.md

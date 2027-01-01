@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   devIndicators: false,
+  output: process.env.NEXT_OUTPUT === 'standalone' ? 'standalone' : undefined, // set in frontend/Dockerfile
   headers: async () => [{
     source: '/:path*',
     headers: [

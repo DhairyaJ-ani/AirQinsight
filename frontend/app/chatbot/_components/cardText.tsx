@@ -7,11 +7,14 @@ export const CardLanguage = createContext<string>('en');
 
 // English label: [Hindi, Marathi]
 const TEXT: Record<string, [string, string]> = {
+  'Download as Research Paper (PDF)': ['शोधपत्र के रूप में डाउनलोड करें (PDF)', 'शोधनिबंध स्वरूपात डाउनलोड करा (PDF)'],
+  'Download Note for File (PDF)': ['फ़ाइल नोट डाउनलोड करें (PDF)', 'फाइल टीप डाउनलोड करा (PDF)'],
   'Mission Status': ['स्थिति', 'स्थिती'],
   '🔴 CRITICAL': ['🔴 गंभीर', '🔴 गंभीर'],
   '🟠 HIGH': ['🟠 उच्च', '🟠 उच्च'],
   '🟡 MODERATE': ['🟡 मध्यम', '🟡 मध्यम'],
   '🟢 LOW': ['🟢 कम', '🟢 कमी'],
+  '⚪ NOT CONFIRMED': ['⚪ पुष्टि नहीं', '⚪ खात्री नाही'],
   HAZARDOUS: ['खतरनाक', 'धोकादायक'],
   INVESTIGATION: ['जाँच ज़रूरी', 'तपासणी आवश्यक'],
   ADVISORY: ['सलाह', 'सूचना'],

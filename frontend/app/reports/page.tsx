@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import Navbar from '../components/Navbar';
 import ReportGenerator from '../components/ReportGenerator';
@@ -20,7 +21,8 @@ export default function ReportsPage() {
             </span>
           </h1>
           <p className="text-xs sm:text-sm text-zinc-400 mt-1">
-            Generate and inspect comprehensive multi-lingual satellite air quality audits, weather-adjusted trends, drone haze observations, and what-if simulation dossiers.
+            Generate and inspect comprehensive multi-lingual satellite air quality audits, weather-adjusted trends, drone haze observations, and what-if simulation dossiers.{' '}
+            <Link href="/accuracy" className="text-blue-400 underline">How accurate is the map?</Link>
           </p>
         </div>
 

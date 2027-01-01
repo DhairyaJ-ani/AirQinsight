@@ -78,6 +78,8 @@ interface Cesium3DViewerProps {
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 const MUMBAI_COORD = { lat: 19.0760, lon: 72.8777 };
+// Example base of the flight plans (HOME in backend/ml_engine/report/flightplan.py), outside the no-drone zone of the airport
+const HANGAR = { lat: 19.2183, lon: 72.9781 };
 
 // Coordinated Drone Swarm Definitions
 const INITIAL_DRONES: DroneState[] = [
@@ -510,8 +512,8 @@ export default function Cesium3DViewer({ onCoordsChange }: Cesium3DViewerProps) 
 
         // 4. HANGAR BASE MARKER
         viewer.entities.add({
-          name: 'AirQ Swarm Operations Base (BKC)',
-          position: Cesium.Cartesian3.fromDegrees(MUMBAI_COORD.lon, MUMBAI_COORD.lat, 20),
+          name: 'Example drone base (Thane)',
+          position: Cesium.Cartesian3.fromDegrees(HANGAR.lon, HANGAR.lat, 20),
           point: {
             pixelSize: 14,
             color: Cesium.Color.fromCssColorString('#06b6d4'),
@@ -786,7 +788,7 @@ export default function Cesium3DViewer({ onCoordsChange }: Cesium3DViewerProps) 
 
           // B. Hangar Screen Position (Direct DOM Transform)
           if (hangarPinRef.current) {
-            const hangarWorld = Cesium.Cartesian3.fromDegrees(MUMBAI_COORD.lon, MUMBAI_COORD.lat, 20);
+            const hangarWorld = Cesium.Cartesian3.fromDegrees(HANGAR.lon, HANGAR.lat, 20);
             const toHangar = Cesium.Cartesian3.subtract(hangarWorld, cam.positionWC, scratchVec3);
             if (Cesium.Cartesian3.dot(cam.directionWC, toHangar) > 0) {
               const sPos = Cesium.SceneTransforms.worldToWindowCoordinates(currentScene, hangarWorld, scratchVec);
@@ -1208,7 +1210,7 @@ export default function Cesium3DViewer({ onCoordsChange }: Cesium3DViewerProps) 
         {/* Hangar Base Pill Marker */}
         <div
           ref={hangarPinRef}
-          onClick={() => flyToLocation(MUMBAI_COORD.lon, MUMBAI_COORD.lat, 1100, -28, 5)}
+          onClick={() => flyToLocation(HANGAR.lon, HANGAR.lat, 1100, -28, 5)}
           className="absolute top-0 left-0 opacity-0 pointer-events-none cursor-pointer flex items-center gap-1.5 px-3 py-1 rounded-full bg-core/90 border border-cyan-400/50 backdrop-blur-md shadow-xl shadow-cyan-950/40 hover:scale-105 transition-all select-none will-change-transform"
         >
           <span className="relative flex h-2 w-2">
@@ -1216,7 +1218,7 @@ export default function Cesium3DViewer({ onCoordsChange }: Cesium3DViewerProps) 
             <span className="relative inline-flex rounded-full h-2 w-2 bg-cyan-500" />
           </span>
           <span className="text-xs font-semibold text-fg tracking-wide">AirQ Hangar</span>
-          <span className="text-[10px] font-mono font-bold text-cyan-400 bg-cyan-500/15 px-1.5 py-0.5 rounded">BKC</span>
+          <span className="text-[10px] font-mono font-bold text-cyan-400 bg-cyan-500/15 px-1.5 py-0.5 rounded">Example</span>
         </div>
 
         {/* 3D Drone Badges (Moving smoothly with the drones in real-time) */}
@@ -1342,11 +1344,11 @@ export default function Cesium3DViewer({ onCoordsChange }: Cesium3DViewerProps) 
             Overview
           </button>
           <button
-            onClick={() => flyToLocation(MUMBAI_COORD.lon, MUMBAI_COORD.lat, 1100, -28, 5)}
+            onClick={() => flyToLocation(HANGAR.lon, HANGAR.lat, 1100, -28, 5)}
             className="px-2 py-1 rounded text-xs font-medium text-cyan-300 hover:text-cyan-200 hover:bg-cyan-500/10 transition-colors flex items-center gap-1"
           >
             <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />
-            Hangar (BKC)
+            Hangar (example)
           </button>
           <button
             onClick={() => flyToLocation(72.9275, 19.0225, 1400, -28, 15)}

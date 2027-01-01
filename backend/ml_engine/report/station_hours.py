@@ -8,12 +8,13 @@
 from __future__ import annotations
 
 import functools
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-from .station_check import MIN_HOURS, STATIONS_CSV, STUCK_DAYS
+from .station_check import MIN_HOURS, STATIONS_CSV, STUCK_DAYS, stored_day_mean
 
 STORE = STATIONS_CSV.with_name("station_hours_mumbai.npz")
 YEARS = (2025, 2026)
@@ -64,6 +65,43 @@ def _pair(sensor_id: int, pollutant: str) -> tuple[np.ndarray, np.ndarray] | Non
     city = np.full(enough.shape, np.nan)
     city[enough] = np.nanmedian(others[:, enough], axis=0)
     return cubes[pollutant][ids.index(sensor_id)], city
+
+
+@functools.lru_cache(maxsize=1)
+def pm25_days() -> pd.DataFrame:
+    """Daily mean PM2.5 of every station and day with at least ``MIN_HOURS`` hours: sensor_id, station, date, value"""
+    ids, days, cubes = _store()
+    names = pd.read_csv(STATIONS_CSV).set_index("sensor_id")["name"]
+    full = np.isfinite(cubes["pm25"]).sum(axis=2) >= MIN_HOURS
+    rows = [(ids[i], names[ids[i]], days[d], float(np.nanmean(cubes["pm25"][i, d]))) for i, d in zip(*np.nonzero(full))]
+    return pd.DataFrame(rows, columns=["sensor_id", "station", "date", "value"])
+
+
+def day_mean(sensor_id: int, date: str, pollutant: str = "no2") -> float | None:
+    """The average of one station day; for NO2 without the days of a stuck sensor."""
+    if pollutant == "no2":
+        return stored_day_mean(sensor_id, date)
+    d = pm25_days()
+    v = d.loc[(d["sensor_id"] == sensor_id) & (d["date"] == date), "value"]
+    return float(v.iloc[0]) if len(v) else None
+
+
+def trend(sensor_id: int, date: str, last: int = 14) -> dict:
+    """What one station measured: {"hours": 24 values of the day, Indian time, "days": [[date, average]] of the last days}; None = no reading."""
+    ids, days, cubes = _store()
+    if sensor_id not in ids or date not in days:
+        return {"hours": [], "days": []}
+    hours = cubes["no2"][ids.index(sensor_id), days.index(date)]
+    first = (datetime.fromisoformat(date) - timedelta(days=last - 1)).date().isoformat()
+    recent = [(d, day_mean(sensor_id, d)) for d in days if first <= d <= date]
+    return {"hours": [None if np.isnan(h) else round(float(h)) for h in hours], "days": [[d, None if v is None else round(v)] for d, v in recent]}
+
+
+def readings_of(date: str, pollutant: str = "no2") -> list[dict]:
+    """Every Mumbai station that measured that day: {"station", "lat", "lon", "value"}, for the circles on the map."""
+    s = pd.read_csv(STATIONS_CSV)
+    found = [(r, day_mean(int(r.sensor_id), date, pollutant)) for r in s[s["sensor_id"].isin(_store()[0])].itertuples()]
+    return [{"station": r.name.split(",")[0], "lat": float(r.lat), "lon": float(r.lon), "value": round(v)} for r, v in found if v is not None]
 
 
 def peak_of_day(sensor_id: int, date: str) -> dict | None:

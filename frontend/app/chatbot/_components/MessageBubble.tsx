@@ -172,6 +172,7 @@ function Bubble({ message }: MessageBubbleProps) {
                 bbox={reportArtifact?.bbox}
                 data={reportArtifact?.data}
                 focus={reportArtifact?.focus}
+                audience={reportArtifact?.audience}
               />
             );
           }
@@ -256,6 +257,7 @@ function renderMarkdown(md: string): string {
     // Bullet lists
     .replace(/^[•\-\*] (.+)$/gm, '<li>$1</li>')
     // Links
+    .replace(/\]\(\/api\//g, `](${API_BASE}/api/`) // downloads are on the backend, not on this site
     .replace(/\[([^\]]+)\]\(((?:https?:\/\/|\/(?!\/))[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer" class="text-blue-400 underline hover:text-blue-300">$1</a>')
     // Line breaks
     .replace(/\n\n/g, '</p><p>')

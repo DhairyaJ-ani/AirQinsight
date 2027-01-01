@@ -13,6 +13,7 @@ class ReportRequest(BaseModel):
     city: Optional[str] = None  # a known city name overrides bbox (shared, cached city areas)
     # "upload": report on end_date of the uploaded daily data (backend/data/test_data), the data the map shows
     data_source: Optional[Literal["upload"]] = None
+    audience: Literal["general", "researcher", "officer"] = "general"  # a paper (English only) or a note for the file
     focus: Optional[Literal["drone", "sources", "case"]] = None  # a case file for one neighbourhood, only where a drone was needed that day, or only what adds NO2
 
 

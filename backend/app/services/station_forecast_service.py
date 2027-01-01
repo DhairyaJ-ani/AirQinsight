@@ -178,7 +178,7 @@ def forecast_text(bbox: tuple[float, float, float, float], now: datetime, pollut
                           f"• {clock(near['latest_reading'])}: {current:.0f} µg/m³ (latest reading, {age} h old)"]), "unknown"
     ahead = [i for i, h in enumerate(near["station"]["horizons"]) if datetime.fromisoformat(h["valid_at"]) > now]
     if not ahead:
-        raise LookupError("The latest CPCB readings are too old for a live forecast.")
+        raise LookupError(f"The latest CPCB readings are from {clock(near['latest_reading'])}, {age} h ago. That is too old for a live forecast.")
     values = [mean([s["horizons"][i]["value"] for s in stations]) for i in ahead]
     times = [near["station"]["horizons"][i] for i in ahead]
     lines = [f"{NAMES[pollutant]} forecast ({near['model']} on CPCB readings), {where}:",

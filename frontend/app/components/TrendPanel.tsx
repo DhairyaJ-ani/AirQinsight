@@ -94,6 +94,28 @@ export default function TrendPanel({
     }
   };
 
+  // Ground level (station, then our estimate) comes before the satellite column, which cannot be compared with a limit
+  const sourcesSection = (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-1.5 font-semibold text-zinc-200">
+          <Factory className="w-3.5 h-3.5 text-rose-400" />
+          <span>What Adds NO₂ Here</span>
+        </div>
+        <span className="text-[10px] font-mono text-zinc-400">15KM RADIUS</span>
+      </div>
+
+      <SourceContributions
+        lat={data.coordinates[0]}
+        lon={data.coordinates[1]}
+        date={selectedDate}
+        pollutant={polKey}
+        sources={data.sources}
+        summary={data.summary}
+      />
+    </div>
+  );
+
   return (
     <div className="absolute right-4 top-[4.25rem] bottom-4 w-96 max-w-[calc(100vw-2rem)] bg-panel/95 border border-line-strong rounded-lg shadow-2xl backdrop-blur-md flex flex-col z-30 select-none overflow-hidden text-xs">
       {/* Header */}
@@ -139,6 +161,8 @@ export default function TrendPanel({
       {/* Main Content Area */}
       <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
         <LiveStationCheck lat={data.coordinates[0]} lon={data.coordinates[1]} pollutant={polKey} name={data.locationName} />
+
+        {isColumn && sourcesSection}
 
         {/* Real-time Concentration & Hazard Badge */}
         <div className="p-3 rounded-md bg-surface border border-line">
@@ -252,36 +276,16 @@ export default function TrendPanel({
           </div>
         </div>}
 
-        {/* Point-Source Attribution Section */}
-        <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5 font-semibold text-zinc-200">
-              <Factory className="w-3.5 h-3.5 text-rose-400" />
-              <span>What Adds NO₂ Here</span>
-            </div>
-            <span className="text-[10px] font-mono text-zinc-400">15KM RADIUS</span>
-          </div>
+        {!isColumn && sourcesSection}
 
-          <SourceContributions
-            lat={data.coordinates[0]}
-            lon={data.coordinates[1]}
-            date={selectedDate}
-            pollutant={polKey}
-            sources={data.sources}
-            summary={data.summary}
-          />
-        </div>
-
-        {/* Regulatory Compliance Verdict */}
-        {hasData && <div className="p-2.5 rounded bg-surface border border-line flex items-center justify-between text-[11px]">
+        {/* Regulatory Compliance Verdict (for the NO₂ column, SourceContributions judges it from the station) */}
+        {hasData && !isColumn && <div className="p-2.5 rounded bg-surface border border-line flex items-center justify-between text-[11px]">
           <div className="flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-emerald-400" />
             <div>
               <div className="font-medium text-zinc-200">Regulatory Audit Status</div>
               <div className="text-[10px] text-zinc-400">
-                {isColumn
-                  ? 'Satellite column (not directly compared to surface NAAQS standard)'
-                  : data.regulatoryCompliance === 'COMPLIANT'
+                {data.regulatoryCompliance === 'COMPLIANT'
                   ? 'Below the national limit on the map; check a station'
                   : data.regulatoryCompliance === 'EXCEEDANCE_WARNING'
                   ? `Exceeds 24-hr NAAQS guideline for ${polName}`
@@ -291,16 +295,14 @@ export default function TrendPanel({
           </div>
           <span
             className={`font-mono text-[10px] font-bold px-1.5 py-0.5 rounded ${
-              isColumn
-                ? 'bg-zinc-500/20 text-zinc-300'
-                : data.regulatoryCompliance === 'COMPLIANT'
+              data.regulatoryCompliance === 'COMPLIANT'
                 ? 'bg-emerald-500/20 text-emerald-400'
                 : data.regulatoryCompliance === 'EXCEEDANCE_WARNING'
                 ? 'bg-amber-500/20 text-amber-400'
                 : 'bg-red-500/20 text-red-400'
             }`}
           >
-            {isColumn ? 'NOT ASSESSED' : data.regulatoryCompliance}
+            {data.regulatoryCompliance}
           </span>
         </div>}
       </div>

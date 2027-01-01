@@ -462,6 +462,16 @@ def build_pdf(facts: dict, lang: str, narrative: dict | None, language_fallback:
 
     doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=1.8 * cm, rightMargin=1.8 * cm, topMargin=1.6 * cm,
                             bottomMargin=2.0 * cm, title=f"NO2 report {facts['area']['name']} {facts['date']}")
+    if facts.get("audience") == "researcher":
+        from .audience import build_paper
+        return build_paper(facts)
+    if facts.get("audience") == "officer":
+        from .audience import officer_story
+        story = officer_story(facts, lang, st, page_w)
+        if language_fallback:
+            story.append(Paragraph(tx.T["en"]["lang_fallback"], st["small"]))
+        doc.build(story, onFirstPage=on_page, onLaterPages=on_page)
+        return buf.getvalue()
     flights = facts.get("drone_lines")  # a report about drone flights or sources only, not about the whole area
     story = [Paragraph(tx.FOCUS_TITLE[facts["focus"]][lang] if flights else L["title"], st["title"]), Paragraph(L["subtitle"], st["subtitle"]), Spacer(1, 8)]
 
@@ -506,6 +516,13 @@ def build_pdf(facts: dict, lang: str, narrative: dict | None, language_fallback:
     story += [Paragraph(L["h_summary"], st["h2"]),
               Paragraph(_ai_text(ai["executive_summary"]) if "executive_summary" in ai else tx.summary_text(facts, lang), st["body"])]
 
+    story += [Paragraph(L["h_risk"], st["h2"]),
+              Paragraph(_ai_text(ai["risk_context"]) if "risk_context" in ai else tx.risk_text(facts, lang), st["body"])]
+    recos = [_ai_text(r) for r in ai["recommendations"]] if "recommendations" in ai else tx.recommendations(facts, lang)
+    story += [Paragraph(L["h_reco"], st["h2"]),
+              ListFlowable([ListItem(Paragraph(r, st["body"]), leftIndent=12) for r in recos], bulletType="bullet",
+                           start="•", leftIndent=12)]
+
     diff = lambda v, s: f"{'+' if v > s else ''}{(v - s) / s * 100:.0f}%"  # noqa: E731
     rows = [[L["metric"], L["current"], L["standard"], L["difference"]],
             [L["row_mean"], f"{cur['mean']:.0f} {tx.UG}", f"{NAAQS_24H:.0f} (CPCB 24 h)", diff(cur["mean"], NAAQS_24H)],
@@ -528,22 +545,6 @@ def build_pdf(facts: dict, lang: str, narrative: dict | None, language_fallback:
                                   for i in (1, 2, 3, 4)]))
     story += [Spacer(1, 6), band_tbl]
 
-    col = facts.get("column")
-    if col:
-        def both(v):  # µmol/m² and mol/m² (satellite unit) side by side
-            if v is None:
-                return "—", "—"
-            mant, exp = f"{v * 1e-6:.2e}".split("e")
-            return f"{v:.1f}", f"{mant} × 10<super>{int(exp)}</super>"
-        rows = [[L["metric"], "µmol/m²", "mol/m²"]]
-        for key, value in (("col_obs", col["observed_mean"]), ("col_max", col["observed_max"]),
-                           ("col_filled", col["filled_mean"])):
-            rows.append([L[key], *both(value)])
-        rows.append([L["col_cloud"], f"{col['cloud_share'] * 100:.0f}%", "—"])
-        story += [KeepTogether([Paragraph(L["h_column"], st["h2"]),
-                                _table(rows, st, [page_w * 0.52, page_w * 0.2, page_w * 0.28]),
-                                Spacer(1, 3), Paragraph(L["col_note"], st["small"])])]
-
     try:
         grid = facts["grid"]
         img_buf = map_image(facts["surface_map"], facts["hotspots"], grid, water=facts.get("water_mask"))
@@ -563,9 +564,7 @@ def build_pdf(facts: dict, lang: str, narrative: dict | None, language_fallback:
         log.exception("Map figure failed")
         story += [Paragraph(L["h_map"], st["h2"]), Paragraph(L["no_map"], st["body"])]
 
-    story += _driver_section(facts.get("drivers"), lang, st, page_w)
     story += _anomaly_section(facts, lang, st, page_w)
-    story += _haze_section(facts, lang, st, page_w)
 
     story += [Paragraph(L["h_exposure"], st["h2"])]
     story += [Paragraph(tx.population_text(facts, lang), st["body"])] if pop else [Paragraph(L["no_population"], st["body"])]
@@ -592,15 +591,26 @@ def build_pdf(facts: dict, lang: str, narrative: dict | None, language_fallback:
                   Spacer(1, 4)]
     story += [Paragraph(" ".join(tx.trend_texts(facts, lang)), st["body"])]
 
-    story += [Paragraph(L["h_risk"], st["h2"]),
-              Paragraph(_ai_text(ai["risk_context"]) if "risk_context" in ai else tx.risk_text(facts, lang), st["body"])]
-    recos = [_ai_text(r) for r in ai["recommendations"]] if "recommendations" in ai else tx.recommendations(facts, lang)
-    story += [Paragraph(L["h_reco"], st["h2"]),
-              ListFlowable([ListItem(Paragraph(r, st["body"]), leftIndent=12) for r in recos], bulletType="bullet",
-                           start="•", leftIndent=12)]
-
     story += _flight_plan_sections(facts, lang, st, page_w)
 
+    col = facts.get("column")
+    if col:
+        def both(v):  # µmol/m² and mol/m² (satellite unit) side by side
+            if v is None:
+                return "—", "—"
+            mant, exp = f"{v * 1e-6:.2e}".split("e")
+            return f"{v:.1f}", f"{mant} × 10<super>{int(exp)}</super>"
+        rows = [[L["metric"], "µmol/m²", "mol/m²"]]
+        for key, value in (("col_obs", col["observed_mean"]), ("col_max", col["observed_max"]),
+                           ("col_filled", col["filled_mean"])):
+            rows.append([L[key], *both(value)])
+        rows.append([L["col_cloud"], f"{col['cloud_share'] * 100:.0f}%", "—"])
+        story += [KeepTogether([Paragraph(L["h_column"], st["h2"]),
+                                _table(rows, st, [page_w * 0.52, page_w * 0.2, page_w * 0.28]),
+                                Spacer(1, 3), Paragraph(L["col_note"], st["small"])])]
+
+    story += _driver_section(facts.get("drivers"), lang, st, page_w)
+    story += _haze_section(facts, lang, st, page_w)
     story += [Paragraph(L["h_method"], st["h2"]), Paragraph(tx.method_text(facts, lang), st["small"]), Spacer(1, 4),
               Paragraph(L["narrative_ai"] if narrative else L["narrative_template"], st["small"])]
     if language_fallback:

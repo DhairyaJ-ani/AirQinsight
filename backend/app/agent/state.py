@@ -124,7 +124,7 @@ class EnsembleConfidenceResult(TypedDict, total=False):
 
 class MissionBrief(TypedDict, total=False):
     """Unified output of the Mission Controller — the final intelligence product."""
-    risk_level: Literal["low", "moderate", "high", "critical"]
+    risk_level: Literal["low", "moderate", "high", "critical", "unknown"]
     status_label: str
     headline: str                             # one-line summary
     situation: str                            # detailed situation report
@@ -166,9 +166,14 @@ class AgentState(TypedDict, total=False):
     # ── Extracted / validated parameters ───────────────────────────────────
     organization: str
     role: str
+    audience: str                        # who reads the answer: general | researcher | officer
     location: str
     bbox: str                             # "west,south,east,north"
     observation_date: str                 # YYYY-MM-DD
+    place_assumed: bool                   # no place was named: Mumbai is used
+    last_query: str                       # the question before, with its follow-up words filled in
+    last_places: list[str]                # the last two neighbourhoods named, for "which of the two is worse"
+    last_cut: str                         # the last what-if, as "cut traffic by {percent}%"
     date_assumed: bool                    # no day was named: the latest clear stored day is used
     date_moved: bool                      # no map of the named day: ``observation_date`` is the stored day used instead
     forecast_duration: int                # hours (3 | 6 | 12 | 24)

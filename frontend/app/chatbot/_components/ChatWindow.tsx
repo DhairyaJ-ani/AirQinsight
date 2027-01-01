@@ -196,6 +196,21 @@ export default function ChatWindow({
         {messages.map((msg) => (
           <MessageBubble key={msg.id} message={msg} />
         ))}
+        {!isLoading && (messages.at(-1)?.suggestions?.length ?? 0) > 0 && (
+          <div className="flex flex-wrap gap-2 pl-11 pb-3" aria-label="Suggested next questions">
+            {messages.at(-1)!.suggestions!.map((s) => (
+              <button
+                key={s.query}
+                type="button"
+                title={s.query}
+                onClick={() => onSendMessage(s.query)}
+                className="px-3 py-1.5 rounded-full border border-blue-500/30 bg-blue-500/10 text-xs font-medium text-blue-300 hover:bg-blue-500/20 transition-colors"
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Input area */}
@@ -225,7 +240,7 @@ export default function ChatWindow({
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="Ask about air quality, request a map, forecast, or report..."
+              placeholder='Name a place and a day, e.g. "Build a case for Andheri on 23 Nov 2025"'
               rows={1}
               disabled={isLoading}
               className="block w-full resize-none rounded-xl bg-surface border border-line-strong focus:border-blue-500/50 focus:ring-1 focus:ring-blue-500/20 px-4 py-2.5 text-sm text-fg placeholder:text-fg-subtle outline-none transition-all disabled:opacity-50"

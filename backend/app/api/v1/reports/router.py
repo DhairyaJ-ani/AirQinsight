@@ -43,6 +43,7 @@ async def generate_report(
         city=body.city,
         data_source=body.data_source,
         focus=body.focus,
+        audience=body.audience,
     )
 
 

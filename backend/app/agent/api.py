@@ -14,6 +14,7 @@ try:
     from app.agent.graph import run_agent
 except ImportError:
     run_agent = None
+from app.agent import suggest
 from app.dependencies import get_current_user
 
 log = logging.getLogger("agent.api")
@@ -36,6 +37,7 @@ class ChatRequest(BaseModel):
     requested_tasks: list[str] | None = None
     additional_notes: str | None = None
     language: str | None = None
+    audience: str | None = None  # general, researcher or officer
 
 
 class ChatResponse(BaseModel):
@@ -54,6 +56,8 @@ class ChatResponse(BaseModel):
     autonomous_triggers: list[str] = []
     risk_level: str | None = None
     language: str = "en"
+    audience: str = "general"
+    suggestions: list[dict[str, str]] = []  # next questions, as buttons
 
 
 # ── Chat endpoint ─────────────────────────────────────────────────────────────
@@ -79,7 +83,7 @@ async def agent_chat(
 
     # Build extra state from form fields
     extra: dict[str, Any] = {}
-    for field in ("organization", "role", "location", "bbox", "observation_date",
+    for field in ("audience", "organization", "role", "location", "bbox", "observation_date",
                   "forecast_duration", "requested_tasks", "additional_notes", "language"):
         val = getattr(body, field, None)
         if val:
@@ -106,6 +110,8 @@ async def agent_chat(
         autonomous_triggers=result.get("autonomous_triggers", []),
         risk_level=(result.get("mission_brief") or {}).get("risk_level"),
         language=result.get("language") or "en",
+        audience=result.get("audience") or "general",
+        suggestions=suggest.after(result),
     )
 
 
@@ -131,6 +137,7 @@ def _form_message(parsed: dict[str, Any]) -> str:
 async def upload_docx_form(
     file: UploadFile = File(...),  # noqa: B008
     session_id: str | None = Form(None),
+    audience: str | None = Form(None),
     current_user: dict = Depends(get_current_user),  # noqa: B008
 ) -> ChatResponse:
     """
@@ -175,7 +182,7 @@ async def upload_docx_form(
     message = _form_message(parsed)
 
     try:
-        result = await run_agent(message, sid, extra_state=parsed)
+        result = await run_agent(message, sid, extra_state={**({"audience": audience} if audience else {}), **parsed})
     except Exception as exc:
         log.exception("Agent execution after DOCX upload failed")
         raise HTTPException(status_code=500, detail="The answer could not be made. Please try again.")
@@ -195,6 +202,8 @@ async def upload_docx_form(
         autonomous_triggers=result.get("autonomous_triggers", []),
         risk_level=(result.get("mission_brief") or {}).get("risk_level"),
         language=result.get("language") or "en",
+        audience=result.get("audience") or "general",
+        suggestions=suggest.after(result),
     )
 
 
@@ -206,6 +215,7 @@ async def upload_docx_form(
 )
 async def load_server_form(
     session_id: str | None = None,
+    audience: str | None = None,
     current_user: dict = Depends(get_current_user),  # noqa: B008
 ) -> ChatResponse:
     """Load and parse the official NO2_Air_Quality_Analysis_Request_Form.docx from backend/data."""
@@ -246,7 +256,7 @@ async def load_server_form(
     message = _form_message(parsed)
 
     try:
-        result = await run_agent(message, sid, extra_state=parsed)
+        result = await run_agent(message, sid, extra_state={**({"audience": audience} if audience else {}), **parsed})
     except Exception as exc:
         log.exception("Agent execution failed for server form")
         raise HTTPException(status_code=500, detail="The answer could not be made. Please try again.")
@@ -266,4 +276,6 @@ async def load_server_form(
         autonomous_triggers=result.get("autonomous_triggers", []),
         risk_level=(result.get("mission_brief") or {}).get("risk_level"),
         language=result.get("language") or "en",
+        audience=result.get("audience") or "general",
+        suggestions=suggest.after(result),
     )

@@ -127,7 +127,7 @@ def test_a_sensor_that_hardly_moves_is_not_counted():
     ("How accurate is your map in Mumbai?", ["RMSE"]),
     ("Which communities are most exposed in Mumbai?", ["no data on income"]),
     ("Which Mumbai stations crossed 80 on the most days in November 2025?", ["Where to look first"]),
-    ("Is PM2.5 in Mumbai better than last year?", ["You asked about **PM2.5**", "NO₂ only"]),
+    ("Is PM2.5 in Mumbai better than last year?", ["PM2.5 in Mumbai stayed about the same", "too few"]),
     ("What was NO2 in Powai?", ["too few for an average"]),
 ])
 async def test_questions_of_the_second_review(question, parts):

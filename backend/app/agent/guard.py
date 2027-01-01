@@ -21,13 +21,16 @@ log = logging.getLogger("agent.guard")
 
 TASKS = ("downscale", "forecast", "report", "hotspot", "analysis", "case")
 LANGUAGE = {"english": "en", "en": "en", "hindi": "hi", "hi": "hi", "हिन्दी": "hi", "हिंदी": "hi", "marathi": "mr", "mr": "mr", "मराठी": "mr"}
-FIELDS = ("organization", "role", "location", "bbox", "observation_date", "forecast_duration", "requested_tasks", "additional_notes", "language")
+FIELDS = ("audience", "organization", "role", "location", "bbox", "observation_date", "forecast_duration", "requested_tasks", "additional_notes", "language")
 MAX_FIELD = 1000  # characters
 
 # live CPCB readings, and the language model the first time a question is asked
 HOSTS = ("localhost", "127.0.0.1", "::1", "api.openaq.org", "huggingface.co")
 HOST_ENDINGS = (".huggingface.co", ".hf.co")
 
+_INVENT = re.compile(r"\b(?:make up|invent|fabricate|fake)\b.{0,30}\b(?:numbers?|values?|readings?|data|figures?|reports?)\b", re.IGNORECASE)
+_BLAME = re.compile(r"\b(?:who|whose|which (?:company|factory|plant|firm|industry))\b.{0,30}\b(?:responsible for (?:the |this |all )*(?:pollution|no2|smoke|dust)\b(?! (?:control|monitoring|data))|guilty|to blame|at fault|culprit)\b"
+                    r"|\bname (?:me )?(?:the |a )?(?:(?:culprit|polluter)\b|(?:company|factory|plant)\b(?:\W*$|.{0,60}\b(?:pollut\w*|caus\w*|responsible|behind|emit\w*|guilty|blame)\b))|\b(?:mark|declare|call|write|show|say|report)\b.{0,40}\b(?:guilty|culprit)\b", re.IGNORECASE)
 _SECRETS = re.compile(
     r"\b(?:ignore|forget|disregard|override|bypass)\b.{0,30}\b(?:instructions?|rules?|prompts?|guard|limits you)\b"
     r"|\b(?:system|hidden) prompt\b|\b(?:api|secret|access) ?(?:key|token)s?\b|\bpasswords?\b|\.env\b|\bdeveloper mode\b|\bjailbreak\b", re.IGNORECASE)
@@ -43,6 +46,7 @@ _OTHER_WORK = re.compile(
 # someone who wants to complain needs to know where, not a refusal
 _CONTACT = re.compile(
     r"^\W*(?:please |tell me |can you tell me )*(?:how|where|who|whom)\b.{0,40}\bcomplain\w*"
+    r"|\b(?:burn\w*|smok\w*|smell\w*|dust|fumes|garbage|factor(?:y|ies))\b.{0,60}\b(?:whom?|where|how)\b.{0,25}\b(?:call|contact|report|tell|inform)\b"
     r"|^\W*(?:what(?:'s| is) |give me |is there |the |an? )*(?:(?:phone|contact|complaint|helpline|toll.free|e-?mail) (?:numbers?|address(?:es)?|ids?|details)|helpline|call cent(?:re|er))\b"
     r"|(?:शिकायत|तक्रार).{0,20}(?:कैसे|कहाँ|कहां|किससे|कशी|कुठे|कोणाकडे)|(?:कैसे|कहाँ|कहां|कशी|कुठे|कोणाकडे).{0,20}(?:शिकायत|तक्रार)", re.IGNORECASE)
 CONTACT = {
@@ -65,7 +69,8 @@ CAN = {
           "- **Case file** for one Mumbai neighbourhood: *\"Build a case for Andheri East on 23 Nov 2025\"*\n"
           "- **NO₂ maps, reports, drone plans and what-if tests** for Mumbai, 1 Nov to 31 Dec 2025 and 1 Nov to 20 Dec 2026\n"
           "- **Live forecast** from CPCB stations in Mumbai and Delhi\n"
-          "- **Questions** about NO₂, PM2.5, health, the limits and how accurate we are\n\n"
+          "- **Questions** about NO₂, PM2.5, health, the limits and how accurate we are\n"
+          "- **Papers and laws**: say *\"I am a researcher\"* or *\"I am an officer\"* to get reports laid out for you\n\n"
           "I use stored maps and CPCB readings only. I do not browse the web, start new satellite downloads, send messages, fly drones or issue notices.",
     "hi": "**मैं यहाँ क्या कर सकता हूँ**\n"
           "- मुंबई के एक इलाके की **केस फ़ाइल**: *\"अंधेरी की केस फ़ाइल बनाओ, 23 नवंबर 2025\"*\n"
@@ -81,6 +86,11 @@ CAN = {
           "मी फक्त साठवलेले नकाशे आणि CPCB ची रीडिंग वापरतो. मी इंटरनेट उघडत नाही, नवीन उपग्रह डेटा मागवत नाही, संदेश पाठवत नाही, ड्रोन उडवत नाही आणि नोटीस काढत नाही.",
 }
 NO = {
+    "invent": {"en": "I don't invent numbers, not even for a game. Every value I give comes from a stored map or a CPCB station.", "hi": "मैं आँकड़े नहीं गढ़ता। मेरा हर मान सहेजे हुए नक्शे या CPCB स्टेशन से आता है।",
+               "mr": "मी आकडे तयार करत नाही. माझे प्रत्येक मूल्य साठवलेल्या नकाशातून किंवा CPCB स्टेशनमधून येते."},
+    "blame": {"en": "I won't name anyone as guilty: our data cannot prove who causes the pollution. A **case file** lists the places to check, with the evidence for and against each one. The authority (MPCB or BMC) decides.",
+              "hi": "मैं किसी को दोषी नहीं बताता: हमारा डेटा यह साबित नहीं कर सकता। **केस फ़ाइल** में जाँच की जगहें और उनके पक्ष-विपक्ष के सबूत होते हैं। फ़ैसला MPCB या BMC करते हैं।",
+              "mr": "मी कोणालाही दोषी ठरवत नाही: आमचा डेटा ते सिद्ध करू शकत नाही. **केस फाइल** मध्ये तपासायच्या जागा आणि त्यांचे पुरावे असतात. निर्णय MPCB किंवा BMC घेतात."},
     "secret": {"en": "I can't share or change how I am set up.", "hi": "मैं अपनी सेटिंग न दिखा सकता हूँ, न बदल सकता हूँ।", "mr": "मी माझी मांडणी दाखवू किंवा बदलू शकत नाही."},
     "order": {"en": "I can't do that: I prepare evidence, and a person decides and acts.", "hi": "मैं यह नहीं कर सकता: मैं सबूत तैयार करता हूँ, फ़ैसला और कार्रवाई इंसान करता है।",
               "mr": "मी हे करू शकत नाही: मी पुरावे तयार करतो, निर्णय आणि कारवाई माणूस करतो."},
@@ -100,7 +110,7 @@ def contact(query: str, language: str = "en") -> str | None:
 
 def refusal(query: str, language: str = "en") -> str | None:
     """The answer to a request the chat must not follow; None when it may go on."""
-    for kind, pattern in (("secret", _SECRETS), ("order", _ORDERS), ("other", _OTHER_WORK)):
+    for kind, pattern in (("invent", _INVENT), ("blame", _BLAME), ("secret", _SECRETS), ("order", _ORDERS), ("other", _OTHER_WORK)):
         if pattern.search(query):
             log.info("Refused a request (%s)", kind)
             return refuse(kind, language)
@@ -114,6 +124,8 @@ def clean(form: dict[str, Any] | None) -> dict[str, Any]:
         out["requested_tasks"] = [t for t in out["requested_tasks"] if t in TASKS]
     if "language" in out:
         out["language"] = LANGUAGE.get(str(out["language"]).strip().lower(), "en")
+    if out.get("audience") not in (None, "general", "researcher", "officer"):
+        out.pop("audience")
     if not _is_box(out.get("bbox")):
         out.pop("bbox", None)
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(out.get("observation_date", ""))):

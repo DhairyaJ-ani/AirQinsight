@@ -75,3 +75,9 @@ def test_latest_days_join_the_calendar(home):
     _days(home, d2026_12_31=("NRTI", "forecast"))
     assert upload_data.available_dates()[-1] == upload_data.default_date() == "2026-12-31"
     assert upload_data.dataset_id("no2", "2026-12-31") == "no2_latest" and upload_data.dataset_id("no2", "2026-12-19") == "no2_50day_2026"
+
+
+def test_a_day_after_the_scored_periods_uses_the_newest_score():
+    from ml_engine.report import accuracy
+
+    assert accuracy.score_of("2027-01-01") == accuracy.score_of("2026-12-20") != accuracy.score_of("2025-12-20")

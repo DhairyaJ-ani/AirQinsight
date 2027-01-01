@@ -68,6 +68,12 @@ def measured(date: str, bbox: tuple[float, float, float, float]) -> list[tuple[s
     return sorted(((n, v) for n, v in found if v is not None), key=lambda f: -f[1])
 
 
+def city(station: str) -> str:
+    """"Kopripada-Vashi" -> "Navi Mumbai": the city in the full name of a station."""
+    full = next((n for n in stations()["name"] if n.split(",")[0] == station), "")
+    return full.partition(", ")[2].split(" - ")[0]
+
+
 def near_place(name: str, lat: float, lon: float, km: float) -> list[dict]:
     """Every station within ``km`` of a place or named after it, nearest first (two stations of one place can disagree)."""
     s = stations()

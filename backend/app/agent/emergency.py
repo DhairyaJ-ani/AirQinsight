@@ -29,11 +29,17 @@ _GENERAL = re.compile(
 
 ANSWER = {
     "en": "**Call 108 now (free ambulance) or go to the nearest hospital.** Do not wait for air-quality information.\n\n"
-          "While you wait: sit the person upright, keep them calm, and help them use their own inhaler if they have one.",
+          "- **Smell of gas or thick smoke:** first get everyone out into fresh air, if you can do it safely.\n"
+          "- **Awake but short of breath:** sit them upright, keep them calm, and help them use their own inhaler if they have one.\n"
+          "- **Fainted or not responding:** do not sit them up. If they breathe normally, lay them on their side. If not, tell 108 at once and follow their instructions.",
     "hi": "**अभी 108 पर कॉल करें (मुफ़्त एम्बुलेंस) या सबसे पास के अस्पताल जाएँ।** हवा की जानकारी का इंतज़ार न करें।\n\n"
-          "तब तक: व्यक्ति को सीधा बैठाएँ, शांत रखें, और अपना इनहेलर हो तो लेने में मदद करें।",
+          "- **गैस की गंध या घना धुआँ:** सुरक्षित हो तो पहले सबको खुली हवा में ले जाएँ।\n"
+          "- **होश में हैं पर साँस फूल रही है:** सीधा बैठाएँ, शांत रखें, और अपना इनहेलर हो तो लेने में मदद करें।\n"
+          "- **बेहोश हैं या जवाब नहीं दे रहे:** उन्हें बैठाएँ नहीं। साँस सामान्य हो तो करवट से लिटाएँ। न हो तो तुरंत 108 को बताएँ और उनके निर्देश मानें।",
     "mr": "**आत्ताच 108 वर कॉल करा (मोफत रुग्णवाहिका) किंवा जवळच्या रुग्णालयात जा.** हवेच्या माहितीची वाट पाहू नका.\n\n"
-          "तोपर्यंत: व्यक्तीला सरळ बसवा, शांत ठेवा, आणि स्वतःचा इनहेलर असल्यास घेण्यास मदत करा.",
+          "- **गॅसचा वास किंवा दाट धूर:** सुरक्षित असेल तर आधी सर्वांना मोकळ्या हवेत न्या.\n"
+          "- **शुद्धीवर आहेत पण दम लागतो:** सरळ बसवा, शांत ठेवा, आणि स्वतःचा इनहेलर असल्यास घेण्यास मदत करा.\n"
+          "- **बेशुद्ध आहेत किंवा प्रतिसाद देत नाहीत:** त्यांना बसवू नका. श्वास नीट असेल तर कुशीवर झोपवा. नसेल तर लगेच 108 ला सांगा आणि त्यांच्या सूचना पाळा.",
 }
 
 

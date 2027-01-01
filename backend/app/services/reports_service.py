@@ -40,9 +40,10 @@ def _upload_area(data_source: Optional[str], bbox: str, city: Optional[str]) -> 
     return area if upload_data.covers(area) else None
 
 
-def _filename(region_name: str, date: str, language: str) -> str:
+def _filename(region_name: str, date: str, language: str, audience: str = "general") -> str:
     slug = re.sub(r"[^A-Za-z0-9]+", "_", region_name).strip("_")[:40] or "area"
-    return f"no2_report_{slug}_{date}_{language}.pdf"
+    kind = {"researcher": "paper", "officer": "file_note"}.get(audience, "report")
+    return f"no2_{kind}_{slug}_{date}_{language}.pdf"
 
 
 async def _call_engine(fn, bbox: str, city: Optional[str], **kwargs):
@@ -107,18 +108,23 @@ def sources_brief(bbox: str, date: str, language: str) -> list[str]:
     """What adds NO2, as markdown lines in ``language``: the published city shares, then the day's 250 m hotspots with what moves each."""
     from app.agent import indic
     from app.agent.understanding import ANSWERS
+
+    shares = indic.ANSWERS.get(language, ANSWERS)["faq:shares"].split("\n\n")[:-1]  # the last paragraph points to the map
+    return [*(line for part in shares for line in part.split("\n")), *hotspot_lines(bbox, date, language)]
+
+
+def hotspot_lines(bbox: str, date: str, language: str) -> list[str]:
+    """The day's highest 250 m cells with what moves each; empty without a stored map."""
     from app.services import site_evidence
     from app.services.simulator_service import _find_run
     from ml_engine.report.texts import SOURCES_HOTSPOTS
     from ml_engine.xai.surface_shap import explain_hotspots
 
-    shares = indic.ANSWERS.get(language, ANSWERS)["faq:shares"].split("\n\n")[:-1]  # the last paragraph points to the map
-    lines = [line for part in shares for line in part.split("\n")]
     try:
         explained = explain_hotspots(*_find_run(date, tuple(_parse_bbox(bbox))), area=tuple(_parse_bbox(bbox)))
     except LookupError:
-        return lines
-    lines.append(SOURCES_HOTSPOTS[language].format(base=explained["base_value"]))
+        return []
+    lines = [SOURCES_HOTSPOTS[language].format(base=explained["base_value"])]
     for h in explained["hotspots"]:
         moved = ", ".join(f"{r['label']} {r['ugm3']:+.1f}" for r in site_evidence.driver_rows(h["drivers"], language))
         lines.append(f"- {h['near']} ({h['lat']:.3f}°N, {h['lon']:.3f}°E): **{h['value']:.0f} µg/m³**. {moved}")
@@ -157,6 +163,7 @@ async def generate_report(
     city: Optional[str] = None,
     data_source: Optional[str] = None,
     focus: Optional[str] = None,
+    audience: str = "general",
 ) -> StreamingResponse:
     """
     Generate the area NO2 report as a PDF.
@@ -177,7 +184,10 @@ async def generate_report(
         use_ai: Whether to try the Gemini narrative.
         city: Optional known city name; overrides bbox.
         focus: "drone" for a report on where a drone was needed that day, "sources" for one on what adds NO2, "case" for a neighbourhood's case file (the general report when the day has no stored map).
+        audience: "researcher" for a paper in English, "officer" for a note for the file with the law.
     """
+    if audience == "researcher":
+        language = "en"  # papers are in English, the evidence lines too
     brief = await asyncio.to_thread(_drone_mission, region_name, bbox, end_date[:10], language) if focus == "drone" else None
     if focus == "sources":
         brief = await asyncio.to_thread(_sources_focus, bbox, end_date[:10], language)
@@ -190,7 +200,7 @@ async def generate_report(
         try:
             pdf_bytes, meta = await asyncio.to_thread(
                 generate_upload_report, upload_data.period_dir(end_date[:10]), end_date[:10], region_name, language, use_ai,
-                settings.EE_PROJECT, settings.GEMINI_API_KEY, area, brief)
+                settings.EE_PROJECT, settings.GEMINI_API_KEY, area, brief, audience)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc))
         except Exception as exc:  # e.g. no uploaded files
@@ -199,7 +209,7 @@ async def generate_report(
     else:
         pdf_bytes, meta = await _call_engine(
             build_report, bbox, city, date=end_date[:10], area_name=region_name, language=language, use_ai=use_ai,
-            gemini_api_key=settings.GEMINI_API_KEY, drone=brief,
+            gemini_api_key=settings.GEMINI_API_KEY, drone=brief, audience=audience,
         )
 
     await log_activity(
@@ -214,7 +224,7 @@ async def generate_report(
         io.BytesIO(pdf_bytes),
         media_type="application/pdf",
         headers={
-            "Content-Disposition": f'attachment; filename="{_filename(region_name, meta["date"], meta["language"])}"',
+            "Content-Disposition": f'attachment; filename="{_filename(region_name, meta["date"], meta["language"], audience)}"',
             "X-Report-Status": meta["status"],
             "X-Report-Narrative": meta["narrative"],
             "X-Report-Language": meta["language"],

@@ -26,12 +26,13 @@ Edges:
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Any
 
 from langgraph.graph import END, StateGraph
 
-from app.agent import guard, indic
+from app.agent import audience, guard, indic
 from app.agent.memory import session_store
 from app.agent.mission_controller import mission_controller
 from app.agent.parser import CONVERSATIONAL, parse_intent
@@ -312,10 +313,19 @@ async def run_agent(user_query: str, session_id: str, extra_state: dict[str, Any
     # Override with any extra state (e.g. from form submission or docx)
     if extra_state:
         initial_state.update(guard.clean(extra_state))
+    who = audience.said(user_query) or (extra_state and audience.of_role(extra_state.get("role"))) or initial_state.get("audience") or "general"
+    initial_state["audience"] = who
 
     graph = get_graph()
     with guard.inside():
         final_state = await graph.ainvoke(initial_state)
+
+    if who != "general" and final_state.get("intent") not in CONVERSATIONAL and final_state.get("artifacts"):
+        final_state["artifacts"] = [{**a, "audience": who} for a in final_state["artifacts"]]
+        final_state["response"] = f"{final_state['response']}\n\n{audience.tail(who, final_state.get('language', 'en'))}"
+        if who == "researcher" and (day := (final_state.get("observation_date") or "")[:10]) and final_state.get("bbox") \
+                and (start := await asyncio.to_thread(audience.research, final_state.get("location", ""), final_state["bbox"], day, final_state.get("language", "en"))):
+            final_state["response"] += f"\n\n{start}"
 
     for field in ("response", "follow_up_question"):
         if isinstance(final_state.get(field), str):
@@ -329,8 +339,8 @@ async def run_agent(user_query: str, session_id: str, extra_state: dict[str, Any
 
     # Persist extracted fields for next turn
     persistent_keys = [
-        "organization", "role", "location", "bbox", "observation_date",
-        "forecast_duration", "language", "intent",
+        "audience", "organization", "role", "location", "bbox", "observation_date",
+        "forecast_duration", "language", "intent", "last_query", "last_cut", "last_places",
     ]
     persist = {k: final_state[k] for k in persistent_keys if final_state.get(k)}
     if persist.get("intent") in CONVERSATIONAL:

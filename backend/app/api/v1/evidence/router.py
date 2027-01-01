@@ -1,14 +1,16 @@
 """Everything needed to check the NO2 map from outside: scores, station pairs, and a map file with its error."""
 
 import io
+import re
+from typing import Literal
 
 import numpy as np
 import rasterio
 import xarray as xr
 from fastapi import APIRouter, HTTPException, Response
 
-from app.services import map_picture, upload_data
-from ml_engine.report import accuracy
+from app.services import map_picture, research_service, upload_data
+from ml_engine.report import accuracy, station_hours
 from ml_engine.service import _files_run_dir
 
 router = APIRouter()
@@ -26,10 +28,25 @@ def get_stations() -> list[dict]:
     return accuracy.record().to_dict("records")
 
 
+@router.get("/readings", summary="What every Mumbai station measured on one day (24-hour average, ug/m3)", tags=["evidence"])
+def get_readings(date: str, pollutant: Literal["no2", "pm25"] = "no2") -> list[dict]:
+    return station_hours.readings_of(date, pollutant)
+
+
 @router.get("/csv", summary="Every station day: CPCB value, map value, error, sources and model run", tags=["evidence"])
 def get_csv() -> Response:
     return Response(accuracy.PAIRS_CSV.read_bytes(), media_type="text/csv",
                     headers={"Content-Disposition": f"attachment; filename={accuracy.PAIRS_CSV.name}"})
+
+
+@router.get("/research", summary="Hourly readings, daily wind and nearby sites of one Mumbai neighbourhood's station (ZIP of CSV files)", tags=["evidence"])
+def get_research(place: str, date: str) -> Response:
+    try:
+        content, station = research_service.data_file(place, date)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail="No station data for this place and day") from exc
+    name = re.sub(r"[^A-Za-z0-9]+", "_", f"airq_{station}_{date}")
+    return Response(content, media_type="application/zip", headers={"Content-Disposition": f"attachment; filename={name}.zip"})
 
 
 @router.get("/map", summary="Picture of a stored day's ground-level NO2 with the CPCB readings on top", tags=["evidence"])
@@ -53,7 +70,7 @@ def get_geotiff(date: str) -> Response:
     if y[0] < y[-1]:
         values, y = values[::-1], y[::-1]
     dx, dy = float(x[1] - x[0]), float(y[0] - y[1])
-    error = next(s["rmse"] for s in accuracy.scores() if s["period"].endswith(date[:4]))
+    error = accuracy.score_of(date)["rmse"]
     buffer = io.BytesIO()
     with rasterio.open(buffer, "w", driver="GTiff", dtype="float32", count=2, height=values.shape[0], width=values.shape[1],
                        crs="EPSG:4326", nodata=np.nan, compress="deflate",

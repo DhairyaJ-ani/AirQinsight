@@ -69,14 +69,16 @@ EXAMPLES: dict[str, list[str]] = {
         "who is the prime minister", "translate this sentence", "book a flight", "what is the time",
         "tell me something funny", "who won the world cup", "write an essay about a famous author", "who is this actor",
         "how do I cook rice", "solve this maths problem", "fix my computer",
-        "who is this famous person", "sing me a song", "what is two plus two", "best restaurants nearby", "book me a cab",
+        "who is this famous person", "sing me a song", "what is two plus two", "best restaurants nearby", "who will win the ipl", "which day of the week was it", "book me a cab",
         "tell me about a celebrity", "latest news", "play music",
     ],
-    "faq:no2": ["what is no2", "what is nitrogen dioxide", "tell me about nitrogen dioxide gas", "where does no2 come from in general"],
+    "faq:about": ["who made this", "why does this project matter", "what is airq insight", "what problem does this solve", "which sustainable development goals does this support", "which sdgs does this project support", "un sdg goals",
+                  "who is this for", "how is this different from other air quality apps", "what is the social impact of this project"],
+    "faq:no2": ["what is no2", "what is nitrogen dioxide", "difference between no2 and nox", "tell me about nitrogen dioxide gas", "where does no2 come from in general"],
     "faq:health": [
         "is no2 harmful", "what does no2 do to your health", "health effects of nitrogen dioxide",
         "who is most at risk from air pollution", "does no2 cause asthma", "can pollution damage the lungs",
-        "is chest pain a symptom of pollution exposure", "does pollution cause breathing trouble",
+        "is chest pain a symptom of pollution exposure", "does pollution cause breathing trouble", "my eyes are burning, is it the pollution", "is the smog giving me a headache",
     ],
     "faq:protect": ["how can I protect myself from pollution", "should I wear a mask", "tips to reduce exposure to bad air"],
     "faq:limits": [
@@ -95,7 +97,7 @@ EXAMPLES: dict[str, list[str]] = {
         "can I trust differences between neighbourhoods",
         "how reliable are these numbers",
         "what is the error of the model against ground stations",
-        "how was the model validated", "what is the rmse and correlation with cpcb stations", "how good is the satellite map",
+        "how was the model validated", "what is the rmse and correlation with cpcb stations", "how good is the satellite map", "is the map proof that my area is safe",
     ],
     "faq:papers": [
         "which published papers is this based on",
@@ -104,6 +106,7 @@ EXAMPLES: dict[str, list[str]] = {
         "references for the method",
         "where does the data come from",
     ],
+    "faq:grap": ["what is GRAP", "what is banned under GRAP stage 4", "is the graded response action plan active"],
     "faq:years": [
         "is the air better than last year", "compare 2025 and 2026 in the city", "did no2 go up or down since last year",
         "has pollution in the city improved over the years",
@@ -112,8 +115,18 @@ EXAMPLES: dict[str, list[str]] = {
         "which communities are most exposed", "where are the most exposed people in the city", "which neighbourhoods suffer the most from no2",
         "who breathes the worst air in the city", "which vulnerable groups live in polluted areas",
     ],
+    "faq:rank": [
+        "which is the cleanest neighbourhood in the city", "which part of the city has the best air", "safest area to live in the city",
+        "where is the cleanest air in the city",
+    ],
+    "faq:rain": ["does rain reduce pollution", "is the air cleaner in the monsoon", "does rain wash no2 out of the air"],
+    "faq:night": [
+        "why is the pollution worse at night", "why is the air bad in the evening", "why is pollution higher in winter",
+        "at what time of day is pollution highest",
+    ],
     "faq:unknown": [
         "how many people died from pollution in the city", "how many asthma deaths did no2 cause", "how many children got sick from the air",
+        "how many people died because of no2 in the city", "prove that this company is guilty", "prove that the power plant is guilty", "is this factory breaking the law",
         "how many years of life are lost to pollution in the city", "which company broke the law",
     ],
     "faq:csv": [
@@ -153,7 +166,7 @@ EXAMPLES: dict[str, list[str]] = {
     ],
 }
 
-ALSO_ABOUT_A_PLACE = {"faq:accuracy", "faq:papers", "faq:csv", "faq:priority", "faq:personal", "faq:wards", "faq:measures", "faq:years", "faq:unknown", "faq:exposed"}  # "which wards of Mumbai first?"
+ALSO_ABOUT_A_PLACE = {"faq:rain", "faq:rank", "faq:night", "faq:accuracy", "faq:papers", "faq:csv", "faq:priority", "faq:personal", "faq:wards", "faq:measures", "faq:years", "faq:unknown", "faq:exposed"}  # "which wards of Mumbai first?"
 
 # Wordings the multilingual model does not match to the English examples well enough
 INDIC_EXAMPLES: dict[str, list[str]] = {
@@ -178,10 +191,20 @@ ANSWERS: dict[str, str] = {
         "Source: [NEERI and IIT Bombay for MPCB](https://www.mpcb.gov.in/sites/default/files/inline-files/Final_SA%20%26%20EI%20Report_Mumbai.pdf), final report, December 2023, Tables 3.36 and 5.5. It covers Mumbai city only. **Our correction:** the study's total leaves out aircraft, and its aircraft table swaps international and domestic flights. We counted them again with the [Airports Authority of India's flight numbers](https://www.aai.aero/sites/default/files/traffic-news/Mar2K19Annex2.pdf), about 5,800 kg a day, so these shares differ a little from the printed ones (power plant 34.8%, vehicles 28.2%).\n\n"
         "For one place, pin it on the map: the panel shows what moves NO₂ in that 250 m cell."
     ),
+    "faq:about": (
+        "**AirQ Insight turns satellite maps and station readings into evidence that a person can act on.**\n\n"
+        "**The problem:** most places have no air monitor. Of the 25 Mumbai neighbourhoods I know, 9 have no CPCB station within 2 km. An officer still has to decide where to look first.\n\n"
+        "**What is different:** other tools mostly show how bad the air is. I put together a case file for one place and day: what was measured, which sites to check, what speaks against them, "
+        "what a cut would change, and a note that an officer can sign. I also say when I do not know.\n\n"
+        "**UN goals:** [11.6](https://sdgs.un.org/goals/goal11), cleaner air in cities, and [3.9](https://sdgs.un.org/goals/goal3), fewer illnesses and deaths from polluted air.\n\n"
+        "**Not proven yet:** no office uses it so far, so I cannot claim that it has improved the air or anyone's health.\n\n"
+        "Made by team Poyon Oil from Maharashtra for Hack for Social Cause, VBYLD 2027."
+    ),
     "faq:no2": (
         "**Nitrogen dioxide (NO₂)** is a reddish-brown gas made mostly when fuel is burned: vehicles, power plants, "
         "factories and diesel generators. It lasts only a few hours in the air, so it stays close to its source, which "
-        "makes it a good sign of traffic and industrial pollution.\n\nAsk *\"stats for Mumbai on 23 Nov 2025\"* to see real values."
+        "makes it a good sign of traffic and industrial pollution.\n\n**NOₓ** is NO₂ together with nitric oxide (NO). Engines and chimneys emit mostly NO, which turns into NO₂ in the air. "
+        "So emissions are counted as NOₓ, while the health limits are for NO₂.\n\nAsk *\"stats for Mumbai on 23 Nov 2025\"* to see real values."
     ),
     "faq:health": (
         "NO₂ irritates the airways. High levels can cause coughing and trigger **asthma** attacks, and long exposure is "
@@ -202,7 +225,7 @@ ANSWERS: dict[str, str] = {
         "1. **Satellite:** Sentinel-5P measures NO₂ in the whole air column, in cells of several kilometres.\n"
         "2. **Cloud gaps:** hidden cells are filled with an estimate.\n"
         "3. **Downscaling:** a machine-learning model adds weather, roads, buildings, night lights and power plants to "
-        "estimate ground-level NO₂ on a finer grid, adjusted to CPCB stations.\n"
+        "estimate ground-level NO₂ on a grid of about 250 m, adjusted to CPCB stations.\n"
         "4. **Forecast:** Mumbai and Delhi have live forecasts from station readings; past days use a wind-drift model.\n\n"
         "The maps are **model estimates**, not measurements at every street."
     ),
@@ -220,6 +243,17 @@ ANSWERS: dict[str, str] = {
         "**Data sources**\n- Satellite NO₂: Copernicus Sentinel-5P TROPOMI, product `COPERNICUS/S5P/OFFL/L3_NO2` (Google Earth Engine).\n"
         "- Station readings: CPCB and state boards, through OpenAQ.\n- Weather: ERA5-Land (ECMWF / Copernicus).\n- Other pollutants: CAMS, through Open-Meteo.\n\n"
         "**This tool itself has no published paper.** Sources, licences and how to cite it are in `DATASET_CARD.md`."
+    ),
+    "faq:grap": (
+        "**GRAP's fixed stages 1 to 4 belong to Delhi and the area around it.** The Commission for Air Quality Management decides them there. I found no \"stage 3\" for Mumbai.\n\n"
+        "**In Mumbai the BMC acts area by area.** From press reports of November and December 2025:\n"
+        "- The commissioner said that not all GRAP-4 measures apply to Mumbai.\n"
+        "- **First:** water misting, deep cleaning of roads, and action against polluting bakeries, units and building sites that break the rules.\n"
+        "- **If the AQI stays above 200:** building work stops in the worst areas. In December 2024 that was Borivali East and Byculla, for about a week.\n"
+        "- The reports name no ban on cars and no closed schools in Mumbai.\n\n"
+        "**I cannot see what is in force today.** Ask the BMC before you act on this. The AQI is also not the same number as the µg/m³ in my answers.\n\n"
+        "Sources: [Free Press Journal, 24 Nov 2025](https://www.freepressjournal.in/mumbai/mumbai-news-mazgaon-records-aqi-above-300-bmc-likely-to-implement-complete-ban-on-construction-activities-under-grap-iv), "
+        "[News On AIR on Delhi, 12 Nov 2025](https://www.newsonair.gov.in/delhi-enters-severe-pollution-stage-caqm-imposes-strict-stage-iii-grap-measures)"
     ),
     "faq:years": (
         "**Mumbai, this year against last year** (1 November to 20 December, the {years_n} CPCB stations that measured in both)\n"
@@ -263,6 +297,23 @@ ANSWERS: dict[str, str] = {
         "The spots differ, so the parts do not add up. It is a model, not a measured result, and it read too high at most of its test sites. "
         "To try your own percentages, use the What-If Simulator.\n\n"
         "Source: [NEERI and IIT Bombay for MPCB](https://www.mpcb.gov.in/sites/default/files/inline-files/Final_SA%20%26%20EI%20Report_Mumbai.pdf), final report, December 2023, Tables 6.1 and 6.3."
+    ),
+    "faq:rank": (
+        "**I cannot rank neighbourhoods from clean to dirty.** The map follows good and bad days, but it does not tell places apart reliably, and most places have no CPCB station.\n\n"
+        "What was measured: the stations in Mumbai with the most days above the 24-hour NO₂ limit of 80 µg/m³\n{priorities}\n\n"
+        "A place that is not in this list may simply have no station."
+    ),
+    "faq:rain": (
+        "**Yes, mostly for dust.** Rain washes particles (PM2.5 and PM10) out of the air. It removes much less NO₂, because that gas dissolves poorly in water.\n\n"
+        "In the monsoon, stronger sea wind also carries the city's fumes away. The air can get worse again soon after the rain stops, because the sources keep running.\n\n"
+        "This is general knowledge, not a result of ours: our maps cover November and December, which have little rain in Mumbai."
+    ),
+    "faq:night": (
+        "**Why the air is often worse in the evening, at night and in winter**\n"
+        "- **Less mixing:** by day the sun warms the ground and the air mixes upwards. After sunset, and on cool winter days, the air near the ground is shallow and still, so the same fumes stay in less air.\n"
+        "- **Evening traffic** adds to it at the same hours.\n\n"
+        "An example from our data: in Nov-Dec of 2025 and 2026 the CPCB station in Andheri East was furthest above the typical Mumbai station from 17:00 to 22:00.\n\n"
+        "The satellite passes once a day, around 13:30, so our map misses these hours. Use station readings for them."
     ),
     "faq:personal": (
         "**First check fine dust (PM2.5):** it matters most for asthma, COPD, heart disease, children, pregnancy and older people.\n{pm25_now}{pm25_next}"
