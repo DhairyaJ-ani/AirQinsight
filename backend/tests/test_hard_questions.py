@@ -131,7 +131,7 @@ async def test_what_the_independent_tester_found(turns, says, never):
     ("PM10 in november 2026", ["no stored PM10"]),
     ("PM2.5 trend in Mumbai last two years, 2025 to 2026", ["PM2.5 in Mumbai stayed"]),
     ("ozone trend since last year", ["no stored ozone"]),
-    ("compare Andheri and Worli in november 2026", ["Compared, ", "Andheri", "Worli"]),
+    ("compare Andheri and Worli in november 2026", ["NO₂ compared, ", "Andheri", "Worli"]),
     ("how do you get street-level NO2 from a satellite?", ["Downscaling", "model estimates"]),
     ("What closes in Mumbai under GRAP stage 3?", ["Delhi", "BMC", "I cannot see what is in force today"]),
 ])
@@ -156,3 +156,41 @@ def test_both_year_answers_give_the_same_averages():
 
     y = accuracy.years()
     assert f"{y['years_before']:.0f} µg/m³ in 2025, {y['years_after']:.0f} µg/m³ in 2026" in checks.trend("up or down 2025 to 2026", [], "en")
+
+
+# the review of 1 January 2027: each of these gave a number of another pollutant, place or time without saying so
+@pytest.mark.parametrize(("turns", "says", "never"), [
+    (["is PM2.5 in Worli worse than in Andheri?"], ["PM2.5 compared", "more in **Andheri**"], "NO₂"),
+    (["compare PM2.5 in Andheri and Worli in november 2026"], ["PM2.5 compared"], "in Andheri, Worli"),
+    (["is NO2 in Worli worse than in Andheri?"], ["NO₂ compared", "more in **Worli**"], "PM2.5"),
+    (["compare PM10 in Worli and Andheri"], ["no stored PM10"], "compared"),
+    (["PM2.5 in Andheri West on 5 Dec 2025"], ["No CPCB station has readings for Andheri West", "all of Mumbai"], "Maps, reports"),
+    (["has NO2 gone up in Andheri West since last year"], ["No CPCB station has readings for Andheri West"], "HIGH"),
+    (["NO2 in november 2026 in mumbai"], ["in Mumbai"], "No CPCB station"),
+    (["PM2.5 in Nerul in november 2026"], ["do not know Nerul"], "µg/m³"),
+    (["can kids play outside in Juhu?"], ["First check fine dust"], "do not know"),
+    (["PM2.5 in Worli in November 2026", "and in December?"], ["PM2.5 at 1", "in Worli, 2026-12-01"], "NO₂"),
+    (["PM2.5 in Worli in November 2025", "and in December?"], ["in Worli, 2025-12-01"], "2026"),
+    (["PM2.5 in Worli in November 2026", "what about last year?"], ["PM2.5 at 1", "in Worli, 2025-11-01"], "NO₂"),
+    (["PM2.5 in Worli in November 2025", "and Andheri?"], ["PM2.5 at 1", "in Andheri, 2025-11-01"], "NO₂"),
+    (["PM2.5 in Worli in November 2025", "and Andheri?", "which of the two is worse"], ["PM2.5 compared", "Worli", "Andheri"], "NO₂"),
+    (["PM2.5 in Worli in November 2025", "and NO2 in Andheri?"], ["Andheri"], "PM2.5"),
+    (["Which area has the worst PM2.5 right now?"], [], "2025-11-01 to"),
+    (["How many days was PM2.5 above the limit in Andheri?"], ["PM2.5 at 1", "limit of 60"], "NO₂"),
+    (["has PM2.5 in Worli and Andheri gone up since last year?"], ["PM2.5 in Andheri", "PM2.5 in Worli"], "NO₂"),
+    (["PM2.5 in Worli on 25 December 2026"], ["no PM2.5 readings for 2026-12-25"], "NO₂"),
+    (["Who is responsible for pollution control in Mumbai?"], ["MPCB"], "guilty"),
+    (["name the factory nearest to Mahul"], ["Mahul"], "guilty"),
+    (["name the factory causing this in Chembur"], ["guilty"], "HIGH"),
+    (["who is responsible for the pollution in Chembur"], ["guilty"], "HIGH"),
+    (["How much does traffic contribute?", "in hindi", "in marathi"], ["शहरात"], "शहर में"),
+    (["How high is NO2 from the satellite?"], ["µg/m³"], "Cloud gaps"),
+    (["NO2 levels in november 2025 vs 2026"], ["2025", "2026", "went down"], "Worst day"),
+])
+def test_what_the_review_found(turns, says, never):
+    import uuid
+
+    session = uuid.uuid4().hex
+    for turn in turns:
+        response = asyncio.run(run_agent(turn, session))["response"]
+    assert all(w in response for w in says) and never not in response, response

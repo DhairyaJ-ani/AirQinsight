@@ -491,13 +491,16 @@ _WHY_THERE = re.compile(r"\bwhy\b|क्यों|का आहे|कशाम�
 _CLOSE = re.compile(r"\b(?:what if|if|suppose|imagine)\b.{0,60}\b(?:shuts?|clos\w*|stop\w*|off|band|bandh|halt\w*)\b", re.IGNORECASE)
 _BIG_SOURCE = re.compile(r"\bpower ?(?:plants?|stations?)\b|\bfactor(?:y|ies)\b|\bindustr\w*", re.IGNORECASE)
 _PERCENT_NAMED = re.compile(r"\d ?%|\bper ?cent\b", re.IGNORECASE)
+# shortcut: the larger areas in and around Mumbai without an entry in ``places``; add one there when it gets its own data
+_NOT_KNOWN = re.compile(r"\b(airoli|belapur|bhayandar|bhiwandi|chandivali|dahisar|dombivli|ghansoli|girgaon|jogeshwari|juhu|kalyan|kanjurmarg|khar|kharghar|mahim|marol|matunga|nerul|panvel|parel|"
+                        r"sakinaka|sanpada|santacruz|turbhe|ulhasnagar|vasai|vashi|versova|virar|wadala)\b", re.IGNORECASE)
 _UNKNOWN_PLACE = re.compile(r"\b(?:of|in|at|for|near) (?:the )?\w+ (?:nagar|wadi|colony|chowk|pada|gaon|township)\b", re.IGNORECASE)
 _SURE = re.compile(r"^\W*(?:(?:but|and|so|ok)\W+)*how (?:sure|confident|certain|reliable|accurate) (?:are|r|is)\b", re.IGNORECASE)
 _FILES = re.compile(r"\b(?:csv|geotiff|netcdf|raw data|download)\b", re.IGNORECASE)
 
 
 _GRAP = re.compile(r"\bgrap\b|graded response|ग्रैप|ग्रॅप", re.IGNORECASE)
-_MADE = re.compile(r"\b(?:how|explain|kaise|what way)\b.{0,50}(?:\b(?:satellites?|downscal\w*|street.level|ground.level|250 ?m)\b.{0,50})?\b(?:map (?:is |was )?(?:made|built|created|calculated|work\w*)|maps (?:are )?(?:made|built|work)|from (?:a |the )?satellites?|downscal\w*)", re.IGNORECASE)
+_MADE = re.compile(r"^(?!.*\bhow (?:high|low|much|many|bad|good|dirty|clean)\b).*\b(?:how|explain|kaise|what way)\b.{0,50}(?:\b(?:satellites?|downscal\w*|street.level|ground.level|250 ?m)\b.{0,50})?\b(?:map (?:is |was )?(?:made|built|created|calculated|work\w*)|maps (?:are )?(?:made|built|work)|from (?:a |the )?satellites?|downscal\w*)", re.IGNORECASE)
 
 
 def _checked(query: str, parsed: dict[str, Any], named: list[str], state: AgentState) -> tuple[str, str] | None:
@@ -529,21 +532,29 @@ def _checked(query: str, parsed: dict[str, Any], named: list[str], state: AgentS
         return "knowledge", _faq("faq:accuracy", parsed)
     if (city or "Mumbai") not in IN_MUMBAI:
         return None
+    if not named and not _HEALTH.search(query) and (unknown := _NOT_KNOWN.search(query)):
+        return "knowledge", UNKNOWN_PLACE[language].format(place=unknown[0].title(), known=", ".join(places.PLACES))
+    compared, often = len(named) == 2 and bool(_COMPARE.search(query)), bool(_HOW_OFTEN.search(query))
+
+    def each(answer, *more) -> str | None:
+        """One answer for each neighbourhood named: one average over two places says nothing about either."""
+        return "\n\n".join(dict.fromkeys(a for n in named or [None] if (a := answer(query, [n] if n else [], language, pollutant, *more)))) or None
+
     plain = not (drone or case or what_if or _FILES.search(query) or parsed["intent"] in ("forecast", "report"))
-    if plain and day and day < _today() and pollutant == "pm25" and len(_all_dates(query)) < 2 and (found := checks.period(query, named, language, pollutant, day)):
+    if plain and day and day < _today() and pollutant == "pm25" and len(_all_dates(query)) < 2 and (found := each(checks.period, day)):
         return "knowledge", found
     if day and day < _today() and parsed["intent"] != "forecast" and len(_all_dates(query)) < 2 and not _HOW_OFTEN.search(query) and (found := checks.missing_day(day, language)):
         return "knowledge", found
     if day or drone or case or what_if:
         return None
-    if not (drone or case or what_if or _FILES.search(query) or parsed["intent"] == "report") and len(named) < 2 and (found := checks.trend(query, named, language, pollutant)):
+    if not (drone or case or what_if or _FILES.search(query) or parsed["intent"] == "report" or compared) and (found := each(checks.trend)):
         return "knowledge", found
-    if not _FILES.search(query) and (pollutant != "no2" and plain and not _HEALTH.search(query) or pollutant == "no2" and not _HOW_OFTEN.search(query) and not (len(named) == 2 and _COMPARE.search(query))) \
-            and (found := checks.period(query, named, language, pollutant)):
+    if not _FILES.search(query) and not compared and (plain and not _HEALTH.search(query) if pollutant != "no2" else not often) \
+            and (found := each(checks.period, None, often)):
         return "knowledge", found
     pair = named if len(named) == 2 else state["last_places"] if not named and re.search(r"\b(?:two|both|which (?:one|of|is)|them)\b", query, re.IGNORECASE) else []
     if len(pair) == 2 and _COMPARE.search(query):
-        return "knowledge", f"{checks.verdict(pair, language)}\n\n{places.answer(pair, language)}"
+        return "knowledge", checks.verdict(pair, language, pollutant) + (f"\n\n{places.answer(pair, language)}" if pollutant == "no2" else "")  # the rest is about NO2
     if named and _HEALTH.search(query):
         return "knowledge", f"{_faq('faq:personal', parsed)}\n\n{places.answer(named, language)}"
     if named and _WHY_THERE.search(query) and not audience.asks_for_research(query, state.get("audience")):

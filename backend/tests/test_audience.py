@@ -118,3 +118,26 @@ def test_references_follow_ieee():
     assert "vol. 120, pp. 70-83, 2012, doi: 10.1016/" in ref.citation("veefkind")
     assert ref.citation("lee").startswith("H. J. Lee, Y. Liu, and R. B. Chatfield, ") and "Art. no. 159342" in ref.citation("lee")
     assert all("None" not in ref.citation(k) for k in ref.PAPERS)
+
+
+@pytest.mark.parametrize("language, bmc, local", [("en", "BMC ward office", "local municipal corporation"), ("hi", "BMC वार्ड", "स्थानीय नगर निगम"), ("mr", "BMC विभाग", "स्थानिक महानगरपालिका")])
+def test_the_note_names_the_office_of_the_station(monkeypatch, language, bmc, local):
+    """The BMC has no say in Navi Mumbai, and one station is not "None of the 1"."""
+    from reportlab.platypus import PageBreak
+
+    from ml_engine.report import audience, pdf
+
+    def page_one(*found):
+        monkeypatch.setattr(audience, "_stations", lambda _facts: [{"station": n, "value": v, "over": v > 80, "twice": False} for n, v in found])
+        monkeypatch.setattr(audience, "_map", lambda *_: [])
+        facts = {"area": {"name": "Mumbai"}, "date": "2026-12-19", "hotspots": [], "drone_lines": ["x"]}
+        monkeypatch.setattr(audience.tx, "method_text", lambda *_: "")
+        story = audience.officer_story(facts, language, pdf._styles("Helvetica", "Helvetica-Bold", False), 480)
+        story = story[:next(i for i, f in enumerate(story) if isinstance(f, PageBreak))]
+        return " ".join(f.text for f in story if hasattr(f, "text"))
+
+    assert bmc in page_one(("Byculla", 96.0)) and local not in page_one(("Byculla", 96.0))
+    for found in ([("Kopripada-Vashi", 82.0)], [("Byculla", 96.0), ("Kopripada-Vashi", 82.0)]):
+        text = page_one(*found)
+        assert local in text and bmc not in text
+    assert page_one(("Byculla", 40.0)) != page_one(("Byculla", 40.0), ("Worli", 30.0)) and "None of the 1 " not in page_one(("Byculla", 40.0))

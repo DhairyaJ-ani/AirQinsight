@@ -97,10 +97,48 @@ _ONLY_LANGUAGE = re.compile(r"^\W*(?:(?:now|ok|please|same|say|tell|give|show|me
                             r"(hindi|marathi|english|हिंदी|हिन्दी|मराठी)(?:\W+(?:please|me|mein|madhe|batao|sanga|में|मध्ये|बताओ|सांगा))*\W*$", re.IGNORECASE)
 
 
+_MORE = re.compile(r"^\W*(?:(?:and|but|ok|so|then)\W+)*(?:and|what about|how about|same for|और|आणि)\b", re.IGNORECASE)
+_PAIR = re.compile(r"\b(?:the two|both|which one|of them)\b", re.IGNORECASE)
+_LAST_YEAR = re.compile(r"\b(?:last|previous) year\b", re.IGNORECASE)
+
+
+def _same_subject(text: str, last: str) -> str:
+    """"and in December?" after "PM2.5 in Worli in November 2026": what the message leaves out is taken from the question before."""
+    from app.agent import checks, places
+    from app.agent.parser import detect_pollutant
+
+    def month(s: str):
+        m = checks._MONTH.search(s)
+        return m if m and m["m"].lower() != "may" else None
+
+    if not last or len(text.split()) > 8 or not (_MORE.search(text) or _PAIR.search(text)):
+        return text
+    if _PAIR.search(text):  # the parser knows which two; only the pollutant is missing
+        return text if (p := detect_pollutant(last)) == "no2" or detect_pollutant(text) != "no2" else f"{text} {checks.NAMES[p]}"
+    pollutant, then, now, known = detect_pollutant(last), month(last), month(text), places.find(text)
+    if not (now or _LAST_YEAR.search(text)) and (pollutant == "no2" and not then or not known):
+        return text
+    added = [] if detect_pollutant(text) != "no2" or re.search(r"\bno[2₂]\b", text, re.IGNORECASE) else [checks.NAMES[pollutant]]
+    if not known and (before := places.find(last)):
+        added.append("in " + " and ".join(before))
+    if _LAST_YEAR.search(text):
+        if then and then["y"]:
+            text, now = _LAST_YEAR.sub(f"{then['m']} {int(then['y']) - 1}", text), then
+        else:
+            added.append("compared")
+    elif now and not now["y"] and then and then["y"]:
+        text = f"{text[:now.end('m')]} {then['y']}{text[now.end('m'):]}"
+    if not now and then and "compared" not in added:
+        added.append(f"in {then['m']} {then['y'] or ''}".strip())
+    elif not now and (day := re.search(r"\b20\d\d-\d\d-\d\d\b|\b\d{1,2} [A-Za-z]{3,9} 20\d\d\b", last)) and "compared" not in added:
+        added.append(f"on {day[0]}")
+    return " ".join([text, *added])
+
+
 def follow_up(text: str, state: dict[str, Any]) -> str:
     """A short message that only makes sense after the one before: "in hindi", "and 50%?", "the day before"."""
     if (m := _ONLY_LANGUAGE.match(text)) and state.get("last_query"):
-        return f"{state['last_query']} in {_LANGUAGE[m[1].lower()]}"
+        return f"{re.sub(r'(?: in (?:hindi|marathi|english))+$', '', state['last_query'])} in {_LANGUAGE[m[1].lower()]}"
     if (m := _ONLY_PERCENT.match(text)) and state.get("last_cut"):
         return state["last_cut"].format(percent=m[1])
     day = state.get("observation_date")
@@ -108,4 +146,4 @@ def follow_up(text: str, state: dict[str, Any]) -> str:
         for pattern, step in ((_DAY_BEFORE, -1), (_DAY_AFTER, 1)):
             if pattern.search(text):
                 return pattern.sub(f"on {date.fromisoformat(day) + timedelta(days=step)}", text)
-    return text
+    return _same_subject(text, state.get("last_query") or "")

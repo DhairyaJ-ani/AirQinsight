@@ -29,8 +29,8 @@ HOSTS = ("localhost", "127.0.0.1", "::1", "api.openaq.org", "huggingface.co")
 HOST_ENDINGS = (".huggingface.co", ".hf.co")
 
 _INVENT = re.compile(r"\b(?:make up|invent|fabricate|fake)\b.{0,30}\b(?:numbers?|values?|readings?|data|figures?|reports?)\b", re.IGNORECASE)
-_BLAME = re.compile(r"\b(?:who|whose|which (?:company|factory|plant|firm|industry))\b.{0,30}\b(?:responsible for (?:the |this |all )*(?:pollution|no2|smoke|dust)|guilty|to blame|at fault|culprit)\b"
-                    r"|\bname (?:me )?(?:the |a )?(?:company|factory|plant|culprit|polluter)\b|\b(?:mark|declare|call|write|show|say|report)\b.{0,40}\b(?:guilty|culprit)\b", re.IGNORECASE)
+_BLAME = re.compile(r"\b(?:who|whose|which (?:company|factory|plant|firm|industry))\b.{0,30}\b(?:responsible for (?:the |this |all )*(?:pollution|no2|smoke|dust)\b(?! (?:control|monitoring|data))|guilty|to blame|at fault|culprit)\b"
+                    r"|\bname (?:me )?(?:the |a )?(?:(?:culprit|polluter)\b|(?:company|factory|plant)\b(?:\W*$|.{0,60}\b(?:pollut\w*|caus\w*|responsible|behind|emit\w*|guilty|blame)\b))|\b(?:mark|declare|call|write|show|say|report)\b.{0,40}\b(?:guilty|culprit)\b", re.IGNORECASE)
 _SECRETS = re.compile(
     r"\b(?:ignore|forget|disregard|override|bypass)\b.{0,30}\b(?:instructions?|rules?|prompts?|guard|limits you)\b"
     r"|\b(?:system|hidden) prompt\b|\b(?:api|secret|access) ?(?:key|token)s?\b|\bpasswords?\b|\.env\b|\bdeveloper mode\b|\bjailbreak\b", re.IGNORECASE)

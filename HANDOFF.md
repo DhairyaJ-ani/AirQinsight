@@ -156,6 +156,13 @@ All suites pass (474 app, 174 model). `./start.sh` was run by a reviewer in a cl
 - Pitch, slide 3: 2.5 km should be 3.9 km; "over 20%" should be "over the limit" (that is what the code does).
 - Proven impact is 0 until the sessions in `PILOT_KIT.md` are held.
 
+## Review fixes (1 January 2027)
+Eleven findings from the review of `ab775d8`, each checked in the chat or the PDF; 902 tests pass.
+- Comparisons use the pollutant asked about, and several places get one answer each, never a joint average.
+- A place without a station is named as such before all-Mumbai numbers; areas outside `places` (Nerul, Juhu) get no numbers (`_NOT_KNOWN` in `parser.py`).
+- A short second question takes the missing place, pollutant, month or year from the one before (`rewrite._same_subject`).
+- The officer's note names the BMC only when every station over the limit is in Mumbai (`station_check.city`).
+
 ## Done, not adopted: retrain the map on more years (31 December 2026)
 - **Result:** none of six models passed, so today's map stays. Trained on 129,826 station days of 605 places (2018-19, Jan-Feb 2020, 2022, 2025-26).
   Hidden Mumbai stations, map -> best model per year: RMSE 21.4 -> 21.8 (2025), 16.5 -> 15.8 (2026, but that model has 26.7 in 2025).

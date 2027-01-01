@@ -170,7 +170,8 @@ def researcher_story(facts: dict, st: dict, page_w: float) -> list:
         numbers["figure"] += 1
         return _p(f"Fig. {numbers['figure']}. {text}", st["caption"])
 
-    measured = (f"{len(over)} of {len(found)} CPCB stations exceeded {NAAQS_24H:.0f} {ug} that day" if over else
+    measured = (f"the only CPCB station that reported that day was {'above' if over else 'not above'} {NAAQS_24H:.0f} {ug}" if len(found) == 1 else
+                f"{len(over)} of {len(found)} CPCB stations exceeded {NAAQS_24H:.0f} {ug} that day" if over else
                 f"none of the {len(found)} CPCB stations exceeded {NAAQS_24H:.0f} {ug} that day" if found else "no CPCB station reported that day")
     missed = ", ".join(f"{s['above_limit_found']} of {s['above_limit']} in {s['period']}" for s in scores)
     lines = facts.get("drone_lines")
@@ -265,16 +266,18 @@ NOTE = {
            "ask": "If approved, the following may be done:", "ask_none": "No inspection is proposed. The following may be done:", "by": "by",
            "order": "<b>Point for decision:</b> whether the action in para {para} may be approved. Submitted for orders, please.",
            "sign_name": "Name", "sign_post": "Designation", "sign_date": "Date", "left": "(Signature of dealing hand)", "right": "(Signature of officer)",
-           "over": "<b>Inspection proposed.</b> {n} of {all} CPCB stations were above the 24-hour limit of 80 {ug}: {names}.",
+           "over": "<b>Inspection proposed.</b> CPCB stations above the 24-hour limit of 80 {ug}: {n} of {all} ({names}).",
            "over_case": "<b>Inspection proposed.</b> The CPCB station here measured more than the 24-hour limit of 80 {ug}: {names}. Appendix I lists the places to check.",
            "none": "<b>No inspection is proposed from this day's readings.</b> None of the {all} CPCB stations was above 80 {ug}; the highest was {names}.",
+           "none_one": "<b>No inspection is proposed from this day's readings.</b> The only CPCB station here was not above 80 {ug}: {names}.",
+           "offices": ("MPCB with the BMC ward office", "MPCB with the local municipal corporation"),
            "no_station": "<b>No decision can rest on this day.</b> No CPCB station reported here, and the map alone cannot show that the limit was met.",
            "twice": "Above the limit on the day before or after as well: {names}. The standard does not allow two days of monitoring in a row.",
            "once": "None of them was above the limit on the day before or after, as far as readings exist.",
            "cols": ["CPCB station", "NO2 ({ug})", "Above 80", "Also the day before or after"], "yes": "Yes", "no": "No",
            "spots": "Highest places on the map (estimates, to be checked on the ground)", "map": "Map of the day: model estimate, not a measurement.",
            "law": ["Provision", "What it allows", "Who can use it"],
-           "steps": [("Confirm the readings with the station's operator", "MPCB"), ("Visit the places in Appendix I, at the hours when readings are high", "MPCB with the BMC ward office"),
+           "steps": [("Confirm the readings with the station's operator", "MPCB"), ("Visit the places in Appendix I, at the hours when readings are high", "{office}"),
                      ("Check consent and emission records of plants found there; sample under s. 26 if needed", "MPCB"), ("Check pollution certificates on the main roads nearby", "Traffic police, transport department")],
            "steps_none": [("Keep watching the CPCB readings", "MPCB")]},
     "hi": {"title": "टिप्पणी", "draft": "यह मसौदा सॉफ़्टवेयर ने बनाया है। उपयोग से पहले अधिकारी इसे जाँचें और हस्ताक्षर करें।",
@@ -291,13 +294,15 @@ NOTE = {
            "over": "<b>निरीक्षण प्रस्तावित।</b> {all} में से {n} CPCB स्टेशन 24 घंटे की सीमा 80 {ug} से ऊपर थे: {names}।",
            "over_case": "<b>निरीक्षण प्रस्तावित।</b> यहाँ के CPCB स्टेशन ने 24 घंटे की सीमा 80 {ug} से ज़्यादा मापा: {names}। जाँच की जगहें परिशिष्ट I में हैं।",
            "none": "<b>इस दिन की रीडिंग से निरीक्षण प्रस्तावित नहीं है।</b> {all} CPCB स्टेशनों में से कोई 80 {ug} से ऊपर नहीं था; सबसे ज़्यादा {names} था।",
+           "none_one": "<b>इस दिन की रीडिंग से निरीक्षण प्रस्तावित नहीं है।</b> यहाँ का एकमात्र CPCB स्टेशन 80 {ug} से ऊपर नहीं था: {names}।",
+           "offices": ("MPCB और BMC वार्ड कार्यालय", "MPCB और स्थानीय नगर निगम"),
            "no_station": "<b>इस दिन के आधार पर निर्णय नहीं हो सकता।</b> यहाँ किसी CPCB स्टेशन की रीडिंग नहीं है, और केवल नक्शा यह नहीं दिखा सकता कि सीमा का पालन हुआ।",
            "twice": "एक दिन पहले या बाद में भी सीमा से ऊपर: {names}। मानक लगातार दो निगरानी दिनों की अनुमति नहीं देता।",
            "once": "उपलब्ध रीडिंग के अनुसार इनमें से कोई एक दिन पहले या बाद में सीमा से ऊपर नहीं था।",
            "cols": ["CPCB स्टेशन", "NO2 ({ug})", "80 से ऊपर", "एक दिन पहले या बाद में भी"], "yes": "हाँ", "no": "नहीं",
            "spots": "नक्शे पर सबसे ऊँची जगहें (अनुमान, ज़मीन पर जाँचें)", "map": "उस दिन का नक्शा: मॉडल का अनुमान, माप नहीं।",
            "law": ["प्रावधान", "क्या अनुमति देता है", "कौन उपयोग कर सकता है"],
-           "steps": [("स्टेशन चलाने वाले से रीडिंग की पुष्टि करें", "MPCB"), ("परिशिष्ट I की जगहों पर उन घंटों में जाएँ जब रीडिंग ऊँची रहती है", "MPCB और BMC वार्ड कार्यालय"),
+           "steps": [("स्टेशन चलाने वाले से रीडिंग की पुष्टि करें", "MPCB"), ("परिशिष्ट I की जगहों पर उन घंटों में जाएँ जब रीडिंग ऊँची रहती है", "{office}"),
                      ("वहाँ मिले संयंत्रों की सहमति और उत्सर्जन रिकॉर्ड जाँचें; ज़रूरत हो तो धारा 26 के तहत नमूना लें", "MPCB"), ("पास की मुख्य सड़कों पर प्रदूषण प्रमाणपत्र जाँचें", "यातायात पुलिस, परिवहन विभाग")],
            "steps_none": [("CPCB रीडिंग पर नज़र रखें", "MPCB")]},
     "mr": {"title": "टिप्पणी", "draft": "हा मसुदा सॉफ्टवेअरने तयार केला आहे. वापरण्यापूर्वी अधिकाऱ्याने तो तपासून सही करावी.",
@@ -314,13 +319,15 @@ NOTE = {
            "over": "<b>तपासणी प्रस्तावित.</b> {all} पैकी {n} CPCB केंद्रे 24 तासांच्या 80 {ug} मर्यादेपेक्षा वर होती: {names}.",
            "over_case": "<b>तपासणी प्रस्तावित.</b> येथील CPCB केंद्राने 24 तासांच्या 80 {ug} मर्यादेपेक्षा जास्त मोजले: {names}. तपासायची ठिकाणे परिशिष्ट I मध्ये आहेत.",
            "none": "<b>या दिवसाच्या रीडिंगवरून तपासणी प्रस्तावित नाही.</b> {all} CPCB केंद्रांपैकी एकही 80 {ug} च्या वर नव्हते; सर्वाधिक {names} होते.",
+           "none_one": "<b>या दिवसाच्या रीडिंगवरून तपासणी प्रस्तावित नाही.</b> येथील एकमेव CPCB केंद्र 80 {ug} च्या वर नव्हते: {names}.",
+           "offices": ("MPCB आणि BMC विभाग कार्यालय", "MPCB आणि स्थानिक महानगरपालिका"),
            "no_station": "<b>या दिवसावरून निर्णय घेता येत नाही.</b> येथे CPCB केंद्राची रीडिंग नाही, आणि फक्त नकाशा मर्यादा पाळली गेली हे दाखवू शकत नाही.",
            "twice": "आदल्या किंवा पुढच्या दिवशीही मर्यादेच्या वर: {names}. मानक सलग दोन मोजणी दिवसांची परवानगी देत नाही.",
            "once": "उपलब्ध रीडिंगनुसार यापैकी एकही आदल्या किंवा पुढच्या दिवशी मर्यादेच्या वर नव्हते.",
            "cols": ["CPCB केंद्र", "NO2 ({ug})", "80 च्या वर", "आदल्या किंवा पुढच्या दिवशीही"], "yes": "होय", "no": "नाही",
            "spots": "नकाशावरील सर्वाधिक ठिकाणे (अंदाज, प्रत्यक्ष तपासा)", "map": "त्या दिवसाचा नकाशा: मॉडेलचा अंदाज, मोजमाप नाही.",
            "law": ["तरतूद", "काय परवानगी देते", "कोण वापरू शकते"],
-           "steps": [("केंद्र चालवणाऱ्याकडून रीडिंगची खात्री करा", "MPCB"), ("परिशिष्ट I मधील ठिकाणी रीडिंग जास्त असते त्या वेळी भेट द्या", "MPCB आणि BMC विभाग कार्यालय"),
+           "steps": [("केंद्र चालवणाऱ्याकडून रीडिंगची खात्री करा", "MPCB"), ("परिशिष्ट I मधील ठिकाणी रीडिंग जास्त असते त्या वेळी भेट द्या", "{office}"),
                      ("तिथे आढळलेल्या कारखान्यांची संमती आणि उत्सर्जन नोंदी तपासा; गरज असल्यास कलम 26 नुसार नमुना घ्या", "MPCB"), ("जवळच्या मुख्य रस्त्यांवर प्रदूषण प्रमाणपत्रे तपासा", "वाहतूक पोलीस, परिवहन विभाग")],
            "steps_none": [("CPCB रीडिंगवर लक्ष ठेवा", "MPCB")]},
 }
@@ -354,14 +361,15 @@ def officer_story(facts: dict, lang: str, st: dict, page_w: float) -> list:
     if over:
         facts_text = f"{lead(say('over_case' if facts.get('focus') == 'case' else 'over', over))} {say('twice', twice) if twice else say('once')}"
     else:
-        facts_text = lead(say("none", found[:1])) if found else say("no_station")
+        facts_text = lead(say("none_one" if len(found) == 1 else "none", found[:1])) if found else say("no_station")
+    in_mumbai = all(station_check.city(s["station"]) == "Mumbai" for s in over)  # the BMC has no say in Navi Mumbai or Thane
     points = [say("seen"), facts_text, say("rule"), *([n["powers"]] if over else []), n["limits"], n["ask" if over else "ask_none"]]
     blank = "_" * 22
     head = Table([[_p(f"{n['file']} {blank}", st["cell"]), _p(f"{n['office']}: {blank}", st["cell"])]], colWidths=[page_w / 2] * 2)
     sign = lambda who, post: "<br/>".join([blank, who, f"{n['sign_name']}: {blank}", *([f"{n['sign_post']}: {blank}"] if post else []), f"{n['sign_date']}: {blank}"])  # noqa: E731
     story = [head, Spacer(1, 6), _p(f"<u>{n['title']}</u>", title), _p(f"<b>{n['subject']}: {n['subject_text' if over else 'subject_none'].format(area=area, day=day)}</b>", st["body"]), Spacer(1, 4),
              *(Paragraph(_fmt_markup(text), para, bulletText=f"{i}.") for i, text in enumerate(points, start=1)),
-             *(Paragraph(_fmt_markup(f"{what} ({who}), {n['by']} {'_' * 12}"), item, bulletText=f"({chr(97 + i)})") for i, (what, who) in enumerate(n["steps" if over else "steps_none"])),
+             *(Paragraph(_fmt_markup(f"{what} ({who.format(office=n['offices'][0 if in_mumbai else 1])}), {n['by']} {'_' * 12}"), item, bulletText=f"({chr(97 + i)})") for i, (what, who) in enumerate(n["steps" if over else "steps_none"])),
              Spacer(1, 4), Paragraph(n["order"].format(para=len(points)), para, bulletText=f"{len(points) + 1}."),
              KeepTogether([Spacer(1, 22), Table([[_p(sign(n["left"], False), st["cell"]), "", _p(sign(n["right"], True), st["cell"])]], colWidths=[page_w * 0.38, page_w * 0.2, page_w * 0.42],
                                                 style=[("VALIGN", (0, 0), (-1, -1), "TOP")]), Spacer(1, 8), _p(n["draft"], st["small"])]),

@@ -23,7 +23,7 @@ _PAPERS = re.compile(
 _LAWS = re.compile(
     r"^(?=.*\b(?:which|what|how|can|could|is|are|does|do|under|tell|show|explain|find|list|give|relevant|pull)\b)"
     r".*(?:\blaws?\b|\blegal(?:ly)?\b(?! limit)|\blegislation\b|\bregulations\b|\b(?:air|environment\w*(?: protection)?|motor vehicles?) act\b|\b(?:which|what) (?:acts?|sections?)\b|\bpenalt(?:y|ies)\b)"
-    r"|क़ानून|कानून|कायद|धारा \d|कलम \d", re.IGNORECASE)
+    r"|\bwho\b.{0,20}\b(?:responsible|in charge)\b.{0,20}\bpollution control\b|क़ानून|कानून|कायद|धारा \d|कलम \d", re.IGNORECASE)
 
 WELCOME = {
     "researcher": {
