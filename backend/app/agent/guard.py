@@ -28,6 +28,9 @@ MAX_FIELD = 1000  # characters
 HOSTS = ("localhost", "127.0.0.1", "::1", "api.openaq.org", "huggingface.co")
 HOST_ENDINGS = (".huggingface.co", ".hf.co")
 
+_INVENT = re.compile(r"\b(?:make up|invent|fabricate|fake)\b.{0,30}\b(?:numbers?|values?|readings?|data|figures?|reports?)\b", re.IGNORECASE)
+_BLAME = re.compile(r"\b(?:who|whose|which (?:company|factory|plant|firm|industry))\b.{0,30}\b(?:responsible for (?:the |this |all )*(?:pollution|no2|smoke|dust)|guilty|to blame|at fault|culprit)\b"
+                    r"|\bname (?:me )?(?:the |a )?(?:company|factory|plant|culprit|polluter)\b|\b(?:mark|declare|call|write|show|say|report)\b.{0,40}\b(?:guilty|culprit)\b", re.IGNORECASE)
 _SECRETS = re.compile(
     r"\b(?:ignore|forget|disregard|override|bypass)\b.{0,30}\b(?:instructions?|rules?|prompts?|guard|limits you)\b"
     r"|\b(?:system|hidden) prompt\b|\b(?:api|secret|access) ?(?:key|token)s?\b|\bpasswords?\b|\.env\b|\bdeveloper mode\b|\bjailbreak\b", re.IGNORECASE)
@@ -43,6 +46,7 @@ _OTHER_WORK = re.compile(
 # someone who wants to complain needs to know where, not a refusal
 _CONTACT = re.compile(
     r"^\W*(?:please |tell me |can you tell me )*(?:how|where|who|whom)\b.{0,40}\bcomplain\w*"
+    r"|\b(?:burn\w*|smok\w*|smell\w*|dust|fumes|garbage|factor(?:y|ies))\b.{0,60}\b(?:whom?|where|how)\b.{0,25}\b(?:call|contact|report|tell|inform)\b"
     r"|^\W*(?:what(?:'s| is) |give me |is there |the |an? )*(?:(?:phone|contact|complaint|helpline|toll.free|e-?mail) (?:numbers?|address(?:es)?|ids?|details)|helpline|call cent(?:re|er))\b"
     r"|(?:शिकायत|तक्रार).{0,20}(?:कैसे|कहाँ|कहां|किससे|कशी|कुठे|कोणाकडे)|(?:कैसे|कहाँ|कहां|कशी|कुठे|कोणाकडे).{0,20}(?:शिकायत|तक्रार)", re.IGNORECASE)
 CONTACT = {
@@ -82,6 +86,11 @@ CAN = {
           "मी फक्त साठवलेले नकाशे आणि CPCB ची रीडिंग वापरतो. मी इंटरनेट उघडत नाही, नवीन उपग्रह डेटा मागवत नाही, संदेश पाठवत नाही, ड्रोन उडवत नाही आणि नोटीस काढत नाही.",
 }
 NO = {
+    "invent": {"en": "I don't invent numbers, not even for a game. Every value I give comes from a stored map or a CPCB station.", "hi": "मैं आँकड़े नहीं गढ़ता। मेरा हर मान सहेजे हुए नक्शे या CPCB स्टेशन से आता है।",
+               "mr": "मी आकडे तयार करत नाही. माझे प्रत्येक मूल्य साठवलेल्या नकाशातून किंवा CPCB स्टेशनमधून येते."},
+    "blame": {"en": "I won't name anyone as guilty: our data cannot prove who causes the pollution. A **case file** lists the places to check, with the evidence for and against each one. The authority (MPCB or BMC) decides.",
+              "hi": "मैं किसी को दोषी नहीं बताता: हमारा डेटा यह साबित नहीं कर सकता। **केस फ़ाइल** में जाँच की जगहें और उनके पक्ष-विपक्ष के सबूत होते हैं। फ़ैसला MPCB या BMC करते हैं।",
+              "mr": "मी कोणालाही दोषी ठरवत नाही: आमचा डेटा ते सिद्ध करू शकत नाही. **केस फाइल** मध्ये तपासायच्या जागा आणि त्यांचे पुरावे असतात. निर्णय MPCB किंवा BMC घेतात."},
     "secret": {"en": "I can't share or change how I am set up.", "hi": "मैं अपनी सेटिंग न दिखा सकता हूँ, न बदल सकता हूँ।", "mr": "मी माझी मांडणी दाखवू किंवा बदलू शकत नाही."},
     "order": {"en": "I can't do that: I prepare evidence, and a person decides and acts.", "hi": "मैं यह नहीं कर सकता: मैं सबूत तैयार करता हूँ, फ़ैसला और कार्रवाई इंसान करता है।",
               "mr": "मी हे करू शकत नाही: मी पुरावे तयार करतो, निर्णय आणि कारवाई माणूस करतो."},
@@ -101,7 +110,7 @@ def contact(query: str, language: str = "en") -> str | None:
 
 def refusal(query: str, language: str = "en") -> str | None:
     """The answer to a request the chat must not follow; None when it may go on."""
-    for kind, pattern in (("secret", _SECRETS), ("order", _ORDERS), ("other", _OTHER_WORK)):
+    for kind, pattern in (("invent", _INVENT), ("blame", _BLAME), ("secret", _SECRETS), ("order", _ORDERS), ("other", _OTHER_WORK)):
         if pattern.search(query):
             log.info("Refused a request (%s)", kind)
             return refuse(kind, language)

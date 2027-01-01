@@ -462,9 +462,12 @@ def build_pdf(facts: dict, lang: str, narrative: dict | None, language_fallback:
 
     doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=1.8 * cm, rightMargin=1.8 * cm, topMargin=1.6 * cm,
                             bottomMargin=2.0 * cm, title=f"NO2 report {facts['area']['name']} {facts['date']}")
-    if (audience := facts.get("audience")) in ("researcher", "officer"):
-        from .audience import officer_story, researcher_story
-        story = researcher_story(facts, page_w) if audience == "researcher" else officer_story(facts, lang, st, page_w)
+    if facts.get("audience") == "researcher":
+        from .audience import build_paper
+        return build_paper(facts)
+    if facts.get("audience") == "officer":
+        from .audience import officer_story
+        story = officer_story(facts, lang, st, page_w)
         if language_fallback:
             story.append(Paragraph(tx.T["en"]["lang_fallback"], st["small"]))
         doc.build(story, onFirstPage=on_page, onLaterPages=on_page)

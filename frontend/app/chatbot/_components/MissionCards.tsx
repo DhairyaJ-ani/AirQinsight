@@ -77,6 +77,13 @@ const RISK_CONFIG: Record<string, { bg: string; border: string; text: string; gl
     glow: 'shadow-emerald-500/10',
     label: '🟢 LOW',
   },
+  unknown: {
+    bg: 'from-slate-900/60 to-slate-800/30',
+    border: 'border-slate-500/40',
+    text: 'text-slate-300',
+    glow: 'shadow-slate-500/10',
+    label: '⚪ NOT CONFIRMED',
+  },
 };
 
 const CLASSIFICATION_CONFIG: Record<string, { bg: string; text: string; label: string }> = {

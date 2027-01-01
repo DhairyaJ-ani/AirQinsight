@@ -38,6 +38,7 @@ export interface ChatMessage {
   autonomousTriggers?: string[];
   riskLevel?: string | null;
   language?: string;
+  suggestions?: Array<{ label: string; query: string }>;
 }
 
 export interface FormData {
@@ -140,6 +141,7 @@ export default function ChatbotPage() {
           autonomousTriggers: data.autonomous_triggers,
           riskLevel: data.risk_level,
           language: data.language,
+          suggestions: data.suggestions,
         };
 
         setMessages((prev) =>
@@ -242,6 +244,7 @@ export default function ChatbotPage() {
           autonomousTriggers: data.autonomous_triggers,
           riskLevel: data.risk_level,
           language: data.language,
+          suggestions: data.suggestions,
         };
 
         setMessages((prev) =>

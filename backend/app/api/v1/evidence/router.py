@@ -1,13 +1,14 @@
 """Everything needed to check the NO2 map from outside: scores, station pairs, and a map file with its error."""
 
 import io
+import re
 
 import numpy as np
 import rasterio
 import xarray as xr
 from fastapi import APIRouter, HTTPException, Response
 
-from app.services import map_picture, upload_data
+from app.services import map_picture, research_service, upload_data
 from ml_engine.report import accuracy
 from ml_engine.service import _files_run_dir
 
@@ -30,6 +31,16 @@ def get_stations() -> list[dict]:
 def get_csv() -> Response:
     return Response(accuracy.PAIRS_CSV.read_bytes(), media_type="text/csv",
                     headers={"Content-Disposition": f"attachment; filename={accuracy.PAIRS_CSV.name}"})
+
+
+@router.get("/research", summary="Hourly readings, daily wind and nearby sites of one Mumbai neighbourhood's station (ZIP of CSV files)", tags=["evidence"])
+def get_research(place: str, date: str) -> Response:
+    try:
+        content, station = research_service.data_file(place, date)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail="No station data for this place and day") from exc
+    name = re.sub(r"[^A-Za-z0-9]+", "_", f"airq_{station}_{date}")
+    return Response(content, media_type="application/zip", headers={"Content-Disposition": f"attachment; filename={name}.zip"})
 
 
 @router.get("/map", summary="Picture of a stored day's ground-level NO2 with the CPCB readings on top", tags=["evidence"])

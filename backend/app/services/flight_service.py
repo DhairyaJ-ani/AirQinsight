@@ -91,6 +91,15 @@ def _km(a: dict, b: dict) -> float:
     return site_evidence._apart(a["lat"], a["lon"], b["lat"], b["lon"])[0]
 
 
+@functools.lru_cache(maxsize=1)
+def _closed_sites() -> list[dict]:
+    """Every restricted site on the map, {"near", "lat", "lon"}: a flight in one neighbourhood can be close to one in the next."""
+    _, rows, cols = site_evidence._history()[1].shape
+    sites = {s["name"]: {"near": s["name"], "lat": s["lat"], "lon": s["lon"]} for r in range(rows) for c in range(cols)
+             for s in site_evidence.mapped_sites(r, c) or [] if NO_FLY.search(s["name"])}
+    return list(sites.values())
+
+
 def day_targets(date: str, area: tuple[float, float, float, float]) -> dict:
     """Where a flight would have added most on a past day in ``area`` (west, south, east, north): {"targets", "no_fly", "red"}.
 
@@ -129,7 +138,7 @@ def day_targets(date: str, area: tuple[float, float, float, float]) -> dict:
         if len(chosen) < TARGETS and all(_km(f, t) >= APART_KM for t in chosen):
             chosen.append(f)
     for t in targets:
-        beside = [c for c in no_fly if _km(t, c) < BESIDE_KM]
+        beside = sorted((c for c in _closed_sites() if _km(t, c) < BESIDE_KM), key=lambda c: _km(t, c))
         t["beside"] = beside[0]["near"] if beside else None
         t["avoid"] = [(c["lat"], c["lon"]) for c in beside]
     return {"targets": targets, "no_fly": [c["near"] for c in no_fly], "red": red}

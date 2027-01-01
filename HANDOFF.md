@@ -100,7 +100,36 @@ The training data and scripts in `backend/cache/national10` (125 MB) and `backen
      75 ground sensors planned, PM2.5 and PM10): they show where it is high, we prepare the inspection. Do not say "only we find the source": MANAS plans that too.
 7. The team is building sensors for buses and other vehicles. Place them beside a CPCB station first; readings between stations are what the map lacks.
 
+## Chat reading test and research starting point (1 January 2027, committed, not pushed)
+- **The fair result comes from two independent testers who wrote 40 new questions each and never saw the code: 7 good, 13 weak, 20 bad, then after
+  fixing those 8 good, 12 weak, 20 bad.** Fixes for seen questions do not carry over to new wording, so do not go on adding rules. The next step is a
+  language model that only reads the question into fields (task, place, day, cuts), while our code still makes every number. Test it with new questions.
+- After the second test only the misleading answers were fixed, not the rest, and nobody has scored the chat since.
+- **A local model that only reads the question was built, tested and removed (1 January 2027).** Qwen3-VL 4B in llama.cpp read 34 of 40 questions
+  fully right (Granite 4 Tiny MoE in MLX: 28). In the chat, a blind tester graded 40 new questions with / without it: good 20 / 18, weak 13 / 10,
+  bad 7 / 12, misleading 2 / 3. The rule written before asked for 4 more good answers, so its code was removed. Do not add another model without the user's word.
+  Half of the bad answers are bad in both: the chat had no answer for them, whoever reads the question. Since then it answers PM2.5 by month, day and station, which station was highest,
+  up or down between the years, how the map is made, and GRAP (`app/agent/checks.py`, `faq:grap`; the Mumbai part rests on press reports of late 2025).
+- `app/agent/suggest.py`: up to three next questions as buttons under each answer. They do not need the model.
+- `app/agent/checks.py` stops what used to be answered with another day's values: days without a map, months, "worst day", a number to judge.
+- Research data file: `GET /api/v1/evidence/research?place=Worli&date=2025-11-23` (ZIP: hourly, daily with wind, nearby sites, README). Linked in the chat.
+- Flights now warn about BARC from any neighbourhood. Before, asking about Mahul alone hid it.
+- `RESEARCHER_TEST.md` is the script for two or three real researchers.
+- Our own test, too kind because it checks key words: 109 messy questions with the expected answer written first: 73 to fix with (37 right before, 72 after) and 36 kept unseen (19 before, 32 at the first
+  look after the fixes; later changes used two of them, so they are no longer a fair test. Write new ones next time).
+  `app/agent/rewrite.py` corrects spelling, reads cuts in words and short follow-ups; `tests/test_hard_questions.py` holds examples.
+- No place named means Mumbai and no day means the latest clear stored day; the answer says so. Without a CPCB reading the label is a grey
+  "NOT CONFIRMED", never a green "LOW".
+- Researchers: `app/services/research_service.py` answers "why these values", "what is the cause" and "what next" for a place and a day, in the chat and as a
+  section of the paper. Causes are hypotheses, each with a test that could reject it. English only. It needs a CPCB station within 2 km.
+- Based on published studies of researchers, not on interviews with our own users. Ask two or three real researchers before the pitch.
+
 ## Reports for the reader (1 January 2027, committed, not pushed)
+
+Format update (1 January 2027, committed, not pushed): the researcher PDF now follows the IEEE two-column conference format (A4) and the
+officer PDF is a one-page office note with appendices, after the Central Secretariat Manual of Office Procedure (14th edition, paras 15
+and 35; the paper has a Related Work section written from the abstracts only; the 16th edition of 2022 was not read, and Maharashtra offices may have their own rules). Not done: equal columns on the
+paper's last page, and embedded Times fonts, which IEEE asks for at submission.
 - Reader: general, researcher or officer. Set by the switch in the chat and report page, at sign-up (`user_metadata.audience`, no SQL needed), by saying so in the chat, or by the role on a form. It changes layout only and gives no rights.
 - Researcher: the PDF is a paper in English (`ml_engine/report/audience.py`). Officer: a note for the file with the law, in three languages. General: the advice now comes first and the technical tables last.
 - Papers and laws are a checked list in `ml_engine/report/references.py`, plus ready-made Google Scholar and OpenAlex searches. No crawler and no key. Laws need a legal check before real use.

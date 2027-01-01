@@ -79,10 +79,10 @@ def _text(pdf: bytes) -> str:
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("who, focus, language, words", [
-    ("researcher", None, "hi", ("Abstract", "2. Data and methods", "4. Validation", "References", "0 of 50")),
-    ("researcher", "case", "en", ("neighbourhood case study", "References")),
-    ("officer", None, "en", ("Note for File", "What the law allows", "31A", "Approved by")),
-    ("officer", "case", "en", ("Note for File", "Chakala-Andheri East", "Approved by")),
+    ("researcher", None, "hi", ("Abstract\u2014", "Index Terms", "TABLE I", "Fig. 1.", "Studies in India", "A. Siddiqui, P. Chauhan", "et al.", "doi: 10.", "0 of 50")),
+    ("researcher", "case", "en", ("Neighbourhood Case Study", "TABLE I", "doi: 10.")),
+    ("officer", None, "en", ("NOTE", "Point for decision", "Designation", "Appendix II: What the law allows", "31A")),
+    ("officer", "case", "en", ("NOTE", "Chakala-Andheri East", "Submitted for orders")),
     ("officer", "case", "mr", ("31A",)), ("officer", None, "hi", ("31A",)),
     ("general", None, "en", ("Executive Summary", "Recommendations and Alerts")),
 ])
@@ -98,6 +98,7 @@ async def test_the_pdf_fits_the_reader(monkeypatch, who, focus, language, words)
     assert all(w in text for w in words), [w for w in words if w not in text]
     assert "\u25a0" not in text  # a glyph the font lacks
     if who == "researcher":
+        assert "**" not in text and "Starting" in text.title()
         assert res.headers["x-report-language"] == "en"
 
 
@@ -110,3 +111,10 @@ def test_the_limit_is_judged_by_a_station_and_never_cleared_by_the_map():
     far = limit_check(18.90, 72.81, "2025-11-23", 40)
     assert far["status"] == "unconfirmed" and "cannot clear" in far["text"]
     assert "cannot clear" not in limit_check(18.90, 72.81, "2025-11-23", 90)["text"]
+
+
+def test_references_follow_ieee():
+    assert ref.citation("veefkind").startswith("J. P. Veefkind et al., \u201cTROPOMI")
+    assert "vol. 120, pp. 70-83, 2012, doi: 10.1016/" in ref.citation("veefkind")
+    assert ref.citation("lee").startswith("H. J. Lee, Y. Liu, and R. B. Chatfield, ") and "Art. no. 159342" in ref.citation("lee")
+    assert all("None" not in ref.citation(k) for k in ref.PAPERS)

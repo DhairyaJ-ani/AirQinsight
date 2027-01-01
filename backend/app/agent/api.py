@@ -14,6 +14,7 @@ try:
     from app.agent.graph import run_agent
 except ImportError:
     run_agent = None
+from app.agent import suggest
 from app.dependencies import get_current_user
 
 log = logging.getLogger("agent.api")
@@ -56,6 +57,7 @@ class ChatResponse(BaseModel):
     risk_level: str | None = None
     language: str = "en"
     audience: str = "general"
+    suggestions: list[dict[str, str]] = []  # next questions, as buttons
 
 
 # ── Chat endpoint ─────────────────────────────────────────────────────────────
@@ -109,6 +111,7 @@ async def agent_chat(
         risk_level=(result.get("mission_brief") or {}).get("risk_level"),
         language=result.get("language") or "en",
         audience=result.get("audience") or "general",
+        suggestions=suggest.after(result),
     )
 
 
@@ -200,6 +203,7 @@ async def upload_docx_form(
         risk_level=(result.get("mission_brief") or {}).get("risk_level"),
         language=result.get("language") or "en",
         audience=result.get("audience") or "general",
+        suggestions=suggest.after(result),
     )
 
 
@@ -273,4 +277,5 @@ async def load_server_form(
         risk_level=(result.get("mission_brief") or {}).get("risk_level"),
         language=result.get("language") or "en",
         audience=result.get("audience") or "general",
+        suggestions=suggest.after(result),
     )

@@ -66,6 +66,16 @@ def _pair(sensor_id: int, pollutant: str) -> tuple[np.ndarray, np.ndarray] | Non
     return cubes[pollutant][ids.index(sensor_id)], city
 
 
+@functools.lru_cache(maxsize=1)
+def pm25_days() -> pd.DataFrame:
+    """Daily mean PM2.5 of every station and day with at least ``MIN_HOURS`` hours: sensor_id, station, date, value"""
+    ids, days, cubes = _store()
+    names = pd.read_csv(STATIONS_CSV).set_index("sensor_id")["name"]
+    full = np.isfinite(cubes["pm25"]).sum(axis=2) >= MIN_HOURS
+    rows = [(ids[i], names[ids[i]], days[d], float(np.nanmean(cubes["pm25"][i, d]))) for i, d in zip(*np.nonzero(full))]
+    return pd.DataFrame(rows, columns=["sensor_id", "station", "date", "value"])
+
+
 def peak_of_day(sensor_id: int, date: str) -> dict | None:
     """The highest NO2 hour of one day: {"hour", "value", "city"}; None with fewer than ``MIN_HOURS`` readings."""
     days, pair = _store()[1], _pair(sensor_id, "no2")

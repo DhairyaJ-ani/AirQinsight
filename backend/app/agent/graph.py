@@ -26,6 +26,7 @@ Edges:
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Any
 
@@ -323,6 +324,9 @@ async def run_agent(user_query: str, session_id: str, extra_state: dict[str, Any
     if who != "general" and final_state.get("intent") not in CONVERSATIONAL and final_state.get("artifacts"):
         final_state["artifacts"] = [{**a, "audience": who} for a in final_state["artifacts"]]
         final_state["response"] = f"{final_state['response']}\n\n{audience.tail(who, final_state.get('language', 'en'))}"
+        if who == "researcher" and (day := (final_state.get("observation_date") or "")[:10]) and final_state.get("bbox") \
+                and (start := await asyncio.to_thread(audience.research, final_state.get("location", ""), final_state["bbox"], day, final_state.get("language", "en"))):
+            final_state["response"] += f"\n\n{start}"
 
     # Save to session memory
     session_store.add_message(session_id, "user", user_query)
@@ -333,7 +337,7 @@ async def run_agent(user_query: str, session_id: str, extra_state: dict[str, Any
     # Persist extracted fields for next turn
     persistent_keys = [
         "audience", "organization", "role", "location", "bbox", "observation_date",
-        "forecast_duration", "language", "intent",
+        "forecast_duration", "language", "intent", "last_query", "last_cut", "last_places",
     ]
     persist = {k: final_state[k] for k in persistent_keys if final_state.get(k)}
     if persist.get("intent") in CONVERSATIONAL:

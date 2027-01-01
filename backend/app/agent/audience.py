@@ -19,7 +19,7 @@ _ROLE = {"researcher": re.compile(_RESEARCHER, re.IGNORECASE), "officer": re.com
 _MAKE_PAPER = re.compile(r"\b(?:make|write|create|generate|prepare|give me|build)\b.{0,30}\b(?:research|journal|scientific) paper\b(?!s)|\b(?:note for (?:the )?file|file note)\b", re.IGNORECASE)
 _PAPERS = re.compile(
     r"\b(?:find|show|give|get|list|recommend|suggest|pull|need|relevant|related|similar|any|other|which|what|where)\b.{0,40}\b(?:papers|literature|publications|(?:published|scientific|research|peer.reviewed) (?:studies|articles|work))\b(?!.{0,30}\bbased on\b)"
-    r"|\bliterature (?:review|survey)\b|शोध ?पत्र|शोध ?निबंध|संशोधन (?:लेख|पेपर)", re.IGNORECASE)
+    r"|\b(?:papers?|stud(?:y|ies))\b.{0,25}\b(?:cite|citation|doi)\b|\b(?:cite|doi)\b.{0,30}\b(?:papers?|stud(?:y|ies))\b|\bliterature (?:review|survey)\b|शोध ?पत्र|शोध ?निबंध|संशोधन (?:लेख|पेपर)", re.IGNORECASE)
 _LAWS = re.compile(
     r"^(?=.*\b(?:which|what|how|can|could|is|are|does|do|under|tell|show|explain|find|list|give|relevant|pull)\b)"
     r".*(?:\blaws?\b|\blegal(?:ly)?\b(?! limit)|\blegislation\b|\bregulations\b|\b(?:air|environment\w*(?: protection)?|motor vehicles?) act\b|\b(?:which|what) (?:acts?|sections?)\b|\bpenalt(?:y|ies)\b)"
@@ -103,6 +103,35 @@ def answer(query: str, language: str, location: str | None = None) -> str | None
     alone = who and not wants_report(query) and not re.search(r"\d|\?", query) and len(query.split()) <= 12 \
         and not re.search(r"\b(?:report|map|case|forecast|show|make|build|give|find|get|want|need|data|download|where|what|which|how)\b|रिपोर्ट|अहवाल|नक्शा|नकाशा|केस", query, re.IGNORECASE)
     return WELCOME[who][language] if alone else None
+
+
+RESEARCH_HEAD = {"en": "### 🔬 Your research starting point", "hi": "### 🔬 आपके शोध की शुरुआत (अंग्रेज़ी में, जैसे शोधपत्र)", "mr": "### 🔬 तुमच्या संशोधनाची सुरुवात (इंग्रजीत, शोधनिबंधाप्रमाणे)"}
+_RESEARCH = re.compile(r"\b(?:next steps?|steps? (?:to take|should i take)|research (?:questions?|ideas?|gaps?|plan)|hypothes[ie]s|where (?:do|should|can) i (?:start|begin))\b", re.IGNORECASE)
+_RESEARCHER_ASKS = re.compile(r"\bwhy\b.{0,40}\b(?:values?|readings?|numbers?|high|low|levels?|concentrations?|no2)\b|\bwhat(?:.?s| is| are| could be| caused?| causes)?\b.{0,25}\b(?:causes?|caused|causing|reasons?)\b"
+                              r"|\bwhat (?:should|can|do|to) (?:i |we )?(?:do|take|study|investigate|check|look at)\b.{0,20}\b(?:next|now|first)\b|(?:अगला|आगे) (?:क्या|कदम)|कारण क्या|पुढे काय|कारण काय", re.IGNORECASE)
+
+
+def asks_for_research(query: str, who: str | None) -> bool:
+    """A researcher's three first questions: what next, why these values, what is the cause."""
+    return bool(_RESEARCH.search(query) or (who == "researcher" and _RESEARCHER_ASKS.search(query)))
+
+
+_PARTS = {"1": re.compile(r"\bwhy\b|क्यों", re.IGNORECASE), "2": re.compile(r"\bcaus\w*|\breasons?\b|\bhypothes\w*|कारण", re.IGNORECASE),
+          "3": re.compile(r"\bnext\b|\bsteps?\b|\b(?:start|begin|first|now)\b|आगे|अगला|पुढे", re.IGNORECASE)}
+OTHER_PARTS = "*You can also ask: \"Why are these values coming?\", \"What is the cause?\" or \"What should I do next?\"*"
+
+
+def research(place: str, bbox: str, date: str, language: str = "en", query: str = "") -> str:
+    """Why the values are as they are, causes to test and next steps, or only the one that ``query`` asks for; empty when nothing is stored for the day."""
+    from app.services import research_service
+
+    lines = research_service.start(place, bbox, date)
+    asked = [n for n, pattern in _PARTS.items() if pattern.search(query)]
+    if len(asked) == 1 and any(line.startswith(f"**{asked[0]}. ") for line in lines):
+        starts = [i for i, line in enumerate(lines) if re.match(r"\*\*\d\. ", line)] + [len(lines)]
+        part = int(asked[0]) - 1
+        lines = [lines[0], "", *([] if part else lines[2:starts[0]]), *lines[starts[part]:starts[part + 1]], "", OTHER_PARTS]
+    return "\n".join([RESEARCH_HEAD.get(language, RESEARCH_HEAD["en"]), f"**{place}, {date}**", "", *lines]) if lines else ""
 
 
 def tail(who: str, language: str) -> str:

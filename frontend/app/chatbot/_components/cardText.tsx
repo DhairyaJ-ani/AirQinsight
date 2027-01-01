@@ -14,6 +14,7 @@ const TEXT: Record<string, [string, string]> = {
   '🟠 HIGH': ['🟠 उच्च', '🟠 उच्च'],
   '🟡 MODERATE': ['🟡 मध्यम', '🟡 मध्यम'],
   '🟢 LOW': ['🟢 कम', '🟢 कमी'],
+  '⚪ NOT CONFIRMED': ['⚪ पुष्टि नहीं', '⚪ खात्री नाही'],
   HAZARDOUS: ['खतरनाक', 'धोकादायक'],
   INVESTIGATION: ['जाँच ज़रूरी', 'तपासणी आवश्यक'],
   ADVISORY: ['सलाह', 'सूचना'],

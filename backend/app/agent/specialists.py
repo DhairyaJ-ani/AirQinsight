@@ -299,6 +299,8 @@ async def _live_forecast(state: AgentState) -> tuple[str, str] | None:
     query = state.get("user_query", "")
     try:
         return await asyncio.to_thread(forecast_text, _bbox_parts(state["bbox"]), now, detect_pollutant(query), asked_until(query))
+    except LookupError as exc:  # says how old the readings are
+        return str(exc), "unknown"
     except Exception as exc:  # noqa: BLE001 - CPCB feed outage: the rest of the answer still stands
         log.warning("Live station forecast unavailable: %s", exc)
         return "The CPCB station forecast is not available right now.", "unknown"
@@ -997,7 +999,7 @@ async def xai_agent(state: AgentState) -> AgentState:
 # 8. SIMULATOR AGENT (What-If Scenarios)
 # ─────────────────────────────────────────────────────────────────────────────
 
-SECTOR_WORDS = {"traffic": ("truck", "traffic", "vehicle", "cars", "ट्रक", "यातायात", "गाड़", "वाहतूक", "वाहन"),
+SECTOR_WORDS = {"traffic": ("truck", "traffic", "vehicle", "cars", "ट्रैफिक", "ट्रॅफिक", "ट्रक", "यातायात", "गाड़", "वाहतूक", "वाहन"),
                 "industrial": ("industr", "factor", "उद्योग", "कारखान"), "power_plant": ("power", "बिजलीघर", "वीज"),
                 "construction": ("construction", "निर्माण", "बांधकाम")}
 
@@ -1035,6 +1037,8 @@ def _percent_per_sector(query: str) -> dict[str, tuple[int, bool]]:
 
 def cut_unclear(query: str) -> bool:
     """Whether a named percentage could be read as another change than the one meant: "increase buses so traffic drops 15%", "traffic to 70%"."""
+    if any(not 0 < int(m[1]) <= 100 for m in _PERCENT.finditer(query)) and any(w in query for words in SECTOR_WORDS.values() for w in words):
+        return True
     return any(_PERCENT.search(p) and any(w in p for words in SECTOR_WORDS.values() for w in words)
                and (_TO_PERCENT.search(p) or (any(w in p for w in _MORE) and any(w in p for w in _LESS))) for p in _PARTS.split(query))
 

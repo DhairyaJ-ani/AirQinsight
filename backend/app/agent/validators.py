@@ -84,6 +84,12 @@ def validate_fields(state: AgentState) -> AgentState:
             and (day := upload_data.default_date()):
         state, assumed = {**state, "observation_date": day}, True  # the answer says so
 
+    if in_mumbai and intent in ("analysis", "downscale", "report"):  # whatever way the day came in: the engine would use the nearest stored one
+        from app.agent.checks import missing_day
+
+        if text := missing_day((state.get("observation_date") or "")[:10], state.get("language", "en")):
+            return {**state, "missing_fields": ["observation_date"], "date_assumed": False, "status": "need_info", "follow_up_question": text, "response": text}
+
     required = REQUIRED_FIELDS.get(intent, [])
     missing = [f for f in required if not state.get(f)]  # type: ignore[arg-type]
     live = intent == "forecast" and live_city(state)

@@ -157,7 +157,7 @@ def compute_impact(
         f"Simulated policy intervention results in a {sign}{peak_pct:.1f}% {direction_word} in peak NO₂ "
         f"({b_peak:.1f} → {s_peak:.1f} µg/m³). "
         + ("" if pop_change is None else
-           f"Residents above the CPCB limit: {b_exposed:,d} → {s_exposed:,d}; "
+           f"On the map, residents above the CPCB limit: {b_exposed:,d} → {s_exposed:,d}; "
            f"above the WHO guideline: {b_who_exposed:,d} → {s_who_exposed:,d}. ")
         + f"Plume center of mass shifts by {displacement_km:.2f} km toward heading {heading_deg:.0f}°."
     )

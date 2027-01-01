@@ -195,6 +195,9 @@ def _render(facts, notice, name: str, language: str, use_ai: bool, gemini_api_ke
         use_ai = False  # nothing in it is written by Gemini
     if audience != "general":
         facts, use_ai = {**facts, "audience": audience}, False
+    if audience == "researcher":
+        from app.services import research_service
+        facts["research"] = research_service.start(name, ",".join(map(str, facts["area"]["bbox"])), facts["date"])
     narrative = None
     if use_ai:
         try:

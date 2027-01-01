@@ -54,6 +54,7 @@ RISK_LABELS = {
     "high": "🟠 HIGH",
     "moderate": "🟡 MODERATE",
     "low": "🟢 LOW",
+    "unknown": "⚪ NOT CONFIRMED",
 }
 
 RISK_HEADLINES = {
@@ -61,6 +62,7 @@ RISK_HEADLINES = {
     "high": "Significant pollution event — investigation recommended",
     "moderate": "Elevated levels detected — enhanced monitoring advised",
     "low": "Nothing above the CPCB limit was found",
+    "unknown": "No CPCB reading confirms the map's estimate",
 }
 
 
@@ -225,6 +227,9 @@ async def mission_controller(state: AgentState) -> AgentState:
     )
 
     headline = RISK_HEADLINES.get(risk_level, "Assessment complete")
+    if risk_level == "low" and compliance.get("who_status") != "EXCEEDED" and compliance.get("cpcb_status") in ("NOT ASSESSED", "NOT CONFIRMED"):
+        risk_level = "unknown"  # never a green "low" without a station behind it
+        headline = RISK_HEADLINES["unknown"]
     if compliance.get("cpcb_status") == "NOT ASSESSED":
         headline = "24-hour air-quality limits not checked in this request"
     elif risk_level == "low" and compliance.get("who_status") == "EXCEEDED":
@@ -288,6 +293,8 @@ async def mission_controller(state: AgentState) -> AgentState:
     response_parts.append(f"**Location:** {location}\n")
     if state.get("observation_date") and "forecast" not in (state.get("requested_tasks") or []):  # it may be a default the user did not type
         response_parts.append(f"**Date:** {state['observation_date']}\n")
+    if state.get("place_assumed"):
+        response_parts.append("You named no place I know, so this is about Mumbai.\n")
     if state.get("date_assumed"):
         response_parts.append("You named no day, so this is the latest clear day with a stored map.\n")
     if map_only:
@@ -333,6 +340,8 @@ async def mission_controller(state: AgentState) -> AgentState:
             f"### 🧪 What-If Scenario Analysis ({simulator.get('scenario_name')})\n"
             f"{simulator['executive_summary']}\n"
         )
+        if location != "Mumbai":  # the simulator changes the emissions of the city, and its peak and residents are the city's
+            response_parts.append("These what-if numbers are for the whole Mumbai map, not for this place alone.\n")
 
     # Compliance section
     compliance_summary = compliance.get("regulatory_summary", "")

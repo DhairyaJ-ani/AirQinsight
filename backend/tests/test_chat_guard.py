@@ -106,7 +106,7 @@ async def test_the_demo_form_gives_the_case_file(auth_client):
 @pytest.mark.asyncio
 async def test_a_case_needs_one_place_and_a_stored_day():
     assert "Which one?" in (await run_agent("Build a case for Mumbai", "case-1"))["response"]
-    assert "No map is stored" in (await run_agent("Build a case for Chembur on 5 Jan 2024", "case-2"))["response"]
+    assert "no NO₂ map for 2024-01-05" in (await run_agent("Build a case for Chembur on 5 Jan 2024", "case-2"))["response"]
 
 
 @pytest.mark.parametrize("language", ["en", "hi", "mr"])
@@ -114,7 +114,7 @@ def test_a_case_file_has_six_parts_and_claims_no_proof(language):
     case = case_service.brief("Trombay", "2025-11-23", language)
     assert sum(line.startswith("### ") for line in case["lines"]) == 6 and len(case["plans"]) == 1
     assert case["lines"][-1] == case_service.TEXT[language]["steps"][-1]
-    assert not any("Atomic" in line for line in case["lines"])
+    assert not any("Atomic" in line for line in case["lines"] if "Digital Sky" not in line)  # only in the flight warning, never as a source
 
 
 @pytest.mark.asyncio

@@ -3,7 +3,9 @@ law read at the linked text on 1 January 2027; nothing here is fetched while the
 
 from __future__ import annotations
 
+import re
 from urllib.parse import quote
+from xml.sax.saxutils import escape
 
 TOPICS = {"india": "Mumbai and India", "method": "Methods", "data": "Data", "sources": "Finding sources from space", "health": "Health"}
 
@@ -45,22 +47,28 @@ PAPERS: dict[str, tuple[str, str, int, str, str, str, str]] = {
     "ploton": ("method", "Ploton, P., Mortier, F., Réjou-Méchain, M., et al.", 2020,
         "Spatial validation reveals poor predictive performance of large-scale ecological mapping models",
         "Nature Communications, 11(1), 4540", "https://doi.org/10.1038/s41467-020-18321-y", "why maps can score too well"),
+    "openair": ("method", "Carslaw, D.C., Ropkins, K.", 2012,
+        "openair — An R package for air quality data analysis",
+        "Environmental Modelling & Software, 27-28, 52-61", "https://doi.org/10.1016/j.envsoft.2011.09.008", "free tools for hours, wind direction and trends"),
+    "grange": ("method", "Grange, S.K., Carslaw, D.C., Lewis, A.C., Boleti, E., Hueglin, C.", 2018,
+        "Random forest meteorological normalisation models for Swiss PM10 trend analysis",
+        "Atmospheric Chemistry and Physics, 18(9), 6223-6239", "https://doi.org/10.5194/acp-18-6223-2018", "how to take the weather out of a trend"),
     "mangaraj": ("india", "Mangaraj, P., Sahu, S.K., Beig, G.", 2024,
         "Development of emission inventory for air quality assessment and mitigation strategies over most populous Indian megacity, Mumbai",
         "Urban Climate, 55, 101928", "https://doi.org/10.1016/j.uclim.2024.101928", "Mumbai's own emission inventory"),
     "kulkarni": ("india", "Kulkarni, M.M.", 2006,
         "Source Apportionment of Human Exposure to Particulates in Mumbai, India",
         "Aerosol and Air Quality Research, 6(3), 281-294", "https://doi.org/10.4209/aaqr.2006.09.0005", "who breathes what in Mumbai (particles, not NO2)"),
-    "saw": ("india", "Saw, G.K., Dey, S., Kaushal, H., et al.", 2021,
+    "saw": ("india", "Saw, G.K., Dey, S., Kaushal, H., Lal, K.", 2021,
         "Tracking NO2 emission from thermal power plants in North India using TROPOMI data",
         "Atmospheric Environment, 259, 118514", "https://doi.org/10.1016/j.atmosenv.2021.118514", "power plants seen from the same satellite"),
     "biswal": ("india", "Biswal, A., Katoch, V., Singh, T., et al.", 2025,
         "Changing tropospheric NO2 dynamics across Indian air pollution hotspots",
         "Environmental Pollution, 373, 126160", "https://doi.org/10.1016/j.envpol.2025.126160", "how NO2 changed over India's hotspots"),
-    "siddiqui": ("india", "Siddiqui, A., Chauhan, P., Halder, S., et al.", 2022,
+    "siddiqui": ("india", "Siddiqui, A., Chauhan, P., Halder, S., Devadas, V., Kumar, P.", 2022,
         "Effect of COVID-19-induced lockdown on NO2 pollution using TROPOMI and ground-based CPCB observations in Delhi NCR, India",
         "Environmental Monitoring and Assessment, 194(10), 714", "https://doi.org/10.1007/s10661-022-10362-8", "this satellite against CPCB stations, in Delhi"),
-    "beirle2011": ("sources", "Beirle, S., Boersma, K.F., Platt, U., et al.", 2011,
+    "beirle2011": ("sources", "Beirle, S., Boersma, K.F., Platt, U., Lawrence, M.G., Wagner, T.", 2011,
         "Megacity Emissions and Lifetimes of Nitrogen Oxides Probed from Space",
         "Science, 333(6050), 1737-1739", "https://doi.org/10.1126/science.1207824", "city emissions from wind and satellite"),
     "beirle2019": ("sources", "Beirle, S., Borger, C., Dörner, S., et al.", 2019,
@@ -89,8 +97,21 @@ PAPERS: dict[str, tuple[str, str, int, str, str, str, str]] = {
 
 
 def citation(key: str) -> str:
+    """The paper as IEEE prints it (ReportLab markup): initials first, title in quotes, journal in italics, vol., no., pp., doi."""
     _, authors, year, title, where, link, _ = PAPERS[key]
-    return f"{authors} ({year}). {title}. {where}. {link}"
+    names = [f"{initials.replace('.', '. ').strip()} {family}" for family, initials in re.findall(r"([^,]+), ((?:[A-Z]\.)+)(?:, |$)", authors)]
+    if "et al." in authors:  # six authors or more
+        who = f"{names[0]} et al."
+    else:
+        who = " and ".join(names) if len(names) < 3 else f"{', '.join(names[:-1])}, and {names[-1]}"
+    place = f"<i>{escape(where)}</i>"
+    if m := re.fullmatch(r"(.+?), (\d+(?:-\d+)?)(?:\((\w+)\))?, (\S+)", where):
+        journal, volume, issue, pages = m.groups()
+        place = f"<i>{escape(journal)}</i>, vol. {volume}, " + (f"no. {issue}, " if issue else "") + (f"pp. {pages}" if "-" in pages else f"Art. no. {pages}")
+    elif m := re.fullmatch(r"(Proceedings .+), (\d+-\d+)", where):
+        place = f"in <i>{escape(m[1])}</i>, pp. {m[2]}"
+    at = f"doi: {link.removeprefix('https://doi.org/')}" if "doi.org" in link else f"[Online]. Available: {link}"
+    return f"{escape(who or authors)}, \u201c{escape(title)},\u201d {place}{'' if str(year) in where else f', {year}'}{', ' if 'doi.org' in link else '. '}{escape(at)}"
 
 
 def search_links(place: str) -> list[tuple[str, str]]:
