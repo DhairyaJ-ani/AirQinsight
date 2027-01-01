@@ -263,16 +263,14 @@ export default function TrendPanel({
           />
         </div>
 
-        {/* Regulatory Compliance Verdict */}
-        {hasData && <div className="p-2.5 rounded bg-surface border border-line flex items-center justify-between text-[11px]">
+        {/* Regulatory Compliance Verdict (for the NO₂ column, SourceContributions judges it from the station) */}
+        {hasData && !isColumn && <div className="p-2.5 rounded bg-surface border border-line flex items-center justify-between text-[11px]">
           <div className="flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-emerald-400" />
             <div>
               <div className="font-medium text-zinc-200">Regulatory Audit Status</div>
               <div className="text-[10px] text-zinc-400">
-                {isColumn
-                  ? 'Satellite column (not directly compared to surface NAAQS standard)'
-                  : data.regulatoryCompliance === 'COMPLIANT'
+                {data.regulatoryCompliance === 'COMPLIANT'
                   ? 'Below the national limit on the map; check a station'
                   : data.regulatoryCompliance === 'EXCEEDANCE_WARNING'
                   ? `Exceeds 24-hr NAAQS guideline for ${polName}`
@@ -282,16 +280,14 @@ export default function TrendPanel({
           </div>
           <span
             className={`font-mono text-[10px] font-bold px-1.5 py-0.5 rounded ${
-              isColumn
-                ? 'bg-zinc-500/20 text-zinc-300'
-                : data.regulatoryCompliance === 'COMPLIANT'
+              data.regulatoryCompliance === 'COMPLIANT'
                 ? 'bg-emerald-500/20 text-emerald-400'
                 : data.regulatoryCompliance === 'EXCEEDANCE_WARNING'
                 ? 'bg-amber-500/20 text-amber-400'
                 : 'bg-red-500/20 text-red-400'
             }`}
           >
-            {isColumn ? 'NOT ASSESSED' : data.regulatoryCompliance}
+            {data.regulatoryCompliance}
           </span>
         </div>}
       </div>

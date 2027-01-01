@@ -6,6 +6,7 @@ import ThemeToggle from '@/app/components/ThemeToggle';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Compass, Eye, EyeOff, AlertCircle, Loader2, CheckCircle2, ShieldCheck, Mail } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { AUDIENCES, type Audience } from '@/lib/audience';
 
 function SignUpForm() {
   const router = useRouter();
@@ -15,6 +16,7 @@ function SignUpForm() {
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
+  const [audience, setAudience] = useState<Audience>('general');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -62,6 +64,7 @@ function SignUpForm() {
         options: {
           data: {
             full_name: trimmedName,
+            audience,
           },
         },
       });
@@ -231,6 +234,26 @@ function SignUpForm() {
                   placeholder="name@organization.gov"
                   className="w-full px-3.5 py-2.5 rounded-lg bg-core border border-line text-sm text-fg placeholder-fg-subtle focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/50 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                 />
+              </div>
+
+              {/* Who the reports are for */}
+              <div>
+                <label htmlFor="audience" className="block text-xs font-medium text-fg-muted mb-1.5">
+                  I use this as
+                </label>
+                <select
+                  id="audience"
+                  disabled={isLoading}
+                  value={audience}
+                  onChange={(e) => setAudience(e.target.value as Audience)}
+                  className="w-full px-3.5 py-2.5 rounded-lg bg-core border border-line text-sm text-fg focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/50 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {AUDIENCES.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.label}: {a.hint}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               {/* Password */}

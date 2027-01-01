@@ -14,7 +14,7 @@ from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 from typing import Any
 
-from app.agent import guard, indic
+from app.agent import audience, guard, indic
 from app.agent.prompts import INTENT_PROMPT
 from app.agent.state import AgentState
 from app.agent.translations import translate
@@ -429,12 +429,15 @@ async def parse_intent(state: AgentState) -> AgentState:
     history = state.get("history", [])
 
     parsed = rule_based_parse(query, history)
-    if direct := emergency.answer(query, parsed["language"]) or guard.contact(query, parsed["language"]):
+    if direct := emergency.answer(query, parsed["language"]) or guard.contact(query, parsed["language"]) \
+            or audience.answer(query, parsed["language"], state.get("location")):
         return {**state, "intent": "knowledge", "response": direct, "language": parsed["language"], "requested_tasks": [],
                 "sources_asked": False, "drone_asked": False, "pollutant": "no2", "status": "thinking"}
     if refused := guard.refusal(query, parsed["language"]):
         return {**state, "intent": "off_topic", "response": refused, "language": parsed["language"], "requested_tasks": [],
                 "sources_asked": False, "drone_asked": False, "pollutant": "no2", "status": "thinking"}
+    if audience.wants_report(query) and parsed["intent"] in ("general_question", "analysis", "help"):
+        parsed["intent"] = "report"
     drone = asks_for_drone(query)
     named = places.find(query)
     if "case" in (state.get("requested_tasks") or []) or asks_for_case(query):

@@ -397,7 +397,7 @@ uv run pytest tests/test_sentinel_samples.py -v
 | `POST` | `/api/v1/simulator/run` | Authenticated | Counterfactual policy simulation (traffic, industry, construction) |
 | `GET` | `/api/v1/drone/target` | Authenticated | Place without a CPCB station that a drone could check |
 | `POST` | `/api/v1/agent/chat` | Authenticated | LangGraph multi-agent conversational environmental assistant |
-| `POST` | `/api/v1/reports/generate` | Authenticated | Generate regulatory CPCB compliance PDF report |
+| `POST` | `/api/v1/reports/generate` | Authenticated | Generate the PDF report; `audience`: `general`, `researcher` (a paper, English) or `officer` (a note for the file) |
 | `GET` | `/api/v1/globe/no2` | Public | 3D atmospheric globe planetary data layer |
 
 ---

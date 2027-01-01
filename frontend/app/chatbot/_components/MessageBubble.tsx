@@ -172,6 +172,7 @@ function Bubble({ message }: MessageBubbleProps) {
                 bbox={reportArtifact?.bbox}
                 data={reportArtifact?.data}
                 focus={reportArtifact?.focus}
+                audience={reportArtifact?.audience}
               />
             );
           }

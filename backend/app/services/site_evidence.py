@@ -155,6 +155,25 @@ def cell_drivers(lat: float, lon: float, date: str, language: str = "en") -> dic
     return cell and {"value": cell["value"], "average": explained["base_value"], "drivers": driver_rows(cell["drivers"], language)}
 
 
+def limit_check(lat: float, lon: float, date: str, estimate: float | None) -> dict:
+    """Was India's 24-hour NO2 limit kept at a point that day? {"status": over | within | unconfirmed, "text"}.
+    Only a CPCB station within ``VERIFY_KM`` decides: the map misses high readings, so it never clears a place."""
+    from ml_engine.report.station_check import VERIFY_KM, nearest, stored_day_mean
+
+    station = nearest(lat, lon, date)
+    value = stored_day_mean(station["sensor_id"], date)
+    where = f"{station['station']}, {station['km']} km away, measured {value:.0f} µg/m³ on average that day" if value is not None else None
+    if where and station["km"] <= VERIFY_KM:
+        if value > 80:
+            return {"status": "over", "text": f"{where}. India's 24-hour limit is 80."}
+        return {"status": "within", "text": f"{where}. India's 24-hour limit is 80; the WHO guideline is 25{' and was exceeded' if value > 25 else ''}."}
+    text = f"No CPCB station within {VERIFY_KM:.0f} km measured that day. "
+    if estimate is not None:
+        text += (f"Our 250 m map estimates {estimate:.0f} µg/m³, {'above' if estimate > 80 else 'below'} the limit of 80, "
+                 + ("but only a station can confirm it. " if estimate > 80 else "but it misses high readings, so it cannot clear this place. "))
+    return {"status": "unconfirmed", "text": text + (f"Nearest reading: {where}." if where else "")}
+
+
 def contributions(lat: float, lon: float, date: str, sites: list[dict]) -> dict:
     """Does the air at a point get dirtier when the wind comes from each site ({id, name, lat, lon})?
     {"headline", "day", "sites": [{id, result: supports | possible | against | unclear, percent, label, text}], "limits"}.
@@ -219,8 +238,9 @@ def contributions(lat: float, lon: float, date: str, sites: list[dict]) -> dict:
                     + (f"Strongest signs: {', '.join(likely[:3])}." if likely else "No single site stands out, and city traffic lies on the same side."))
     else:
         headline = "Two years of maps and wind show no clear sign that a listed site raises the NO\u2082 here."
+    cell = cell_drivers(lat, lon, date)
     return {"headline": headline, "day": _that_day(date, placed), "sites": out,
-            "cell": cell_drivers(lat, lon, date),
+            "cell": cell, "limit": limit_check(lat, lon, date, cell and cell["value"]),
             "limits": "Not shares of the pollution: each % covers everything on that side, traffic and homes included. "
                       "Based on satellite passes around 13:30; nights, when the wind often turns, are not covered."}
 

@@ -31,7 +31,7 @@ from typing import Any
 
 from langgraph.graph import END, StateGraph
 
-from app.agent import guard, indic
+from app.agent import audience, guard, indic
 from app.agent.memory import session_store
 from app.agent.mission_controller import mission_controller
 from app.agent.parser import CONVERSATIONAL, parse_intent
@@ -310,6 +310,8 @@ async def run_agent(user_query: str, session_id: str, extra_state: dict[str, Any
     # Override with any extra state (e.g. from form submission or docx)
     if extra_state:
         initial_state.update(guard.clean(extra_state))
+    who = audience.said(user_query) or (extra_state and audience.of_role(extra_state.get("role"))) or initial_state.get("audience") or "general"
+    initial_state["audience"] = who
 
     # Run graph — invalidate cache so re-compilation picks up new nodes
     global _compiled_graph
@@ -317,6 +319,10 @@ async def run_agent(user_query: str, session_id: str, extra_state: dict[str, Any
     graph = get_graph()
     with guard.inside():
         final_state = await graph.ainvoke(initial_state)
+
+    if who != "general" and final_state.get("intent") not in CONVERSATIONAL and final_state.get("artifacts"):
+        final_state["artifacts"] = [{**a, "audience": who} for a in final_state["artifacts"]]
+        final_state["response"] = f"{final_state['response']}\n\n{audience.tail(who, final_state.get('language', 'en'))}"
 
     # Save to session memory
     session_store.add_message(session_id, "user", user_query)
@@ -326,7 +332,7 @@ async def run_agent(user_query: str, session_id: str, extra_state: dict[str, Any
 
     # Persist extracted fields for next turn
     persistent_keys = [
-        "organization", "role", "location", "bbox", "observation_date",
+        "audience", "organization", "role", "location", "bbox", "observation_date",
         "forecast_duration", "language", "intent",
     ]
     persist = {k: final_state[k] for k in persistent_keys if final_state.get(k)}

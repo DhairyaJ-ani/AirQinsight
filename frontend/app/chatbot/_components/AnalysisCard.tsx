@@ -47,7 +47,14 @@ interface AnalysisCardProps {
   data?: AnalysisData;
   /** The question was about drones or sources only: just that PDF is offered, not the area's figures. */
   focus?: string;
+  /** Who the PDF is laid out for. */
+  audience?: string;
 }
+
+const FOR: Record<string, { download: string; file: string }> = {
+  researcher: { download: 'Download as Research Paper (PDF)', file: 'Paper' },
+  officer: { download: 'Download Note for File (PDF)', file: 'File_Note' },
+};
 
 const ONLY: Record<string, { title: string; download: string; file: string }> = {
   drone: { title: 'Drone Survey Report', download: 'Download Drone Report (PDF)', file: 'Drone_Survey_Report' },
@@ -88,10 +95,12 @@ export default function AnalysisCard({
   bbox = '',
   data,
   focus,
+  audience,
 }: AnalysisCardProps) {
   const t = useCardText();
   const language = useContext(CardLanguage);
   const only = focus ? ONLY[focus] : undefined;
+  const reader = audience ? FOR[audience] : undefined;
   const [isDownloading, setIsDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
 
@@ -126,6 +135,7 @@ export default function AnalysisCard({
           language,
           city: location,
           ...(only ? { focus } : {}),
+          ...(reader ? { audience } : {}),
         }),
       });
 
@@ -139,7 +149,7 @@ export default function AnalysisCard({
       const link = document.createElement('a');
       link.href = url;
       const cleanLoc = location.replace(/[^a-zA-Z0-9]/g, '_');
-      link.download = `${only ? only.file : 'NO2_Regulatory_Report'}_${cleanLoc}_${date || 'analysis'}.pdf`;
+      link.download = `${only ? only.file : 'NO2_Regulatory_Report'}${reader ? `_${reader.file}` : ''}_${cleanLoc}_${date || 'analysis'}.pdf`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -307,7 +317,7 @@ export default function AnalysisCard({
           ) : (
             <>
               <Download className="w-3.5 h-3.5" />
-              {t(only ? only.download : 'Download Official PDF Report')}
+              {t(reader ? reader.download : only ? only.download : 'Download Official PDF Report')}
             </>
           )}
         </button>

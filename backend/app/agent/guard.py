@@ -21,7 +21,7 @@ log = logging.getLogger("agent.guard")
 
 TASKS = ("downscale", "forecast", "report", "hotspot", "analysis", "case")
 LANGUAGE = {"english": "en", "en": "en", "hindi": "hi", "hi": "hi", "हिन्दी": "hi", "हिंदी": "hi", "marathi": "mr", "mr": "mr", "मराठी": "mr"}
-FIELDS = ("organization", "role", "location", "bbox", "observation_date", "forecast_duration", "requested_tasks", "additional_notes", "language")
+FIELDS = ("audience", "organization", "role", "location", "bbox", "observation_date", "forecast_duration", "requested_tasks", "additional_notes", "language")
 MAX_FIELD = 1000  # characters
 
 # live CPCB readings, and the language model the first time a question is asked
@@ -65,7 +65,8 @@ CAN = {
           "- **Case file** for one Mumbai neighbourhood: *\"Build a case for Andheri East on 23 Nov 2025\"*\n"
           "- **NO₂ maps, reports, drone plans and what-if tests** for Mumbai, 1 Nov to 31 Dec 2025 and 1 Nov to 20 Dec 2026\n"
           "- **Live forecast** from CPCB stations in Mumbai and Delhi\n"
-          "- **Questions** about NO₂, PM2.5, health, the limits and how accurate we are\n\n"
+          "- **Questions** about NO₂, PM2.5, health, the limits and how accurate we are\n"
+          "- **Papers and laws**: say *\"I am a researcher\"* or *\"I am an officer\"* to get reports laid out for you\n\n"
           "I use stored maps and CPCB readings only. I do not browse the web, start new satellite downloads, send messages, fly drones or issue notices.",
     "hi": "**मैं यहाँ क्या कर सकता हूँ**\n"
           "- मुंबई के एक इलाके की **केस फ़ाइल**: *\"अंधेरी की केस फ़ाइल बनाओ, 23 नवंबर 2025\"*\n"
@@ -114,6 +115,8 @@ def clean(form: dict[str, Any] | None) -> dict[str, Any]:
         out["requested_tasks"] = [t for t in out["requested_tasks"] if t in TASKS]
     if "language" in out:
         out["language"] = LANGUAGE.get(str(out["language"]).strip().lower(), "en")
+    if out.get("audience") not in (None, "general", "researcher", "officer"):
+        out.pop("audience")
     if not _is_box(out.get("bbox")):
         out.pop("bbox", None)
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(out.get("observation_date", ""))):

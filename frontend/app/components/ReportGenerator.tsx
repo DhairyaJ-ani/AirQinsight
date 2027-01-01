@@ -30,6 +30,8 @@ import {
 } from 'lucide-react';
 
 import DatePicker from '../visualization/_components/DatePicker';
+import { useAudience } from '@/lib/audience';
+import AudiencePicker from './AudiencePicker';
 import { supabase } from '@/lib/supabase';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
@@ -685,6 +687,7 @@ export default function ReportGenerator({
 }: ReportGeneratorProps) {
   const [latestDate] = useState<string>(() => isoDate(new Date(Date.now() - WEATHER_LAG_DAYS * DAY_MS)));
   const [language, setLanguage] = useState<LanguageId>('en');
+  const [audience] = useAudience();
   const [ownDate, setOwnDate] = useState<string>(latestDate);
   const useUploaded = Boolean(availableDates && availableDates.length > 0);
   // with uploaded data the date is shared with the map and the pinpoint card
@@ -761,6 +764,7 @@ The analysis runs automatically with your first question.`,
       end_date: reportDate,
       language,
       use_ai: true,
+      audience,
       city: placeName(locationName),
       ...(useUploaded ? { data_source: 'upload' } : {}),
     };
@@ -1052,6 +1056,8 @@ The analysis runs automatically with your first question.`,
               ))}
             </div>
           </div>
+
+          <AudiencePicker />
 
           {/* Date Picker */}
           <div className="flex items-center gap-1.5">

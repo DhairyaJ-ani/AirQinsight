@@ -1,17 +1,25 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Building, Car, Factory, Loader2, Zap } from 'lucide-react';
+import { Building, Car, Factory, Loader2, ShieldCheck, Zap } from 'lucide-react';
 import { POISource } from '@/lib/types';
 import FineCell, { FineCellValue } from './FineCell';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+
+const LIMIT = {
+  over: { label: 'OVER LIMIT', color: 'bg-red-500/20 text-red-400' },
+  within: { label: 'WITHIN LIMIT', color: 'bg-emerald-500/20 text-emerald-400' },
+  unconfirmed: { label: 'NOT CONFIRMED', color: 'bg-amber-500/20 text-amber-400' },
+};
 
 interface Contributions {
   sites: { id: string; result: 'supports' | 'possible' | 'unclear' | 'against'; percent: number | null; label: string; text: string }[];
   limits: string;
   /** The downscaled 250 m cell at the pin; null on days without a stored map. */
   cell: FineCellValue | null;
+  /** The 24-hour limit that day: a CPCB station decides, the map alone does not. */
+  limit?: { status: keyof typeof LIMIT; text: string }; // missing from an older backend
 }
 
 interface Props {
@@ -110,6 +118,19 @@ export default function SourceContributions({ lat, lon, date, pollutant, sources
         })}
         {data && <p className="text-[10px] text-zinc-400">{data.limits}</p>}
       </div>
+
+      {data?.limit && (
+        <div className="p-2.5 rounded bg-surface border border-line text-[11px]">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="w-4 h-4 shrink-0 text-emerald-400" />
+            <span className="font-medium text-zinc-200">India&apos;s NO₂ limit that day</span>
+            <span className={`ml-auto shrink-0 font-mono text-[10px] font-bold px-1.5 py-0.5 rounded ${LIMIT[data.limit.status].color}`}>
+              {LIMIT[data.limit.status].label}
+            </span>
+          </div>
+          <p className="mt-1 text-zinc-400 leading-snug">{data.limit.text}</p>
+        </div>
+      )}
     </>
   );
 }

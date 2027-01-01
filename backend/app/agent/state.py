@@ -166,6 +166,7 @@ class AgentState(TypedDict, total=False):
     # ── Extracted / validated parameters ───────────────────────────────────
     organization: str
     role: str
+    audience: str                        # who reads the answer: general | researcher | officer
     location: str
     bbox: str                             # "west,south,east,north"
     observation_date: str                 # YYYY-MM-DD

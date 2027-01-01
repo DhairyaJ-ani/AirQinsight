@@ -100,6 +100,12 @@ The training data and scripts in `backend/cache/national10` (125 MB) and `backen
      75 ground sensors planned, PM2.5 and PM10): they show where it is high, we prepare the inspection. Do not say "only we find the source": MANAS plans that too.
 7. The team is building sensors for buses and other vehicles. Place them beside a CPCB station first; readings between stations are what the map lacks.
 
+## Reports for the reader (1 January 2027, committed, not pushed)
+- Reader: general, researcher or officer. Set by the switch in the chat and report page, at sign-up (`user_metadata.audience`, no SQL needed), by saying so in the chat, or by the role on a form. It changes layout only and gives no rights.
+- Researcher: the PDF is a paper in English (`ml_engine/report/audience.py`). Officer: a note for the file with the law, in three languages. General: the advice now comes first and the technical tables last.
+- Papers and laws are a checked list in `ml_engine/report/references.py`, plus ready-made Google Scholar and OpenAlex searches. No crawler and no key. Laws need a legal check before real use.
+- Pin panel: "Not assessed" is replaced by a check against the CPCB station of that day (`site_evidence.limit_check`). Only a station within 2 km decides; the map alone never clears a place.
+
 ## Checked
 All suites pass (474 app, 174 model). `./start.sh` was run by a reviewer in a clean copy on macOS; Windows and Linux were not tried.
 
