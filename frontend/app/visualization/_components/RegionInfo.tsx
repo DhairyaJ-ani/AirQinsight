@@ -10,6 +10,8 @@ export interface RegionInfoProps {
   bbox: [number, number, number, number] | null;
   no2: Float32Array | null;
   availableDates?: string[];
+  /** The day is made from fast data; the final data is not out yet. */
+  preliminary?: boolean;
   selectedDate?: string;
   onDateChange?: (date: string) => void;
   isLoadingDate?: boolean;
@@ -27,6 +29,7 @@ export default function RegionInfo({
   bbox,
   no2,
   availableDates = [],
+  preliminary = false,
   selectedDate = '',
   onDateChange,
   isLoadingDate = false,
@@ -157,6 +160,7 @@ export default function RegionInfo({
             <span className="text-[10px] text-zinc-500">
               {availableDates.length} satellite days
             </span>
+            {preliminary && <span className="text-[10px] text-amber-400" title="Made from fast data; replaced when the final data is out">Preliminary</span>}
           </div>
           <DatePicker
             availableDates={availableDates}

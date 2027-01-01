@@ -139,7 +139,7 @@ async def test_questions_of_the_second_review(question, parts):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("question,date,assumed", [
-    ("What if we cut traffic by 30% in Mumbai?", "2026-12-19", True),  # the latest clear stored day
+    ("What if we cut traffic by 30% in Mumbai?", "2026-12-20", True),  # the latest clear stored day
     ("What happens in Mumbai on 19 Dec 2026 if we cut industry by 70%?", "2026-12-19", False),
 ])
 async def test_a_what_if_with_a_percentage_is_simulated(question, date, assumed):

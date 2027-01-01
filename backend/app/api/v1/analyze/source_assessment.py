@@ -24,6 +24,7 @@ import numpy as np
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.dependencies import get_current_user
+from app.services import latest_days
 from app.services import site_evidence, upload_data
 from app.services.site_evidence import CLEAR_PERCENT, HELD
 from app.services.station_forecast_service import covered_city
@@ -323,7 +324,8 @@ async def source_assessment(
         "dataset_id": upload_data.dataset_id(pol_key, date),
         "observation_date": date,
         "source_location": {"lat": lat, "lon": lon},
-        "source_provenance": meta["source"],
+        "source_provenance": meta["source"] if date not in latest_days.preliminary(pol_key)
+        else f"{meta['source'].replace('OFFL', 'near real time')}, preliminary",
         "cell": fine,  # the downscaled 250 m cell; None on days without a stored fine map
         "local_value": local_value,
         "local_units": meta["units"],

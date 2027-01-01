@@ -48,6 +48,7 @@ from app.agent.specialists import (
 from app.agent.state import AgentState
 from app.agent.tools import execute_tools
 from app.agent.validators import validate_fields
+from app.services.latest_days import with_latest_day
 
 log = logging.getLogger("agent.graph")
 
@@ -315,6 +316,10 @@ async def run_agent(user_query: str, session_id: str, extra_state: dict[str, Any
     graph = get_graph()
     with guard.inside():
         final_state = await graph.ainvoke(initial_state)
+
+    for field in ("response", "follow_up_question"):
+        if isinstance(final_state.get(field), str):
+            final_state[field] = with_latest_day(final_state[field])
 
     # Save to session memory
     session_store.add_message(session_id, "user", user_query)

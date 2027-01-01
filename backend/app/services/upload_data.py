@@ -13,6 +13,8 @@ import numpy as np
 import pandas as pd
 import rasterio
 
+from app.services import latest_days
+
 
 CLOUDY_ERROR = 27  # umol/m2, mean error of filled cells, real cloud shapes laid over clear days (28 partly cloudy, 27 overcast)
 MAX_CELLS = 1_000_000  # of an uploaded raster; a day of a city has a few hundred
@@ -35,9 +37,10 @@ def data_dir(pollutant: str = "no2") -> Path:
 
 def _periods(pollutant: str = "no2") -> list[Path]:
     """The folder of the first uploaded period and those added later (subfolders such as ``2026``). Each NO2 folder has
-    its own model run, so adding a period leaves the maps of the others as they are."""
-    d = data_dir(pollutant)
-    return [d, *sorted(p for p in d.glob("20*") if p.is_dir())]
+    its own model run, so adding a period leaves the maps of the others as they are. Last, the days after them that
+    ``latest_days`` fetched."""
+    d, latest = data_dir(pollutant), latest_days.home() / (pollutant or "no2").upper()
+    return [d, *sorted(p for p in d.glob("20*") if p.is_dir()), *([latest] if latest.is_dir() else [])]
 
 
 def day_file(date: str, pollutant: str = "no2") -> Path | None:
@@ -52,14 +55,15 @@ def period_dir(date: str, pollutant: str = "no2") -> Path:
 
 def dataset_id(pollutant: str, date: str) -> str:
     """Id of the bundled dataset (``/historical/datasets``) with this day."""
-    period = "50day_2026" if period_dir(date, pollutant).name == "2026" else "61day_2025"
+    folder = period_dir(date, pollutant)
+    period = "latest" if folder.parent == latest_days.home() else "50day_2026" if folder.name == "2026" else "61day_2025"
     return f"no2_{period}" if pollutant == "no2" else f"{pollutant}_cams_{period}"
 
 
 def default_date(pollutant: str = "no2") -> str | None:
-    """The latest fully clear day."""
+    """The newest day of which the satellite saw at least half; the cloudy rest of it is estimated."""
     dates = available_dates(pollutant)
-    return next((d for d in reversed(dates) if not cloudy(pollutant, d).any()), dates[-1] if dates else None)
+    return next((d for d in reversed(dates) if cloudy(pollutant, d).mean() <= 0.5), dates[-1] if dates else None)
 
 
 def available_dates(pollutant: str = "no2") -> list[str]:
@@ -240,7 +244,11 @@ PLUME_CELLS = 4  # plume cells per satellite pixel side (about 1 km)
 @lru_cache(maxsize=1)
 def hourly_wind() -> pd.DataFrame:
     """Hourly ERA5 wind (u10, v10; m/s) and mixing height (blh; m) of the uploaded area and period, in UTC."""
-    return pd.read_csv(WIND_FILE, parse_dates=["time_utc"])
+    bundled, latest = pd.read_csv(WIND_FILE, parse_dates=["time_utc"]), latest_days.home() / "wind.csv"
+    if not latest.exists():
+        return bundled
+    after = pd.read_csv(latest, parse_dates=["time_utc"])  # forecast-model wind
+    return pd.concat([bundled, after[after["time_utc"] > bundled["time_utc"].max()]], ignore_index=True)
 
 
 @lru_cache(maxsize=12)
@@ -331,6 +339,7 @@ def point_forecast(lat: float, lon: float, date: str, horizons_h: tuple[int, ...
         "units": units,
         "measurement_type": measurement_type,
         "inside": inside,
+        "preliminary": used in latest_days.preliminary(pol_key),
         "estimated": raw is not None and bool(np.isnan(raw["no2"]).all()),  # cloudy cell: the model's estimate
         "value": round(float(arr[j, i]), 1),
         "horizons": [{"hours": hr, "value": round(float(result.no2_hybrid[by_h[hr]][j, i]), 1),

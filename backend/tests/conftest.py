@@ -1,7 +1,11 @@
+import os
+
 import pytest
 import pytest_asyncio
 from unittest.mock import AsyncMock, MagicMock, patch
 from httpx import AsyncClient, ASGITransport
+
+os.environ["LATEST_DATA_DIR"] = "data/no-latest-days"  # tests see the bundled days only, not what this computer fetched
 
 from app.main import app
 from app.dependencies import get_current_user, require_admin

@@ -30,7 +30,7 @@ log = logging.getLogger(__name__)
 
 S5P_COLLECTION = "COPERNICUS/S5P/{product}/L3_NO2"  # product: OFFL (reprocessed) or NRTI (near real time)
 S5P_BAND = "tropospheric_NO2_column_number_density"
-S5P_CO_COLLECTION = "COPERNICUS/S5P/OFFL/L3_CO"
+S5P_CO_COLLECTION = "COPERNICUS/S5P/{product}/L3_CO"
 S5P_CO_BAND = "CO_column_number_density"
 CO_SCALE = 1e3  # mol/m^2 -> mmol/m^2
 S5P_NATIVE_SCALE_M = 1113.2
@@ -255,14 +255,14 @@ def fetch_s5p(dates: pd.DatetimeIndex, grid: GridSpec, cfg: PipelineConfig) -> n
     return _fetch_s5p_band(dates, grid, cfg, collection_id, S5P_BAND, mask_fn, f"S5P NO2 {cfg.s5p_product}") * COLUMN_SCALE
 
 
-def fetch_co(dates: pd.DatetimeIndex, grid: GridSpec, cfg: PipelineConfig) -> np.ndarray:
+def fetch_co(dates: pd.DatetimeIndex, grid: GridSpec, cfg: PipelineConfig, product: str = "OFFL") -> np.ndarray:
     """S5P total CO column (mmol/m^2), gap-free.
 
     CO is co-emitted with NOx by combustion but lives for weeks, so it marks polluted air masses sitting
     over the city. The L3 product is already QA-filtered; remaining gaps are filled spatially (nearest
     cell) and, for fully missing days, by linear interpolation in time.
     """
-    arr = _fetch_s5p_band(dates, grid, cfg, S5P_CO_COLLECTION, S5P_CO_BAND, None, "S5P CO") * CO_SCALE
+    arr = _fetch_s5p_band(dates, grid, cfg, S5P_CO_COLLECTION.format(product=product), S5P_CO_BAND, None, "S5P CO") * CO_SCALE
     for t in range(arr.shape[0]):
         if np.isfinite(arr[t]).any():
             arr[t] = fill_nan_nearest(arr[t])

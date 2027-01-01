@@ -62,6 +62,8 @@ def _mixing_height(period: Path) -> dict[str, float] | None:
     _, stack, transform = _days("no2")
     y, x = upload_data.cell_centres(transform, stack.shape[1:])
     dates = [d for d in upload_data.available_dates() if upload_data.period_dir(d) == period]
+    if len(dates) < MIN_DAYS:
+        return None
     days = [upload_data._run_day("coarse_raw.nc", d, y, x) for d in dates]
     if any(d is None for d in days):
         return None

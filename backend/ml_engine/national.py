@@ -124,7 +124,7 @@ def _daily_image(day: pd.Timestamp, utc_hour: float):
     no2 = ee.Image(ee.Algorithms.If(no2_col.size().gt(0), no2.mean(), gee._empty(gee.S5P_BAND))).rename("no2")
     no2_valid = no2.mask().rename("no2_valid").unmask(0)
 
-    co_col = ee.ImageCollection(gee.S5P_CO_COLLECTION).filterDate(d0, d1).select(gee.S5P_CO_BAND)
+    co_col = ee.ImageCollection(gee.S5P_CO_COLLECTION.format(product="OFFL")).filterDate(d0, d1).select(gee.S5P_CO_BAND)
     co = ee.Image(ee.Algorithms.If(co_col.size().gt(0), co_col.mean(), gee._empty(gee.S5P_CO_BAND))).rename("co")
 
     centre = day + timedelta(hours=utc_hour)

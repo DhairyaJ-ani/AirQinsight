@@ -85,6 +85,7 @@ export interface PinpointAttributionResult {
   /** Whether the value, forecast and wind are real; without it they are empty and must not be shown. */
   dataStatus: 'loading' | 'none' | 'ok';
   /** Cloudy cell: the value is the model's estimate. */
+  preliminary?: boolean;
   estimated?: boolean;
 }
 

@@ -13,7 +13,7 @@ import rasterio
 from app.core.config import get_supabase
 from app.dependencies import get_current_user, require_operator
 from app.models.downscale import DownscaleMapResponse
-from app.services import downscale_service, upload_data
+from app.services import downscale_service, latest_days, upload_data
 from ml_engine.plume import STEP_MIN, wind_at
 
 router = APIRouter()
@@ -41,6 +41,7 @@ async def get_available_dates(
         "pollutant": pol_key,
         "source": str(upload_data.data_dir(pol_key)) if dates else "none",
         "default_date": upload_data.default_date(pol_key),
+        "preliminary": latest_days.preliminary(pol_key),
     }
 
 

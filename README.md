@@ -341,6 +341,7 @@ AirQ Insight comes pre-packaged with genuine, verified satellite and atmospheric
 - **8-Day Fast Sample Subset (`backend/data/sentinel_test_samples/`):** Curated clear and cloudy sample rasters with complete checksum manifest (`manifest.csv`).
 - **14-Day Sample Inputs (`backend/data/sample_inputs/mumbai_2025-11-24_to_2025-12-07/`):** Plug-and-play batch for executing ML downscaling and output generation.
 - **555-Raster CAMS Multi-Pollutant Catalog (`backend/data/pollutant_samples/`):** the same 111 days across $\text{PM}_{2.5}$, $\text{PM}_{10}$, $\text{SO}_2$, $\text{O}_3$, and $\text{CO}$.
+- **Newest Days (`backend/data/latest/`, not in git):** while the backend runs, it looks for the days after the bundled ones and adds their maps for all six pollutants: at most four runs a day, at least three hours apart. It needs `EE_PROJECT`. Days made from fast (near real time) satellite data or forecast weather are marked "Preliminary" and replaced when the final data is out. If Earth Engine cannot be reached, the stored days stay. `LATEST_DATA=off` in `backend/.env` switches it off; `python -m app.services.latest_days` in `backend/` runs it by hand.
 - **Ground Sensor Networks (`backend/data/cpcb_stations.csv` & `cpcb_mumbai.csv`):** 550+ CPCB CAAQMS monitoring station coordinates and hourly/daily ground truth readings.
 
 *For full details on projections, pixel spacing, and data formats, see [SAMPLE_DATA_AND_TEST_CASES.md](SAMPLE_DATA_AND_TEST_CASES.md).*

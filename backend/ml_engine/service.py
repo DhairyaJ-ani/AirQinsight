@@ -114,7 +114,11 @@ def _run(bbox: tuple[float, float, float, float], day: pd.Timestamp, ee_project:
 
 
 def _files_run_dir(input_dir: str | Path) -> Path:
-    """Cache location of the run on a folder of daily GeoTIFFs (keyed by file names and sizes)."""
+    """Cache location of the run on a folder of daily GeoTIFFs (keyed by file names and sizes), or the run
+    its ``run.txt`` names (the latest days: ``app.services.latest_days``)."""
+    named = Path(input_dir) / "run.txt"
+    if named.exists():
+        return RUNS_ROOT / named.read_text().strip()
     files = sorted(Path(input_dir).glob("*.tif"))
     model_tag = _model_tag()
     key = hashlib.sha1(json.dumps([RUN_FORMAT, "files-ensemble", [(f.name, f.stat().st_size) for f in files],

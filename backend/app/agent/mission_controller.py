@@ -19,6 +19,7 @@ from app.agent.parser import detect_pollutant
 from app.agent.specialists import NO_MAP
 from app.agent.state import AgentState, MissionBrief
 from app.agent.translations import translate, translate_card
+from app.services import latest_days
 from app.services.case_service import brief as case_brief
 from app.services.reports_service import sources_brief
 from app.services.station_forecast_service import NAMES
@@ -291,7 +292,9 @@ async def mission_controller(state: AgentState) -> AgentState:
     if state.get("date_moved"):
         response_parts.append("There is no stored map of the day you asked for, so this answer is about the closest day that has one.\n")
     elif state.get("date_assumed"):
-        response_parts.append("You named no day, so this is the latest clear day with a stored map.\n")
+        response_parts.append("You named no day, so this is the latest mostly clear day with a stored map.\n")
+    if ensemble and (state.get("observation_date") or "")[:10] in latest_days.preliminary():
+        response_parts.append("**Preliminary map:** it is made from fast satellite data and is replaced when the final data is out.\n")
     if map_only:
         west, south, east, north = map(float, state["bbox"].split(","))
         found = await asyncio.to_thread(measured, state["observation_date"][:10], (west, south, east, north))

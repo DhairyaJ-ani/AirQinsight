@@ -32,7 +32,7 @@ function getSeedFromTimestamp(ts: string): number {
 
 export function useGeoTiffLoader(
   timestamps: string[] = [],
-  datasetId: string = 'no2_50day_2026',
+  datasetId: string = 'no2_latest',
   pollutant: string = 'no2'
 ): UseGeoTiffLoaderReturn {
   const cacheRef = useRef<Map<string, Frame>>(new Map());

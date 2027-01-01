@@ -1,4 +1,5 @@
 import os
+from contextlib import asynccontextmanager
 
 import truststore
 
@@ -15,8 +16,16 @@ from ml_engine.service import RUNS_ROOT
 
 from app.api.v1.router import v1_router
 from app.core.same_site import SameSite
+from app.services import latest_days
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    latest_days.start()  # keeps the newest satellite days coming while the app runs
+    yield
+
 
 app = FastAPI(
+    lifespan=lifespan,
     title="Air Quality Downscaling & Analysis API",
     description=(
         "Backend API for the AI/ML Satellite-Based Air Quality Downscaling & Analysis System. "

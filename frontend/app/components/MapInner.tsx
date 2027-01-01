@@ -438,7 +438,7 @@ export default function MapInner({
             anchor: new google.maps.Point(0, 0),
           },
           map: map,
-          title: `ERA5 wind: ${speed} m/s towards ${heading}°`,
+          title: `Wind: ${speed} m/s towards ${heading}°`,
         });
 
         marker.addListener('click', () => {
@@ -453,7 +453,7 @@ export default function MapInner({
                 </div>
               </div>
             `;
-            infoWindowRef.current.setOptions({ headerContent: 'ERA5 10m wind flow', content });
+            infoWindowRef.current.setOptions({ headerContent: 'Wind at 10 m', content });
             infoWindowRef.current.open(map, marker);
           }
         });
