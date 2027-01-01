@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 from functools import lru_cache
 from pathlib import Path
+from threading import Lock
 
 import numpy as np
 import pandas as pd
@@ -50,15 +51,12 @@ def _load(run_dir: Path, name: str) -> xr.Dataset:
     return xr.load_dataset(run_dir / name, engine="h5netcdf").drop_vars("spatial_ref", errors="ignore")
 
 
-@lru_cache(maxsize=32)
-def explain_hotspots(run_dir: Path, date: str, area: tuple[float, float, float, float] | None = None,
-                     points: tuple[tuple[float, float], ...] = ()) -> dict:
-    """Drivers of the map of ``date`` at its main hotspots (those within ``area`` if given), and over the whole map.
+_one_at_a_time = Lock()  # pages that ask for the same day together wait for one computation
 
-    ``points``: more (lat, lon) places to explain; they follow the hotspots, each with its index as ``point``.
-    Points outside the map are left out.
-    Raises LookupError when the stored map cannot be explained (other model kind, or a map this model did not make).
-    The result is cached and shared: do not modify it."""
+
+@lru_cache(maxsize=4)
+def _day(run_dir: Path, date: str) -> tuple:
+    """(grid, its static maps, the model's inputs, NO2 map, base value, SHAP values per group) of a whole day: about 5 seconds."""
     report = json.loads((run_dir / "report.json").read_text())
     if Path(report.get("pretrained_surface_model", {}).get("source", "")).name != PRETRAINED_SURFACE_MODEL.name:
         raise LookupError("This map was not made by the pre-trained ground-level model.")
@@ -83,10 +81,23 @@ def explain_hotspots(run_dir: Path, date: str, area: tuple[float, float, float, 
     base = float(shap[0, -1])
     keys = [_group_of(n) for n in model.input_features]
     groups = {g: shap[:, [i for i, k in enumerate(keys) if k == g]].sum(axis=1) for g in GROUPS if g in keys}
+    return GridSpec(**report["grids"]["fine"]), static, arrays, surface, base, groups
+
+
+@lru_cache(maxsize=32)
+def explain_hotspots(run_dir: Path, date: str, area: tuple[float, float, float, float] | None = None,
+                     points: tuple[tuple[float, float], ...] = ()) -> dict:
+    """Drivers of the map of ``date`` at its main hotspots (those within ``area`` if given), and over the whole map.
+
+    ``points``: more (lat, lon) places to explain; they follow the hotspots, each with its index as ``point``.
+    Points outside the map are left out.
+    Raises LookupError when the stored map cannot be explained (other model kind, or a map this model did not make).
+    The result is cached and shared: do not modify it."""
+    with _one_at_a_time:
+        grid, static, arrays, surface, base, groups = _day(run_dir, date)
     mean_abs = {g: float(np.abs(v).mean()) for g, v in groups.items()}
     order = sorted(groups, key=mean_abs.get, reverse=True)
 
-    grid = GridSpec(**report["grids"]["fine"])
     places = _hotspots(surface, grid, static, _stations(), cells=area_cells(grid, area))
     for i, (lat, lon) in enumerate(points):
         rows, cols, inside = grid.index_of(np.array([lon]), np.array([lat]))
@@ -106,7 +117,7 @@ def explain_hotspots(run_dir: Path, date: str, area: tuple[float, float, float, 
                          "cell": [int(rows[0]), int(cols[0])], "value": round(float(surface.flat[cell]), 1),
                          "sources": h["sources"], "drivers": drivers, "point": h.get("point")})
 
-    sample = np.linspace(0, len(x) - 1, BEESWARM_CELLS).astype(int)
+    sample = np.linspace(0, surface.size - 1, BEESWARM_CELLS).astype(int)
     beeswarm = []
     for g in order:
         values = arrays[GROUPS[g][1]].ravel()[sample]

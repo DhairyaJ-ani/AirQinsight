@@ -433,6 +433,18 @@ def forget() -> None:
         cached.cache_clear()
 
 
+def warm() -> None:
+    """Works out what the pages ask first on the day they open on, so that the first visitor does not wait for it."""
+    from app.services import site_evidence, upload_data
+
+    if day := upload_data.default_date():
+        lat, lon = 19.0269, 72.8383  # Shivaji Park, where the map opens; the simulator uses the same day
+        site_evidence._days("no2")
+        site_evidence.limit_check(lat, lon, day, None)
+        site_evidence.cell_drivers(lat, lon, day)
+        upload_data.point_forecast(lat, lon, day)
+
+
 def watch() -> None:
     """Runs for as long as the app does, in a thread of its own."""
     seen, child = None, None
@@ -442,6 +454,7 @@ def watch() -> None:
             if changed != seen:
                 seen = changed
                 forget()
+                warm()
             if (child is None or child.poll() is not None) and due():
                 with open(_log_file(), "ab") as out:  # a process of its own at low priority: the pages stay quick
                     child = subprocess.Popen([sys.executable, "-m", "app.services.latest_days"], cwd=BACKEND, stdout=out, stderr=out,

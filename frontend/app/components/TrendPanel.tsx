@@ -145,6 +145,11 @@ export default function TrendPanel({
                   Preliminary
                 </span>
               )}
+              {selectedDate && selectedDate < dates[dates.length - 1] && (
+                <button type="button" onClick={() => onDateChange(dates[dates.length - 1])} className="ml-2 text-[10px] text-blue-400 hover:underline cursor-pointer">
+                  Newest satellite day
+                </button>
+              )}
             </div>
           )}
         </div>

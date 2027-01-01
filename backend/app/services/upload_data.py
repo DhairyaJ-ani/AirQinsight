@@ -4,6 +4,7 @@ the area reports."""
 
 from __future__ import annotations
 
+import itertools
 import math
 import re
 from functools import lru_cache
@@ -60,10 +61,22 @@ def dataset_id(pollutant: str, date: str) -> str:
     return f"no2_{period}" if pollutant == "no2" else f"{pollutant}_cams_{period}"
 
 
+MIN_STATIONS = 10  # of Mumbai's about 25, for a day to open on
+
+
 def default_date(pollutant: str = "no2") -> str | None:
-    """The newest day of which the satellite saw at least half; the cloudy rest of it is estimated."""
+    """The day the pages open on: the newest of which the satellite saw at least half (the cloudy rest of it is estimated) and
+    that CPCB stations measured too. Their readings come days later: without any in the last week, the newest half-clear day."""
+    from ml_engine.report.station_hours import readings_of
+
     dates = available_dates(pollutant)
-    return next((d for d in reversed(dates) if cloudy(pollutant, d).mean() <= 0.5), dates[-1] if dates else None)
+    clear = (d for d in reversed(dates) if cloudy(pollutant, d).mean() <= 0.5)
+    newest = next(clear, dates[-1] if dates else None)
+    if newest is None:
+        return None
+    week = str((pd.Timestamp(newest) - pd.Timedelta(days=7)).date())
+    days = itertools.chain([newest], itertools.takewhile(lambda d: d >= week, clear))
+    return next((d for d in days if len(readings_of(d)) >= MIN_STATIONS), newest)
 
 
 def available_dates(pollutant: str = "no2") -> list[str]:

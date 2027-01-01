@@ -305,7 +305,7 @@ async def mission_controller(state: AgentState) -> AgentState:
     if state.get("date_moved"):
         response_parts.append("There is no stored map of the day you asked for, so this answer is about the closest day that has one.\n")
     elif state.get("date_assumed"):
-        response_parts.append("You named no day, so this is the latest mostly clear day with a stored map.\n")
+        response_parts.append("You named no day, so this is the latest mostly clear day that CPCB stations measured too.\n")
     if ensemble and (state.get("observation_date") or "")[:10] in latest_days.preliminary():
         response_parts.append("**Preliminary map:** it is made from fast satellite data and is replaced when the final data is out.\n")
     if map_only:

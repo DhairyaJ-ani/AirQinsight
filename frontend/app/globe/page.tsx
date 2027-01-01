@@ -188,6 +188,7 @@ export default function GlobePage() {
       setFrames({ width: snap.width, height: snap.height, frames: e.data.frames, ageH: snap.ageH, u: snap.u, v: snap.v });
       setFilled(e.data.filled);
       setFrameIndex(0);
+      if (e.data.type === 'OBSERVED') return; // the drift frames follow
       setPhase('ready');
       worker.terminate();
     };
@@ -494,7 +495,7 @@ export default function GlobePage() {
 
         {/* Loading / error */}
         {phase !== 'ready' && (
-          <div className="absolute inset-0 z-20 flex items-center justify-center pointer-events-none">
+          <div className={`absolute inset-0 z-20 flex justify-center pointer-events-none ${phase === 'computing' && frames ? 'items-start pt-4' : 'items-center'}`}>
             <div className="pointer-events-auto px-4 py-3 rounded-lg bg-panel/95 border border-line-strong shadow-2xl text-xs text-zinc-300 flex items-center gap-2.5 max-w-sm">
               {phase === 'error' ? (
                 <>

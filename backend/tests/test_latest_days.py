@@ -84,7 +84,7 @@ def test_a_day_after_the_scored_periods_uses_the_newest_score():
     assert accuracy.score_of("2027-01-01") == accuracy.score_of("2026-12-20") != accuracy.score_of("2025-12-20")
 
 
-def test_whole_days_of_station_readings_join_the_stored_ones(home):
+def test_whole_days_of_station_readings_join_the_stored_ones(home, monkeypatch):
     from app.api.v1.historical.router import list_datasets
     from ml_engine.report import station_check, station_hours
 
@@ -106,10 +106,16 @@ def test_whole_days_of_station_readings_join_the_stored_ones(home):
         for pollutant in ("no2", "pm25"):
             assert [r["value"] for r in station_hours.readings_of("2026-12-31", pollutant)] == [40]
             assert station_hours.readings_of("2027-01-01", pollutant) == []  # not over yet
+        assert upload_data.default_date() == "2026-12-20"
+        monkeypatch.setattr(upload_data, "MIN_STATIONS", 1)
+        arr, t, _ = upload_data.read_day("2026-12-19")
+        (home / "NO2").mkdir()
+        for day in ("2026-12-31", "2027-01-01"):  # the newer one has no readings yet
+            (home / "NO2" / f"no2_raw_coarse_{day}.tif").write_bytes(upload_data.as_tif(arr, t))
+        assert upload_data.default_date() == "2026-12-31"
+        (home / "NO2" / "no2_raw_coarse_2027-01-01.tif").unlink()
         assert station_hours.trend(sensor, "2026-12-31")["hours"][:2] == [40, 41]
         assert len(station_hours.readings_of("2026-12-19")) > 15  # the bundled days stay
-        (home / "NO2").mkdir()
-        (home / "NO2" / "no2_raw_coarse_2026-12-31.tif").touch()
         assert [d.id for d in asyncio.run(list_datasets()) if "latest" in d.id] == ["no2_latest"]
     finally:
         for f in home.glob("*.csv"):

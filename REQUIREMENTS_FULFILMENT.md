@@ -185,7 +185,7 @@ This plain-English guide explains AirQ Insight's core capabilities for environme
   - `backend/app/api/v1/downscale/router.py:get_available_dates`
   - `backend/app/services/upload_data.py:available_dates`
 - **Evidence:** `tests/test_multi_pollutant_integration.py::TestDownscaleDates` passing for all 6 pollutants.
-- **Limitations:** Mumbai only: 1 November to 31 December 2025 and from 1 November 2026 on. The pages open on the newest mostly clear day.
+- **Limitations:** Mumbai only: 1 November to 31 December 2025 and from 1 November 2026 on. The pages open on the newest mostly clear day that CPCB stations measured too.
 - **Verification method:** Run `uv run pytest tests/test_multi_pollutant_integration.py -k TestDownscaleDates`.
 - **Next action:** None.
 
