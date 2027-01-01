@@ -173,12 +173,12 @@ def researcher_story(facts: dict, st: dict, page_w: float) -> list:
     measured = (f"the only CPCB station that reported that day was {'above' if over else 'not above'} {NAAQS_24H:.0f} {ug}" if len(found) == 1 else
                 f"{len(over)} of {len(found)} CPCB stations exceeded {NAAQS_24H:.0f} {ug} that day" if over else
                 f"none of the {len(found)} CPCB stations exceeded {NAAQS_24H:.0f} {ug} that day" if found else "no CPCB station reported that day")
-    missed = ", ".join(f"{s['above_limit_found']} of {s['above_limit']} in {s['period']}" for s in scores)
+    days_match = " and ".join(f"{s['match_days']:.2f}" for s in scores)
     lines = facts.get("drone_lines")
     story = [_p(f"<i>Abstract</i>\u2014Ground stations of the Central Pollution Control Board (CPCB) measure nitrogen dioxide (NO2) at few places in {area}. Sentinel-5P columns were "
                 f"gap-filled, put on a grid of about {res} m and converted to ground-level concentrations with a model trained on CPCB stations. The estimated "
-                f"area mean on {day} was {cur['mean']:.0f} {ug} and the highest cell {cur['max']:.0f} {ug}; {measured}. Of the station days "
-                f"in Mumbai above the national limit, the map found {missed}, so it cannot show that a place was within the limit.", st["abstract"]),
+                f"area mean on {day} was {cur['mean']:.0f} {ug} and the highest cell {cur['max']:.0f} {ug}; {measured}. Against the stations in "
+                f"Mumbai the map follows changes from day to day (correlation {days_match}) but underestimates high concentrations, so exceedances are identified from CPCB stations, not from the map.", st["abstract"]),
              _p("<i>Index Terms</i>\u2014air quality, CPCB, downscaling, India, nitrogen dioxide, Sentinel-5P, TROPOMI", st["abstract"]),
              section("Introduction"),
              _p(f"NO2 from combustion is linked to childhood asthma in cities {cite('anenberg')}. India's 24-hour limit is {NAAQS_24H:.0f} {ug} {cite('naaqs')} and "
@@ -235,10 +235,10 @@ def researcher_story(facts: dict, st: dict, page_w: float) -> list:
                 ("Correlation, days", "match_days"), ("Correlation, places", "match_places")]
     story += [section("Validation"), _p("The map was compared with CPCB stations in Mumbai on all stored days. Some of these stations were used for the local factor, so this is not a fully independent test.", st["body"]),
               *table("The map against CPCB stations", [["Measure", *(s["period"] for s in scores)], *([name, *(str(s[k]) for s in scores)] for name, k in measures),
-                     [f"Station days above {NAAQS_24H:.0f} {ug} found", *(f"{s['above_limit_found']} of {s['above_limit']}" for s in scores)]], [0.5, *([0.5 / len(scores)] * len(scores))]),
+                     *([f"{who} mean on station days above {NAAQS_24H:.0f} ({ug})", *(str(s[k]) for s in scores)] for who, k in (("Station", "above_limit_cpcb"), ("Map", "above_limit_map")))], [0.5, *([0.5 / len(scores)] * len(scores))]),
               section("Discussion and Limitations"),
               _p(f"The map follows cleaner and dirtier days better than cleaner and dirtier places, and its error is close to that of always answering the mean. Differences between neighbourhoods "
-                 f"should therefore not be read from it. The satellite passes once a day, around 13:30, while many high readings occur at night, and TROPOMI columns have known errors of their own "
+                 f"should therefore not be read from it. On days above the limit it reads far too low (see the table above), so a low map value does not show that a place was within the limit. The satellite passes once a day, around 13:30, while many high readings occur at night, and TROPOMI columns have known errors of their own "
                  f"{cite('verhoelst')}. Tests that do not separate places can overstate the skill of such maps {cite('roberts', 'ploton')}. SHAP values explain the model, not emissions: they do not show who emitted the NO2.", st["body"]),
               *_research(facts.get("research") or [], section, sub, cite, st),
               section("Conclusion"),

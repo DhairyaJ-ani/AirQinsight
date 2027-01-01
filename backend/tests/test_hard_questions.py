@@ -194,3 +194,23 @@ def test_what_the_review_found(turns, says, never):
     for turn in turns:
         response = asyncio.run(run_agent(turn, session))["response"]
     assert all(w in response for w in says) and never not in response, response
+
+
+@pytest.mark.parametrize("question, says, never", [
+    ("Cut traffic by 30% and industry by 20%", ["## 🧪 What-If Scenario Analysis (-30% traffic, -20% industrial)", "% reduction (", "2023 NOx"], ["HIGH", "SHAP", "Drone"]),
+    ("यातायात 30% कम करें तो क्या होगा?", ["क्या-अगर विश्लेषण", "इस बदलाव"], ["With this change", "HIGH"]),
+    ("Who made this and why does it matter?", ["Poyon Oil", "11.6", "3.9", "no office uses it"], ["didn't quite"]),
+    ("Which SDGs does this project support?", ["11.6", "3.9"], ["didn't quite"]),
+    ("यह प्रोजेक्ट किसने बनाया और क्यों ज़रूरी है?", ["Poyon Oil", "11.6"], ["Andheri"]),
+])
+def test_what_a_jury_asks(question, says, never):
+    response = asyncio.run(run_agent(question, f"jury-{question}"))["response"]
+    assert all(w in response for w in says) and not any(w in response for w in never), response
+
+
+def test_the_station_gap_in_the_about_answer_is_true():
+    from app.agent import places
+    from app.agent.understanding import ANSWERS
+
+    without = sum(not places.stations(p) for p in places.PLACES)
+    assert f"Of the {len(places.PLACES)} Mumbai neighbourhoods I know, {without} have no CPCB station within {places.NEAR_KM:g} km" in ANSWERS["faq:about"]

@@ -53,3 +53,18 @@ def test_days_with_a_stuck_sensor_are_left_out(tmp_path):
     f.write_text("sensor_id,date,no2\n" + "".join(f"1,{d},7.6\n2,{d},{20 + i}\n" for i, d in enumerate(days)) + "1,2026-11-08,9\n3,2026-11-08,9\n")
     left = station_check.readings(f)
     assert left["sensor_id"].tolist() == [1] + [2] * 7 + [3]
+
+
+@pytest.mark.asyncio
+async def test_the_map_and_the_panel_show_what_the_stations_measured(auth_client):
+    from app.services.site_evidence import limit_check
+
+    day = {r["station"]: r for r in (await auth_client.get("/api/v1/evidence/readings", params={"date": "2025-11-23"})).json()}
+    assert day["Byculla"]["value"] == 96 and len(day) > 15
+    pm = (await auth_client.get("/api/v1/evidence/readings", params={"date": "2025-11-23", "pollutant": "pm25"})).json()
+    assert pm and {r["station"]: r["value"] for r in pm} != {k: r["value"] for k, r in day.items()}
+    assert (await auth_client.get("/api/v1/evidence/readings", params={"date": "2024-01-01"})).json() == []
+    station = limit_check(day["Byculla"]["lat"], day["Byculla"]["lon"], "2025-11-23", 41)["station"]
+    hours = [h for h in station["hours"] if h is not None]
+    assert len(station["hours"]) == 24 and abs(sum(hours) / len(hours) - 96) < 3
+    assert station["days"][-1] == ["2025-11-23", 96] and len(station["days"]) == 14

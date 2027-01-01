@@ -90,6 +90,28 @@ export default function TrendPanel({
     document.body.removeChild(link);
   };
 
+  // Ground level (station, then our estimate) comes before the satellite column, which cannot be compared with a limit
+  const sourcesSection = (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-1.5 font-semibold text-zinc-200">
+          <Factory className="w-3.5 h-3.5 text-rose-400" />
+          <span>What Adds NO₂ Here</span>
+        </div>
+        <span className="text-[10px] font-mono text-zinc-400">15KM RADIUS</span>
+      </div>
+
+      <SourceContributions
+        lat={data.coordinates[0]}
+        lon={data.coordinates[1]}
+        date={selectedDate}
+        pollutant={polKey}
+        sources={data.sources}
+        summary={data.summary}
+      />
+    </div>
+  );
+
   return (
     <div className="absolute right-4 top-[4.25rem] bottom-4 w-96 max-w-[calc(100vw-2rem)] bg-panel/95 border border-line-strong rounded-lg shadow-2xl backdrop-blur-md flex flex-col z-30 select-none overflow-hidden text-xs">
       {/* Header */}
@@ -130,6 +152,8 @@ export default function TrendPanel({
       {/* Main Content Area */}
       <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
         <LiveStationCheck lat={data.coordinates[0]} lon={data.coordinates[1]} pollutant={polKey} name={data.locationName} />
+
+        {isColumn && sourcesSection}
 
         {/* Real-time Concentration & Hazard Badge */}
         <div className="p-3 rounded-md bg-surface border border-line">
@@ -243,25 +267,7 @@ export default function TrendPanel({
           </div>
         </div>}
 
-        {/* Point-Source Attribution Section */}
-        <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5 font-semibold text-zinc-200">
-              <Factory className="w-3.5 h-3.5 text-rose-400" />
-              <span>What Adds NO₂ Here</span>
-            </div>
-            <span className="text-[10px] font-mono text-zinc-400">15KM RADIUS</span>
-          </div>
-
-          <SourceContributions
-            lat={data.coordinates[0]}
-            lon={data.coordinates[1]}
-            date={selectedDate}
-            pollutant={polKey}
-            sources={data.sources}
-            summary={data.summary}
-          />
-        </div>
+        {!isColumn && sourcesSection}
 
         {/* Regulatory Compliance Verdict (for the NO₂ column, SourceContributions judges it from the station) */}
         {hasData && !isColumn && <div className="p-2.5 rounded bg-surface border border-line flex items-center justify-between text-[11px]">

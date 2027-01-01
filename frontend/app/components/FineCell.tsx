@@ -1,3 +1,5 @@
+import Link from 'next/link';
+
 export interface FineCellValue {
   value: number;
   average: number;
@@ -25,7 +27,9 @@ export default function FineCell({ cell }: { cell: FineCellValue }) {
           </div>
         </div>
       ))}
-      <p className="text-[10px] text-zinc-400">Our model&apos;s explanation. A drone or a sensor here confirms it.</p>
+      <p className="text-[10px] text-zinc-400">Our model&apos;s explanation. A drone or a sensor here confirms it.{' '}
+        <Link href="/accuracy" target="_blank" className="text-blue-400 underline">How accurate is this?</Link>
+      </p>
     </div>
   );
 }

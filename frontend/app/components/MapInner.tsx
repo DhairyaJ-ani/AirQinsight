@@ -60,6 +60,17 @@ function coarseCells(data: { values: Float32Array; width: number; height: number
   }).filter((c) => Number.isFinite(c.value));
 }
 
+/** What a CPCB station measured on the day shown, from GET /api/v1/evidence/readings. */
+interface StationReading {
+  station: string;
+  lat: number;
+  lon: number;
+  value: number;
+}
+
+/** 24-hour limits in µg/m³ of the pollutants the stations have stored days for: India, then WHO. */
+const STATION_LIMITS: Record<string, [number, number]> = { no2: [80, 25], pm25: [60, 15] };
+
 /** An ERA5 wind arrow from GET /api/v1/trends/wind (m/s, east and north). */
 interface WindArrow {
   lat: number;
@@ -411,6 +422,44 @@ export default function MapInner({
       }
     };
   }, [activeLayers.downscaled, geoTiffData, mapInstance, selectedPollutant]);
+
+  // The stations' own readings of the day, as numbered circles above every layer
+  useEffect(() => {
+    const google = (window as any).google;
+    const limits = STATION_LIMITS[selectedPollutant.toLowerCase()];
+    if (!mapInstance || !google?.maps || !selectedDate || !limits) return;
+    const abort = new AbortController();
+    let markers: any[] = [];
+    fetch(`${POI_API}/api/v1/evidence/readings?date=${selectedDate}&pollutant=${selectedPollutant.toLowerCase()}`, { signal: abort.signal })
+      .then((res) => (res.ok ? res.json() : []))
+      .then((readings: StationReading[]) => {
+        if (abort.signal.aborted) return;
+        markers = readings.map((r) => {
+          const marker = new google.maps.Marker({
+            position: { lat: r.lat, lng: r.lon },
+            map: mapInstance,
+            zIndex: 1000,
+            title: `${r.station} CPCB station measured ${r.value} µg/m³ that day (India's limit ${limits[0]}, WHO ${limits[1]})`,
+            label: { text: String(r.value), color: '#090d16', fontSize: '11px', fontWeight: '700' },
+            icon: {
+              path: google.maps.SymbolPath.CIRCLE,
+              scale: 13,
+              fillColor: r.value > limits[0] ? '#f87171' : r.value > limits[1] ? '#fbbf24' : '#34d399',
+              fillOpacity: 1,
+              strokeColor: '#ffffff',
+              strokeWeight: 2,
+            },
+          });
+          marker.addListener('click', () => onMapClickRef.current([r.lat, r.lon]));
+          return marker;
+        });
+      })
+      .catch(() => {}); // the map works without the circles
+    return () => {
+      abort.abort();
+      markers.forEach((m) => m.setMap(null));
+    };
+  }, [mapInstance, selectedDate, selectedPollutant]);
 
   // 6. Render LAYER 3: Wind Vector Advection Arrows
   useEffect(() => {

@@ -9,7 +9,7 @@
 
 ## 1. Overall Fulfilment Dashboard
 
-> **Read this first:** "Fulfilled" below means that the feature exists and its tests pass. It says nothing about accuracy or real-world use. The NO₂ map does not rank neighbourhoods and missed all 57 station readings above the CPCB limit (`DATASET_CARD.md`); proven social impact is 0 until the sessions in `PILOT_KIT.md` have been held.
+> **Read this first:** "Fulfilled" below means that the feature exists and its tests pass. It says nothing about accuracy or real-world use. The NO₂ map does not rank neighbourhoods and missed all 57 station readings above the CPCB limit (`DATASET_CARD.md`); proven social impact is 0 until real people have used it to decide something.
 
 The requirements fulfilment audit evaluates the implemented capabilities of the AirQ Insight platform across four functional and technical categories. Each status is rigorously assigned based on direct code inspection, runtime test verification, and data presence.
 

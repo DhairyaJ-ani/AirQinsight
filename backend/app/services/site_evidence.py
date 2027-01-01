@@ -155,23 +155,31 @@ def cell_drivers(lat: float, lon: float, date: str, language: str = "en") -> dic
     return cell and {"value": cell["value"], "average": explained["base_value"], "drivers": driver_rows(cell["drivers"], language)}
 
 
+AT_STATION_KM = 0.3  # about one cell of the 250 m map: the station measures this spot itself
+
+
 def limit_check(lat: float, lon: float, date: str, estimate: float | None) -> dict:
-    """Was India's 24-hour NO2 limit kept at a point that day? {"status": over | within | unconfirmed, "text"}.
+    """Was India's 24-hour NO2 limit kept at a point that day? {"status": over | within | unconfirmed, "text",
+    "station": the deciding station's {"name", "km", "value", "hours", "days"} or None}.
     Only a CPCB station within ``VERIFY_KM`` decides: the map misses high readings, so it never clears a place."""
     from ml_engine.report.station_check import VERIFY_KM, nearest, stored_day_mean
+    from ml_engine.report.station_hours import trend
 
     station = nearest(lat, lon, date)
     value = stored_day_mean(station["sensor_id"], date)
-    where = f"{station['station']}, {station['km']} km away, measured {value:.0f} µg/m³ on average that day" if value is not None else None
+    here = station["km"] <= AT_STATION_KM
+    where = f"{station['station']}{'' if here else f', {station['km']} km away,'} measured {value:.0f} µg/m³ on average that day" if value is not None else None
     if where and station["km"] <= VERIFY_KM:
+        measured = {"name": station["station"], "km": station["km"], "value": round(value), **trend(station["sensor_id"], date)}  # rounded once, so the number and the text agree
         if value > 80:
-            return {"status": "over", "text": f"{where}. India's 24-hour limit is 80."}
-        return {"status": "within", "text": f"{where}. India's 24-hour limit is 80; the WHO guideline is 25{' and was exceeded' if value > 25 else ''}."}
+            return {"status": "over", "station": measured, "text": f"{where}. India's 24-hour limit is 80."}
+        return {"status": "within", "station": measured, "text": f"{where}. India's 24-hour limit is 80; the WHO guideline is 25{' and was exceeded' if value > 25 else ''}."
+                                                                     + ("" if here else " This spot can differ: stations 1-2 km apart often disagree by more than 20.")}
     text = f"No CPCB station within {VERIFY_KM:.0f} km measured that day. "
     if estimate is not None:
         text += (f"Our 250 m map estimates {estimate:.0f} µg/m³, {'above' if estimate > 80 else 'below'} the limit of 80, "
                  + ("but only a station can confirm it. " if estimate > 80 else "but it misses high readings, so it cannot clear this place. "))
-    return {"status": "unconfirmed", "text": text + (f"Nearest reading: {where}." if where else "")}
+    return {"status": "unconfirmed", "station": None, "text": text + (f"Nearest reading: {where}." if where else "")}
 
 
 def contributions(lat: float, lon: float, date: str, sites: list[dict]) -> dict:

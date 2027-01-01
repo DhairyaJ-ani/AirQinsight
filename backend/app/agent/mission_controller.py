@@ -16,7 +16,7 @@ import logging
 from typing import Any
 
 from app.agent.parser import detect_pollutant
-from app.agent.specialists import NO_MAP
+from app.agent.specialists import NO_MAP, asked_cut
 from app.agent.state import AgentState, MissionBrief
 from app.agent.translations import translate, translate_card
 from app.services.case_service import brief as case_brief
@@ -249,6 +249,12 @@ async def mission_controller(state: AgentState) -> AgentState:
     if case_only:
         risk_level, headline = "low", f"Case file: {location}"
         analysis, forecast, compliance, drone, ensemble, xai, simulator = {}, {}, {}, {}, {}, {}, {}
+    # "What if we cut traffic by 30%": what changes comes first, without the day's whole analysis
+    what_if_only = bool(simulator.get("impact") and not (drone_only or sources_only or case_only) and "report" not in state.get("user_query", "").lower()
+                        and asked_cut(state.get("user_query", "").lower()))
+    if what_if_only:
+        risk_level, headline = "low", f"What-If Scenario Analysis ({simulator.get('scenario_name')})"
+        analysis, forecast, compliance, drone, report, xai = {}, {}, {}, {}, {}, {}
     # Only a map, or a place without one: a short answer, not a verdict about the air
     tasks = set(state.get("requested_tasks") or [])
     map_data = ((state.get("tool_results") or {}).get("downscale") or {}).get("data") or {}
@@ -289,7 +295,7 @@ async def mission_controller(state: AgentState) -> AgentState:
 
     # Compose the unified response
     response_parts = []
-    response_parts.append(f"## 🛩️ {headline}\n" if drone_only else f"## 🏭 {headline}\n" if sources_only else f"## 🗂️ {headline}\n" if case_only else f"## 🗺️ {headline}\n" if map_only or no_map else f"## {status_label} — {headline}\n")
+    response_parts.append(f"## 🛩️ {headline}\n" if drone_only else f"## 🏭 {headline}\n" if sources_only else f"## 🗂️ {headline}\n" if case_only else f"## 🧪 {headline}\n" if what_if_only else f"## 🗺️ {headline}\n" if map_only or no_map else f"## {status_label} — {headline}\n")
     response_parts.append(f"**Location:** {location}\n")
     if state.get("observation_date") and "forecast" not in (state.get("requested_tasks") or []):  # it may be a default the user did not type
         response_parts.append(f"**Date:** {state['observation_date']}\n")
@@ -312,10 +318,10 @@ async def mission_controller(state: AgentState) -> AgentState:
                               f"For recent readings ask for a {NAMES[asked]} forecast of Mumbai or Delhi.\n")
 
     # Downscaling ensemble
-    if ensemble:
+    if ensemble and not what_if_only:
         response_parts.append(
             "**How far to trust the map:** against CPCB stations in Mumbai it was off by 13 to 16 µg/m³ on average (Nov-Dec 2025 and 2026). "
-            "It follows good and bad days, but it cannot rank neighbourhoods and it missed all 57 station readings above the limit.\n"
+            "It shows which days are better or worse, but it cannot rank neighbourhoods. For high readings and the legal limit, use the CPCB stations: the map reads too low on those days.\n"
         )
 
     # Analysis section
@@ -336,10 +342,8 @@ async def mission_controller(state: AgentState) -> AgentState:
 
     # Simulator section (Feature 3)
     if simulator.get("executive_summary"):
-        response_parts.append(
-            f"### 🧪 What-If Scenario Analysis ({simulator.get('scenario_name')})\n"
-            f"{simulator['executive_summary']}\n"
-        )
+        title = "" if what_if_only else f"### 🧪 What-If Scenario Analysis ({simulator.get('scenario_name')})\n"
+        response_parts.append(f"{title}{simulator['executive_summary']}\n")
         if location != "Mumbai":  # the simulator changes the emissions of the city, and its peak and residents are the city's
             response_parts.append("These what-if numbers are for the whole Mumbai map, not for this place alone.\n")
 
@@ -372,14 +376,16 @@ async def mission_controller(state: AgentState) -> AgentState:
         response_parts.append(f"### 📄 Report\n{summary}\n")
 
     # Recommended actions
-    if recommended_actions:
+    if what_if_only:
+        response_parts.append(f"{simulator['policy_recommendation']}\n")
+    elif recommended_actions:
         response_parts.append("### ⚡ Recommended Actions")
         for action in recommended_actions:
             response_parts.append(f"- {action}")
         response_parts.append("")
 
     # Evidence footer
-    if evidence_chain and not (drone_only or case_only or map_only or no_map):  # these answers name their sources themselves
+    if evidence_chain and not (drone_only or case_only or what_if_only or map_only or no_map):  # these answers name their sources themselves
         response_parts.append(
             "\n---\n*Evidence trail: "
             + " → ".join(evidence_chain[:7])
@@ -388,7 +394,7 @@ async def mission_controller(state: AgentState) -> AgentState:
         )
 
     # Build mission cards for the frontend
-    cards = [] if drone_only or sources_only or case_only or map_only or no_map else [_status_card(risk_level, headline, location)]
+    cards = [] if drone_only or sources_only or case_only or what_if_only or map_only or no_map else [_status_card(risk_level, headline, location)]
     for builder, data in [
         (_ensemble_card, ensemble),
         (_xai_card, xai),

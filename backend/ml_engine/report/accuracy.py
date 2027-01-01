@@ -32,7 +32,8 @@ def scores() -> list[dict]:
                      "rmse": round(float((d["error_ugm3"] ** 2).mean() ** 0.5), 1),
                      "error_of_average": round(float(d["cpcb_ugm3"].std()), 1),
                      "match_days": round(float(by["date"]), 2), "match_places": round(float(by["sensor_id"]), 2),
-                     "above_limit": len(over), "above_limit_found": int((over["map_ugm3"] > LIMIT).sum())})
+                     "above_limit": len(over), "above_limit_found": int((over["map_ugm3"] > LIMIT).sum()),
+                     "above_limit_cpcb": round(float(over["cpcb_ugm3"].mean())), "above_limit_map": round(float(over["map_ugm3"].mean()))})
     return rows
 
 

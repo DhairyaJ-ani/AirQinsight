@@ -2,6 +2,7 @@
 
 import io
 import re
+from typing import Literal
 
 import numpy as np
 import rasterio
@@ -9,7 +10,7 @@ import xarray as xr
 from fastapi import APIRouter, HTTPException, Response
 
 from app.services import map_picture, research_service, upload_data
-from ml_engine.report import accuracy
+from ml_engine.report import accuracy, station_hours
 from ml_engine.service import _files_run_dir
 
 router = APIRouter()
@@ -25,6 +26,11 @@ def get_accuracy() -> dict:
 @router.get("/stations", summary="Days above the CPCB limit measured by each station, per period", tags=["evidence"])
 def get_stations() -> list[dict]:
     return accuracy.record().to_dict("records")
+
+
+@router.get("/readings", summary="What every Mumbai station measured on one day (24-hour average, ug/m3)", tags=["evidence"])
+def get_readings(date: str, pollutant: Literal["no2", "pm25"] = "no2") -> list[dict]:
+    return station_hours.readings_of(date, pollutant)
 
 
 @router.get("/csv", summary="Every station day: CPCB value, map value, error, sources and model run", tags=["evidence"])

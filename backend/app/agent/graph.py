@@ -314,9 +314,6 @@ async def run_agent(user_query: str, session_id: str, extra_state: dict[str, Any
     who = audience.said(user_query) or (extra_state and audience.of_role(extra_state.get("role"))) or initial_state.get("audience") or "general"
     initial_state["audience"] = who
 
-    # Run graph — invalidate cache so re-compilation picks up new nodes
-    global _compiled_graph
-    _compiled_graph = None
     graph = get_graph()
     with guard.inside():
         final_state = await graph.ainvoke(initial_state)

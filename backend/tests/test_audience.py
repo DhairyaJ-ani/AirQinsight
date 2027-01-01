@@ -79,7 +79,7 @@ def _text(pdf: bytes) -> str:
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("who, focus, language, words", [
-    ("researcher", None, "hi", ("Abstract\u2014", "Index Terms", "TABLE I", "Fig. 1.", "Studies in India", "A. Siddiqui, P. Chauhan", "et al.", "doi: 10.", "0 of 50")),
+    ("researcher", None, "hi", ("Abstract\u2014", "Index Terms", "TABLE I", "Fig. 1.", "Studies in India", "A. Siddiqui, P. Chauhan", "et al.", "doi: 10.", "Map mean on station days above", "reads far too low")),
     ("researcher", "case", "en", ("Neighbourhood Case Study", "TABLE I", "doi: 10.")),
     ("officer", None, "en", ("NOTE", "Point for decision", "Designation", "Appendix II: What the law allows", "31A")),
     ("officer", "case", "en", ("NOTE", "Chakala-Andheri East", "Submitted for orders")),
@@ -106,10 +106,14 @@ def test_the_limit_is_judged_by_a_station_and_never_cleared_by_the_map():
     from app.services.site_evidence import limit_check
     from ml_engine.report.station_check import stations
     at = {n.split(",")[0]: (float(a), float(b)) for n, a, b in zip(stations()["name"], stations()["lat"], stations()["lon"])}
-    assert limit_check(*at["Byculla"], "2025-11-23", 40)["status"] == "over"
-    assert limit_check(*at["Chembur"], "2025-11-23", 40)["status"] == "within"
+    byculla = limit_check(*at["Byculla"], "2025-11-23", 40)
+    assert byculla["status"] == "over" and byculla["station"]["name"] == "Byculla" and byculla["station"]["value"] > 80
+    half = limit_check(18.977, 72.830, "2026-12-19", 39)  # 62.5: the number and the sentence must agree
+    assert f"measured {half['station']['value']} " in half["text"] and "can differ" in half["text"]
+    chembur = limit_check(*at["Chembur"], "2025-11-23", 40)
+    assert chembur["status"] == "within" and "can differ" not in chembur["text"] and "km away" not in chembur["text"]  # at the station itself
     far = limit_check(18.90, 72.81, "2025-11-23", 40)
-    assert far["status"] == "unconfirmed" and "cannot clear" in far["text"]
+    assert far["status"] == "unconfirmed" and far["station"] is None and "cannot clear" in far["text"]
     assert "cannot clear" not in limit_check(18.90, 72.81, "2025-11-23", 90)["text"]
 
 
