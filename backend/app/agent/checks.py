@@ -12,7 +12,7 @@ from app.agent import indic, places
 TEXT = {
     "en": {
         "day": "**{p} on {day}** ({n} CPCB station(s), measured daily means)\n- Average: **{mean:.0f} µg/m³**\n- Above the CPCB limit of {limit}: **{over} of {n}** station(s){top_list}",
-        "elsewhere": "**No CPCB station has readings for {place} then.** These numbers are for all of Mumbai:\n\n",
+        "elsewhere": "**I have no usable CPCB readings for {place} then.** These numbers are for all of Mumbai:\n\n",
         "no_readings": "**I have no {p} readings for {day}.** I have the CPCB stations in Mumbai from {first} to {last}, November and December only.",
         "ranked": "\n\n**Highest averages, among stations with readings on at least half of the days:**",
         "no_history": "**I have no stored {p} readings.** For past days I have NO₂ and PM2.5 from the CPCB stations in Mumbai (November and December of 2025 and 2026).",
@@ -42,7 +42,7 @@ TEXT = {
     },
     "hi": {
         "day": "**{day} को {p}** ({n} CPCB स्टेशन, मापे गए दैनिक औसत)\n- औसत: **{mean:.0f} µg/m³**\n- {limit} की CPCB सीमा से ऊपर: **{n} में से {over}** स्टेशन{top_list}",
-        "elsewhere": "**{place} के लिए उस समय किसी CPCB स्टेशन की रीडिंग नहीं है।** ये आँकड़े पूरी मुंबई के हैं:\n\n",
+        "elsewhere": "**{place} के लिए उस समय CPCB की कोई उपयोगी रीडिंग नहीं है।** ये आँकड़े पूरी मुंबई के हैं:\n\n",
         "no_readings": "**मेरे पास {day} की {p} रीडिंग नहीं हैं।** मुंबई के CPCB स्टेशनों का डेटा {first} से {last} तक, केवल नवंबर-दिसंबर का है।",
         "ranked": "\n\n**सबसे ऊँचे औसत (कम से कम आधे दिनों की रीडिंग वाले स्टेशन):**",
         "no_history": "**मेरे पास {p} की पुरानी रीडिंग नहीं हैं।** बीते दिनों के लिए मुंबई के CPCB स्टेशनों का NO₂ और PM2.5 है (2025 और 2026 के नवंबर-दिसंबर)।",
@@ -65,7 +65,7 @@ TEXT = {
     },
     "mr": {
         "day": "**{day} रोजी {p}** ({n} CPCB स्टेशन, मोजलेली दैनिक सरासरी)\n- सरासरी: **{mean:.0f} µg/m³**\n- {limit} च्या CPCB मर्यादेपेक्षा जास्त: **{n} पैकी {over}** स्टेशन{top_list}",
-        "elsewhere": "**{place} साठी त्या वेळी कोणत्याही CPCB स्टेशनची रीडिंग नाही.** हे आकडे संपूर्ण मुंबईचे आहेत:\n\n",
+        "elsewhere": "**{place} साठी त्या वेळी CPCB चे उपयोगी रीडिंग नाही.** हे आकडे संपूर्ण मुंबईचे आहेत:\n\n",
         "no_readings": "**माझ्याकडे {day} ची {p} रीडिंग नाहीत.** मुंबईतील CPCB स्टेशनांचा डेटा {first} ते {last}, फक्त नोव्हेंबर-डिसेंबरचा आहे.",
         "ranked": "\n\n**सर्वात जास्त सरासरी (किमान अर्ध्या दिवसांची रीडिंग असलेली स्टेशन):**",
         "no_history": "**माझ्याकडे {p} ची जुनी रीडिंग नाहीत.** मागील दिवसांसाठी मुंबईतील CPCB स्टेशनांचे NO₂ आणि PM2.5 आहे (2025 आणि 2026 चे नोव्हेंबर-डिसेंबर).",

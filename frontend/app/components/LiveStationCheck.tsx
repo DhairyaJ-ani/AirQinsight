@@ -107,7 +107,7 @@ export default function LiveStationCheck({ lat, lon, pollutant, name }: { lat: n
           <p className="text-[11px] text-zinc-300 leading-snug">
             {now.within_2km
               ? `A CPCB station already measures the area around ${name}, so drones are more useful elsewhere. An exact spot can still differ by about 20 µg/m³.`
-              : `No CPCB station within 2 km of ${name}: a drone check would add new information.`}
+              : `No CPCB station with usable readings within 2 km of ${name}: a drone check would add new information.`}
           </p>
         </>
       )}

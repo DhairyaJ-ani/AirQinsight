@@ -20,6 +20,7 @@ log = logging.getLogger(__name__)
 
 STATIONS_CSV = Path(__file__).resolve().parents[1] / "pretrained" / "cpcb_no2_stations.csv"
 DAILY_CSVS = [STATIONS_CSV.with_name(f"cpcb_no2_daily_{year}.csv") for year in (2025, 2026)]  # daily means of these stations on the days of the uploaded maps
+UNUSED_CSV = STATIONS_CSV.with_name("cpcb_no2_unused.csv")  # Mumbai stations whose daily NO2 does not follow the others (correlation with their median < 0.3); why: "stuck" on one value, or "odd"
 VERIFY_KM = 2.0  # stations this close still differ by ~20 ug/m3 on the same day, so this measures the area, not the exact spot; an urban background station stands for 0.5-4 km around it ("neighbourhood scale", US EPA 40 CFR 58 App. D)
 STUCK_DAYS = 5  # the same average this many days running is a stuck sensor, not air
 STUCK_RANGE = 1.0  # ug/m3; daily averages of real air vary more than this within five days
@@ -82,9 +83,16 @@ def city(station: str) -> str:
     return full.partition(", ")[2].split(" - ")[0]
 
 
-def near_place(name: str, lat: float, lon: float, km: float) -> list[dict]:
+def unused_near(name: str, lat: float, lon: float, km: float) -> dict | None:
+    """The nearest station of a place whose NO2 readings are not used: {"station", "km", "why"}."""
+    s = pd.read_csv(UNUSED_CSV)
+    found = near_place(name, lat, lon, km, s)
+    return {**found[0], "why": s.set_index("sensor_id")["why"][found[0]["sensor_id"]]} if found else None
+
+
+def near_place(name: str, lat: float, lon: float, km: float, among: pd.DataFrame | None = None) -> list[dict]:
     """Every station within ``km`` of a place or named after it, nearest first (two stations of one place can disagree)."""
-    s = stations()
+    s = stations() if among is None else among
     away = np.hypot((s["lat"] - lat) * 110.57, (s["lon"] - lon) * 111.32 * math.cos(math.radians(lat)))
     s = s.assign(km=away.round(1))[(away <= km) | s["name"].str.startswith(name + ",")].sort_values("km")
     return [{"sensor_id": int(r.sensor_id), "station": r.name_, "km": r.km} for r in s.rename(columns={"name": "name_"}).itertuples()]

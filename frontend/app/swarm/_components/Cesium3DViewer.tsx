@@ -167,7 +167,7 @@ const PATROL_STEPS: Omit<LLMDecision, 'id' | 'timestamp'>[] = [
     badgeColor: 'border-sky-500/40 text-sky-400 bg-sky-500/10',
     zone: 'Thane Creek',
     title: 'Go where nothing measures',
-    message: 'No CPCB station stands within 2 km here, so a flight adds information that no station gives.',
+    message: 'No CPCB station with usable NO₂ readings is within 2 km here, so a flight adds information that no station gives.',
   },
   {
     droneId: 'drone-2',

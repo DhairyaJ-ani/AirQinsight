@@ -1,0 +1,9 @@
+sensor_id,name,lat,lon,why
+12235923,"Colaba, Mumbai - MPCB",18.91,72.82,odd
+12235831,"Kurla, Mumbai - MPCB",19.0863,72.8888,odd
+12235857,"Chhatrapati Shivaji Intl. Airport (T2), Mumbai - MPCB",19.10078,72.87462,odd
+12243927,"Sion, Mumbai - MPCB",19.047,72.8746,stuck
+12236478,"Mulund West, Mumbai - MPCB",19.175,72.9419,odd
+12235641,"Pimpleshwar Mandir, Thane - MPCB",19.192056,72.9585188,odd
+12235911,"Worli, Mumbai - MPCB",18.9936162,72.8128113,odd
+12238399,"Gokul Nagar, Bhiwandi - MPCB",19.309073,73.057223,odd

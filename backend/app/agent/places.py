@@ -47,6 +47,8 @@ TEXT = {
         "no_day": "- No usable CPCB reading for this day within 2 km.",
         "day_head": "**NO₂ measured on {date}** (daily means)",
         "none": "- No CPCB station within 2 km, so nobody measures the air here.",
+        "stuck": "- There is a CPCB station, {station} ({km} km away), but its NO₂ sensor looks stuck on one value, so I do not use its NO₂.",
+        "odd": "- There is a CPCB station, {station} ({km} km away), but its NO₂ does not rise and fall with the other stations, so I do not use its NO₂.",
         "above": "- Satellite, two years: dirtier than its surroundings on {n} of {days} clear days. **Usually dirtier**, so a lasting source is likely in this 3.9 km cell.",
         "below": "- Satellite, two years: dirtier than its surroundings on {n} of {days} clear days. **Usually cleaner** than around it.",
         "mixed": "- Satellite, two years: dirtier than its surroundings on {n} of {days} clear days. **No lasting pattern.**",
@@ -59,6 +61,8 @@ TEXT = {
         "no_day": "- इस दिन 2 km के अंदर CPCB की कोई उपयोगी रीडिंग नहीं है।",
         "day_head": "**{date} को मापा गया NO₂** (दैनिक औसत)",
         "none": "- 2 km के अंदर कोई CPCB स्टेशन नहीं है, यानी यहाँ हवा मापी नहीं जाती।",
+        "stuck": "- यहाँ CPCB स्टेशन {station} है ({km} km दूर), पर उसका NO₂ सेंसर एक ही मान पर अटका हुआ लगता है, इसलिए मैं उसका NO₂ इस्तेमाल नहीं करता।",
+        "odd": "- यहाँ CPCB स्टेशन {station} है ({km} km दूर), पर उसका NO₂ बाकी स्टेशनों के साथ घटता-बढ़ता नहीं है, इसलिए मैं उसका NO₂ इस्तेमाल नहीं करता।",
         "above": "- उपग्रह, दो साल: {days} साफ़ दिनों में से {n} दिन आसपास से गंदा। **आमतौर पर ज़्यादा गंदा**, इसलिए इस 3.9 km के खाने में स्थायी स्रोत होने की संभावना है।",
         "below": "- उपग्रह, दो साल: {days} साफ़ दिनों में से {n} दिन आसपास से गंदा। **आमतौर पर ज़्यादा साफ़।**",
         "mixed": "- उपग्रह, दो साल: {days} साफ़ दिनों में से {n} दिन आसपास से गंदा। **कोई स्थायी पैटर्न नहीं।**",
@@ -71,6 +75,8 @@ TEXT = {
         "no_day": "- या दिवशी 2 km च्या आत CPCB चे उपयोगी रीडिंग नाही.",
         "day_head": "**{date} रोजी मोजलेले NO₂** (दैनिक सरासरी)",
         "none": "- 2 km च्या आत CPCB स्टेशन नाही, म्हणजे इथली हवा मोजली जात नाही.",
+        "stuck": "- इथे CPCB स्टेशन {station} आहे ({km} km दूर), पण त्याचा NO₂ सेन्सर एकाच मूल्यावर अडकलेला दिसतो, म्हणून मी त्याचा NO₂ वापरत नाही.",
+        "odd": "- इथे CPCB स्टेशन {station} आहे ({km} km दूर), पण त्याचा NO₂ इतर स्टेशनांसोबत कमी-जास्त होत नाही, म्हणून मी त्याचा NO₂ वापरत नाही.",
         "above": "- उपग्रह, दोन वर्षे: {days} निरभ्र दिवसांपैकी {n} दिवस आजूबाजूपेक्षा खराब. **सहसा जास्त खराब**, म्हणून या 3.9 km चौकोनात कायमचा स्रोत असण्याची शक्यता आहे.",
         "below": "- उपग्रह, दोन वर्षे: {days} निरभ्र दिवसांपैकी {n} दिवस आजूबाजूपेक्षा खराब. **सहसा जास्त स्वच्छ.**",
         "mixed": "- उपग्रह, दोन वर्षे: {days} निरभ्र दिवसांपैकी {n} दिवस आजूबाजूपेक्षा खराब. **कायमचा कल नाही.**",
@@ -105,7 +111,7 @@ def stations(name: str) -> list[dict]:
 
 def station_lines(name: str, language: str = "en") -> list[str]:
     """What the CPCB stations near a neighbourhood measured in each stored period."""
-    from ml_engine.report import accuracy
+    from ml_engine.report import accuracy, station_check
 
     t, near, pairs = TEXT.get(language, TEXT["en"]), stations(name), accuracy.pairs()
     lines = []
@@ -115,7 +121,8 @@ def station_lines(name: str, language: str = "en") -> list[str]:
                 lines.append(t["station"].format(**station, period=period, mean=d["cpcb_ugm3"].mean(),
                                                  over=int((d["cpcb_ugm3"] > accuracy.LIMIT).sum()), days=len(d)))
     if not near:
-        return [t["none"]]
+        unused = station_check.unused_near(name, *PLACES[name][:2], NEAR_KM)
+        return [t[unused["why"]].format(**unused) if unused else t["none"]]
     return lines or [t["few"].format(station=near[0]["station"], days=accuracy.MIN_DAYS)]
 
 

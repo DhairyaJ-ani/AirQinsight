@@ -177,7 +177,7 @@ def limit_check(lat: float, lon: float, date: str, estimate: float | None) -> di
             return {"status": "over", "station": measured, "text": f"{where}. India's 24-hour limit is 80."}
         return {"status": "within", "station": measured, "text": f"{where}. India's 24-hour limit is 80; the WHO guideline is 25{' and was exceeded' if value > 25 else ''}."
                                                                      + ("" if here else " This spot can differ: stations 1-2 km apart often disagree by more than 20.")}
-    text = f"No CPCB station within {VERIFY_KM:.0f} km measured that day. "
+    text = f"No usable CPCB reading within {VERIFY_KM:.0f} km that day. "
     if estimate is not None:
         text += (f"Our 250 m map estimates {estimate:.0f} µg/m³, {'above' if estimate > 80 else 'below'} the limit of 80, "
                  + ("but only a station can confirm it. " if estimate > 80 else "but it misses high readings, so it cannot clear this place. "))

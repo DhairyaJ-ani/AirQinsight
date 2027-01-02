@@ -55,7 +55,7 @@ def test_research_start_separates_local_from_city_wide():
     text = "\n".join(research_service.start("Andheri", "0,0,0,0", "2025-11-23"))
     assert all(w in text for w in ("**1. Why", "**2. What could be the cause?**", "**3. What to do next**", "H1.", "How to test"))
     assert research_service.start("Andheri", "0,0,0,0", "2024-03-15") == []
-    assert "No CPCB station" in research_service.start("Andheri West", "0,0,0,0", "2025-11-23")[0]
+    assert "No usable CPCB reading" in research_service.start("Andheri West", "0,0,0,0", "2025-11-23")[0]
 
 
 @pytest.mark.asyncio
@@ -164,8 +164,8 @@ def test_both_year_answers_give_the_same_averages():
     (["compare PM2.5 in Andheri and Worli in november 2026"], ["PM2.5 compared"], "in Andheri, Worli"),
     (["is NO2 in Worli worse than in Andheri?"], ["NO₂ compared", "more in **Worli**"], "PM2.5"),
     (["compare PM10 in Worli and Andheri"], ["no stored PM10"], "compared"),
-    (["PM2.5 in Andheri West on 5 Dec 2025"], ["No CPCB station has readings for Andheri West", "all of Mumbai"], "Maps, reports"),
-    (["has NO2 gone up in Andheri West since last year"], ["No CPCB station has readings for Andheri West"], "HIGH"),
+    (["PM2.5 in Andheri West on 5 Dec 2025"], ["no usable CPCB readings for Andheri West", "all of Mumbai"], "Maps, reports"),
+    (["has NO2 gone up in Andheri West since last year"], ["no usable CPCB readings for Andheri West"], "HIGH"),
     (["NO2 in november 2026 in mumbai"], ["in Mumbai"], "No CPCB station"),
     (["PM2.5 in Nerul in november 2026"], ["do not know Nerul"], "µg/m³"),
     (["can kids play outside in Juhu?"], ["First check fine dust"], "do not know"),
@@ -213,4 +213,16 @@ def test_the_station_gap_in_the_about_answer_is_true():
     from app.agent.understanding import ANSWERS
 
     without = sum(not places.stations(p) for p in places.PLACES)
-    assert f"Of the {len(places.PLACES)} Mumbai neighbourhoods I know, {without} have no CPCB station within {places.NEAR_KM:g} km" in ANSWERS["faq:about"]
+    assert f"Of the {len(places.PLACES)} Mumbai neighbourhoods I know, {without} have no CPCB station with usable NO₂ readings within {places.NEAR_KM:g} km" in ANSWERS["faq:about"]
+
+
+def test_a_station_we_do_not_use_is_not_called_missing():
+    from app.agent import places
+
+    for language, stuck in (("en", "looks stuck"), ("hi", "अटका"), ("mr", "अडकलेला")):
+        text = places.answer(["Sion"], language)
+        assert "Sion, Mumbai - MPCB" in text and stuck in text and places.TEXT[language]["none"] not in text
+    for name in ("Kurla", "Mulund", "Colaba"):  # measured, but unlike every other station
+        text = places.answer([name])
+        assert "does not rise and fall with the other stations" in text and "stuck" not in text
+    assert places.TEXT["en"]["none"] in places.answer(["Mahul"])  # really no station

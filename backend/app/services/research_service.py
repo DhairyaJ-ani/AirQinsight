@@ -157,7 +157,7 @@ def start(place: str, bbox: str, date: str) -> list[str]:
         return [f"**No CPCB station has a full day of readings stored for {date} yet**, so there is nothing measured to start from. The newest day with readings is {max(measured)}: ask about that one."] if date > max(measured) else []
     station, named = _focus(place, bbox, date)
     if station is None:
-        return [f"**No CPCB station within {places.NEAR_KM:.0f} km of {place} reported on {date}.** There is only our estimate for it, so the first step is a place that was measured, or a measurement of your own."] if named else []
+        return [f"**No usable CPCB reading within {places.NEAR_KM:.0f} km of {place} on {date}.** There is only our estimate for it, so the first step is a place that was measured, or a measurement of your own."] if named else []
     dep, weather, score = _departure(station["sensor_id"], date), _weather(date), accuracy.score_of(date)
     where = station["station"].split(",")[0]
     lines = [f"**Station in focus:** {where}" + (f", {station['km']:.1f} km away" if named else ", the highest in the area that day"), "", "**Before you use these values**"]
