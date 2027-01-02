@@ -12,6 +12,7 @@ interface MapViewProps {
     cloudFilled: boolean;
     windVectors: boolean;
     pois: boolean;
+    drive: boolean;
   };
   selectedCoords?: [number, number] | null;
   onMapClick: (coords: [number, number]) => void;

@@ -1,15 +1,17 @@
 """Everything needed to check the NO2 map from outside: scores, station pairs, and a map file with its error."""
 
+import datetime as dt
 import io
 import re
-from typing import Literal
+from typing import Annotated, Literal
 
 import numpy as np
 import rasterio
 import xarray as xr
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, HTTPException, Query, Response
+from pydantic import AfterValidator
 
-from app.services import map_picture, research_service, upload_data
+from app.services import drive_sections, map_picture, research_service, upload_data
 from ml_engine.report import accuracy, station_hours
 from ml_engine.service import _files_run_dir
 
@@ -31,6 +33,12 @@ def get_stations() -> list[dict]:
 @router.get("/readings", summary="What every Mumbai station measured on one day (24-hour average, ug/m3)", tags=["evidence"])
 def get_readings(date: str, pollutant: Literal["no2", "pm25"] = "no2") -> list[dict]:
     return station_hours.readings_of(date, pollutant)
+
+
+@router.get("/drive", summary="Road sections of our mobile unit's drive on one day, uncalibrated unless marked otherwise", tags=["evidence"])
+def get_drive(date: Annotated[str, Query(pattern="^[0-9]{4}-[0-9]{2}-[0-9]{2}$"),
+                              AfterValidator(lambda d: dt.date.fromisoformat(d).isoformat())]) -> list[dict]:
+    return drive_sections.sections_of(date)
 
 
 @router.get("/csv", summary="Every station day: CPCB value, map value, error, sources and model run", tags=["evidence"])
