@@ -435,6 +435,7 @@ def forget() -> None:
 
 def warm() -> None:
     """Works out what the pages ask first on the day they open on, so that the first visitor does not wait for it."""
+    from app.agent import rewrite
     from app.services import site_evidence, upload_data
 
     if day := upload_data.default_date():
@@ -443,6 +444,7 @@ def warm() -> None:
         site_evidence.limit_check(lat, lon, day, None)
         site_evidence.cell_drivers(lat, lon, day)
         upload_data.point_forecast(lat, lon, day)
+    rewrite.spelling("")  # loads the chat's language model; after the maps, as both at once can crash a Mac (two OpenMP libraries)
 
 
 LOW_PRIORITY = [] if os.name == "nt" else ["nice", "-n", "10"]  # Windows has a flag for it instead, see watch()

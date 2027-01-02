@@ -54,7 +54,7 @@ def _load(run_dir: Path, name: str) -> xr.Dataset:
 _one_at_a_time = Lock()  # pages that ask for the same day together wait for one computation
 
 
-@lru_cache(maxsize=4)
+@lru_cache(maxsize=16)  # about 8 MB a day
 def _day(run_dir: Path, date: str) -> tuple:
     """(grid, its static maps, the model's inputs, NO2 map, base value, SHAP values per group) of a whole day: about 5 seconds."""
     report = json.loads((run_dir / "report.json").read_text())

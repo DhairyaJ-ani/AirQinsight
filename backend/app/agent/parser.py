@@ -273,6 +273,10 @@ _SHARES = re.compile(r"\bcontribut(?:e|es|ion|ions|ing)\b|\bhow much (?:of the |
 
 
 _CASE = re.compile(r"\bcase (?:banao|bana do|banva|tayar kar\w*)\b|\bcase[ -]?files?\b|\b(?:build|make|prepare|open|create)\b.{0,20}\bcase\b|केस\s*(?:फ़ाइल|फाइल|फाईल|बना|तैयार|तयार)", re.IGNORECASE)
+_CHECK_FIRST = re.compile(r"\b(?:where|what|which (?:places?|sites?|spots?|sources?|areas?))\b.{0,60}\b(?:check|inspect|look|investigate|go|visit|start)\b.{0,60}\b(?:first|1st)\b"
+                          r"|\b(?:where|which (?:places?|sites?|spots?))\b.{0,40}\b(?:send|inspect\w*)\b"
+                          r"|\b(?:pehle|pahle|aadhi|adhi)\b.{0,20}\b(?:kahan|kaha|kidhar|kuthe)\b|\b(?:kahan|kaha|kidhar|kuthe)\b.{0,20}\b(?:pehle|pahle|aadhi|adhi)\b"
+                          r"|(?:पहले|आधी|प्रथम).{0,15}(?:कहाँ|कहां|कुठे)|(?:कहाँ|कहां|कुठे).{0,15}(?:पहले|आधी|प्रथम)", re.IGNORECASE)
 WHICH_PLACE = {
     "en": "A case file is about **one neighbourhood**. Which one? I know: {places}.\n\nFor example: *\"Build a case for Andheri East on 23 Nov 2025\"*",
     "hi": "केस फ़ाइल **एक इलाके** के लिए होती है। कौन सा? मैं ये जानता हूँ: {places}।",
@@ -282,6 +286,13 @@ WHICH_PLACE = {
 
 def asks_for_case(text: str) -> bool:
     return bool(_CASE.search(text))
+
+
+def asks_where_first(query: str, parsed: dict[str, Any], named: list[str], state: AgentState) -> bool:
+    """"Where should I check first near Worli": for one neighbourhood, named now or before, the case file lists the places."""
+    before = "location" not in parsed and state.get("location") in places.PLACES
+    return bool(_CHECK_FIRST.search(query)) and (len(named) == 1 or (not named and before)) and "forecast_hours" not in parsed \
+        and detect_pollutant(query) == "no2" and not (asks_for_drone(query) or _HEALTH.search(query) or _NOW.search(query))
 
 
 def asks_for_shares(text: str) -> bool:
@@ -626,6 +637,8 @@ async def parse_intent(state: AgentState) -> AgentState:
     if audience.wants_report(query) and parsed["intent"] in ("general_question", "analysis", "help"):
         parsed["intent"] = "report"
     drone = asks_for_drone(query)
+    if asks_where_first(query, parsed, named, state):
+        return _case(state, query, parsed, named)
     if checked := await asyncio.to_thread(_checked, query, parsed, named, state):
         intent, text = checked
         place = {"location": parsed["location"], "bbox": parsed["bbox"]} if "location" in parsed else {}

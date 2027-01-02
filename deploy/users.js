@@ -170,12 +170,15 @@ export function people() {
 export async function browsers() {
   const page = await browser.newPage();
   const shows = async (name, text) => {
-    let ok = true;
-    try {
-      await page.waitForFunction((t) => document.body.innerText.toLowerCase().includes(t), { timeout: 60000, polling: 500 }, text.toLowerCase());
-    } catch { ok = false; }
+    let ok = false, why = '';
+    for (const end = Date.now() + 60000; !ok && Date.now() < end;) {
+      try {
+        ok = await page.evaluate((t) => document.body.innerText.toLowerCase().includes(t), text.toLowerCase());
+      } catch (e) { why = String(e); } // the page was just being replaced: look again
+      if (!ok) await new Promise((done) => setTimeout(done, 500));
+    }
     check(null, { [`browser sees ${name}`]: () => ok });
-    if (!ok) console.error(`WRONG browser ${name}: "${text}" did not appear`);
+    if (!ok) console.error(`WRONG browser ${name}: "${text}" did not appear ${why}`);
   };
   try {
     for (const [path, text] of [['/', 'AI Fine Grid'], ['/simulator', 'What drives NO₂ here'], ['/reports', 'How accurate is the map?'], ['/accuracy', 'Stations most often above']]) {

@@ -1,3 +1,5 @@
+import asyncio
+
 from fastapi import HTTPException
 from supabase import Client
 
@@ -22,8 +24,8 @@ async def login(supabase: Client, email: str, password: str) -> LoginResponse:
         HTTPException(500): If an unexpected error occurs.
     """
     try:
-        auth_response = supabase.auth.sign_in_with_password(
-            {"email": email, "password": password}
+        auth_response = await asyncio.to_thread(
+            supabase.auth.sign_in_with_password, {"email": email, "password": password}
         )
     except Exception:
         raise HTTPException(status_code=401, detail="Invalid credentials")
@@ -36,8 +38,8 @@ async def login(supabase: Client, email: str, password: str) -> LoginResponse:
 
     # Fetch role from profiles table
     try:
-        profile_response = (
-            supabase.table("profiles").select("id, email, role").eq("id", user_id).single().execute()
+        profile_response = await asyncio.to_thread(
+            supabase.table("profiles").select("id, email, role").eq("id", user_id).single().execute
         )
         profile_data = profile_response.data
     except Exception:
