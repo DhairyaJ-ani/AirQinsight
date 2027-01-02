@@ -445,6 +445,9 @@ def warm() -> None:
         upload_data.point_forecast(lat, lon, day)
 
 
+LOW_PRIORITY = [] if os.name == "nt" else ["nice", "-n", "10"]  # Windows has a flag for it instead, see watch()
+
+
 def watch() -> None:
     """Runs for as long as the app does, in a thread of its own."""
     seen, child = None, None
@@ -457,7 +460,7 @@ def watch() -> None:
                 warm()
             if (child is None or child.poll() is not None) and due():
                 with open(_log_file(), "ab") as out:  # a process of its own at low priority: the pages stay quick
-                    child = subprocess.Popen([sys.executable, "-m", "app.services.latest_days"], cwd=BACKEND, stdout=out, stderr=out,
+                    child = subprocess.Popen([*LOW_PRIORITY, sys.executable, "-m", "app.services.latest_days"], cwd=BACKEND, stdout=out, stderr=out,
                                              creationflags=getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0))
         except Exception:
             log.exception("The check for new satellite days failed")

@@ -78,13 +78,16 @@ DAY_PATTERN = re.compile(
 
 
 def _detect_city(text: str) -> dict[str, Any] | None:
-    """The first city named in the text, as a whole word: one of ours, or any city with a CPCB station; else a
-    Mumbai neighbourhood."""
-    found = _city_pattern().search(text)
-    if not found:
-        named = places.find(text)
-        return places.area(named[0]) if named else None
-    name = re.sub(r"\s+", " ", found.group().lower())
+    """The first of our cities named in the text, as a whole word; else a Mumbai neighbourhood; else any city with a
+    CPCB station. In that order: "Pali Hill, Mumbai" is not Pali and "Worli ... ho gaya" (has become) is not Gaya."""
+    # shortcut: "gaya" in small letters is read as the Hindi word; the city needs its capital letter
+    found = [re.sub(r"\s+", " ", m.group().lower()) for m in _city_pattern().finditer(text) if m.group() != "gaya"]
+    name = next((n for n in found if n in CITY_BBOXES), None)
+    if not name and (named := places.find(text)):
+        return places.area(named[0])
+    if not name and not found:
+        return None
+    name = name or found[0]
     if name in CITY_BBOXES:
         return {"location": name.title(), **CITY_BBOXES[name]}
     west, south, east, north = city_bbox(name)

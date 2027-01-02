@@ -25,7 +25,7 @@
   - [Backend Setup (FastAPI)](#backend-setup-fastapi)
   - [Frontend Setup (Next.js)](#frontend-setup-nextjs)
 - [6. Sample Data Catalog](#6-sample-data-catalog)
-- [7. Automated Testing Suite (911 Tests)](#7-automated-testing-suite-911-tests)
+- [7. Automated Testing Suite (952 Tests)](#7-automated-testing-suite-952-tests)
 - [8. API Reference](#8-api-reference)
 - [9. Regulatory & Scientific Grounding](#9-regulatory--scientific-grounding)
 - [10. Companion Documentation](#10-companion-documentation)
@@ -202,7 +202,7 @@ AirQinsight/
 ├── ARCHITECTURE.md                # System architectural blueprint & subsystem portal
 ├── SYSTEM_ARCHITECTURE.md         # Comprehensive technical architecture specification (470+ lines)
 ├── REQUIREMENTS_FULFILMENT.md     # Requirements traceability matrix (46/54 verified)
-├── SAMPLE_DATA_AND_TEST_CASES.md  # Detailed catalog of sample datasets and 911 tests
+├── SAMPLE_DATA_AND_TEST_CASES.md  # Detailed catalog of sample datasets and 952 tests
 │
 ├── backend/                       # Python FastAPI Backend & ML Engine
 │   ├── pyproject.toml             # Python build configuration and dependencies (uv)
@@ -228,7 +228,7 @@ AirQinsight/
 │   │   ├── pollutant_samples/     # 305 daily GeoTIFFs (PM2.5, PM10, SO2, O3, CO)
 │   │   ├── cpcb_stations.csv      # 550+ CPCB CAAQMS station coordinates across India
 │   │   └── cpcb_mumbai.csv        # Mumbai in-situ ground monitoring observations
-│   └── tests/                     # Comprehensive test suite (911 automated pytest tests)
+│   └── tests/                     # Comprehensive test suite (952 automated pytest tests)
 │
 └── frontend/                      # Next.js 16 (React 19) Geospatial Web Application
     ├── package.json               # Frontend dependencies & scripts
@@ -365,9 +365,9 @@ AirQ Insight comes pre-packaged with genuine, verified satellite and atmospheric
 
 ---
 
-## 7. Automated Testing Suite (911 Tests)
+## 7. Automated Testing Suite (952 Tests)
 
-The backend features an automated test suite containing **911 tests** that run in about two minutes.
+The backend features an automated test suite containing **952 tests** that run in about two minutes.
 
 ### Running All Tests
 
@@ -459,7 +459,7 @@ AirQ Insight adheres to the **Central Pollution Control Board (CPCB) National Am
 
 - 📐 **[SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md):** 470+ lines of complete architectural specifications, mathematical formulations, and component designs.
 - 🗺️ **[ARCHITECTURE.md](ARCHITECTURE.md):** Architectural summary blueprint and navigation portal.
-- 📊 **[SAMPLE_DATA_AND_TEST_CASES.md](SAMPLE_DATA_AND_TEST_CASES.md):** Detailed guide to all sample data rasters, ground station datasets, and the 911 automated test cases.
+- 📊 **[SAMPLE_DATA_AND_TEST_CASES.md](SAMPLE_DATA_AND_TEST_CASES.md):** Detailed guide to all sample data rasters, ground station datasets, and the 952 automated test cases.
 - ✅ **[REQUIREMENTS_FULFILMENT.md](REQUIREMENTS_FULFILMENT.md):** Comprehensive requirements audit (46 fulfilled, 7 partially fulfilled, 1 planned).
 
 ---

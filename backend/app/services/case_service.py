@@ -343,6 +343,7 @@ def _by_hour(name: str, lat: float, lon: float, date: str, language: str) -> tup
 def brief(name: str, date: str, language: str = "en") -> dict:
     """{"lines": the file as markdown lines in ``language``, "plans": drone flight plans}; LookupError without a stored map of the day."""
     from ml_engine.report import accuracy
+    from ml_engine.report.station_check import stored_day_mean
 
     if name not in places.PLACES or date not in upload_data.available_dates():
         raise LookupError(f"No case file for {name} on {date}")
@@ -351,8 +352,7 @@ def brief(name: str, date: str, language: str = "en") -> dict:
     lat, lon, box = area["lat"], area["lon"], tuple(float(v) for v in area["bbox"].split(","))
     that_day = places.day_lines(name, date, language) if places.stations(name) else []
     measured = [*that_day, *places.station_lines(name, language)]
-    day = accuracy.pairs()[lambda p: p["date"] == date].set_index("sensor_id")["cpcb_ugm3"]
-    if any(day.get(s["sensor_id"], 0) > accuracy.LIMIT for s in places.stations(name)):
+    if any((stored_day_mean(s["sensor_id"], date) or 0) > accuracy.LIMIT for s in places.stations(name)):
         measured.insert(len(that_day), t["over"])
     lead, hours = _by_hour(name, lat, lon, date, language)
     flight, plans = _drone(name, lat, lon, box, date, language)

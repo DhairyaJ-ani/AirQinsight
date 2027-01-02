@@ -1064,7 +1064,7 @@ def asked_cut(query: str):
     return SimulationScenario(name=name, **{f"{s}_emission_factor": round(1 + p / 100 * (1 if more else -1), 2) for s, (p, more) in cuts.items()})
 
 
-_WHAT_IF = re.compile(r"what[\s-]*if|simulat|scenario|curfew|shut ?down|\bban\b|suppose|intervention|policy|if we (?:stop|cut|reduce|close|shut)|अगर|यदि|जर\\s")
+_WHAT_IF = re.compile(r"what[\s-]*if|simulat|scenario|curfew|shut ?down|\bban\b|suppose|intervention|policy|if we (?:stop|cut|reduce|close|shut)|अगर|यदि|जर\s")
 
 
 async def simulator_agent(state: AgentState) -> AgentState:

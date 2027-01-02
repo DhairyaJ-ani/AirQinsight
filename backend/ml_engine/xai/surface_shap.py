@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import json
 from functools import lru_cache
-from pathlib import Path
+from pathlib import Path, PureWindowsPath  # reads the paths of runs made on Windows and on a Mac
 from threading import Lock
 
 import numpy as np
@@ -58,7 +58,7 @@ _one_at_a_time = Lock()  # pages that ask for the same day together wait for one
 def _day(run_dir: Path, date: str) -> tuple:
     """(grid, its static maps, the model's inputs, NO2 map, base value, SHAP values per group) of a whole day: about 5 seconds."""
     report = json.loads((run_dir / "report.json").read_text())
-    if Path(report.get("pretrained_surface_model", {}).get("source", "")).name != PRETRAINED_SURFACE_MODEL.name:
+    if PureWindowsPath(report.get("pretrained_surface_model", {}).get("source", "")).name != PRETRAINED_SURFACE_MODEL.name:
         raise LookupError("This map was not made by the pre-trained ground-level model.")
     model = SurfaceModel.load(PRETRAINED_SURFACE_MODEL)
     if model.kind != "xgb":

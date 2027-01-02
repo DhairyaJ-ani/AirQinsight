@@ -132,11 +132,11 @@ def history_lines(name: str, language: str = "en") -> list[str]:
 
 def day_lines(name: str, date: str, language: str = "en") -> list[str]:
     """What the stations near a neighbourhood measured on one day."""
-    from ml_engine.report import accuracy
+    from ml_engine.report.station_check import stored_day_mean
 
     t = TEXT.get(language, TEXT["en"])
-    day = accuracy.pairs()[lambda p: p["date"] == date].set_index("sensor_id")["cpcb_ugm3"]
-    return [t["day"].format(**s, value=day[s["sensor_id"]]) for s in stations(name) if s["sensor_id"] in day.index] or [t["no_day"]]
+    day = [(s, stored_day_mean(s["sensor_id"], date)) for s in stations(name)]
+    return [t["day"].format(**s, value=value) for s, value in day if value is not None] or [t["no_day"]]
 
 
 def answer(names: list[str], language: str = "en") -> str:
