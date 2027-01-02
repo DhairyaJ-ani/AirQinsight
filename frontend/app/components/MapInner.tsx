@@ -30,6 +30,7 @@ interface MapInnerProps {
     cloudFilled: boolean;
     windVectors: boolean;
     pois: boolean;
+    drive: boolean;
   };
   selectedCoords?: [number, number] | null;
   onMapClick: (coords: [number, number]) => void;
@@ -66,6 +67,17 @@ interface StationReading {
   lat: number;
   lon: number;
   value: number;
+}
+
+/** A road section of our mobile unit's drive, from GET /api/v1/evidence/drive. */
+interface DriveSection {
+  lat: number;
+  lon: number;
+  value: number;
+  calibrated: boolean;
+  error: number | null;
+  readings: number;
+  trips: number;
 }
 
 /** 24-hour limits in µg/m³ of the pollutants the stations have stored days for: India, then WHO. */
@@ -464,6 +476,58 @@ export default function MapInner({
     };
   }, [mapInstance, selectedDate, selectedPollutant]);
 
+  // Our mobile unit's road sections, as small diamonds without the limit colours: it never decides whether the limit was kept
+  const [noDrive, setNoDrive] = useState(false);
+  useEffect(() => {
+    const google = (window as any).google;
+    if (!activeLayers.drive || selectedPollutant !== 'no2' || !mapInstance || !google?.maps || !selectedDate) return;
+    const abort = new AbortController();
+    let markers: any[] = [];
+    fetch(`${POI_API}/api/v1/evidence/drive?date=${selectedDate}`, { signal: abort.signal })
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
+      .then((sections: DriveSection[]) => {
+        if (abort.signal.aborted) return;
+        setNoDrive(sections.length === 0);
+        markers = sections.map((s) => {
+          const label = s.calibrated ? `Our mobile unit, typical error ± ${s.error} µg/m³` : 'Our mobile unit, uncalibrated';
+          const value = s.calibrated ? `${s.value} µg/m³` : `${s.value > 0 ? '+' : ''}${s.value} % against the same trip`;
+          const details = `${value} (readings: ${s.readings}, trips: ${s.trips})`;
+          const marker = new google.maps.Marker({
+            position: { lat: s.lat, lng: s.lon },
+            map: mapInstance,
+            zIndex: 900, // under the station circles
+            title: `${label}: ${details}`,
+            icon: {
+              path: 'M 0 -6 L 6 0 L 0 6 L -6 0 Z',
+              fillColor: s.calibrated || s.value > 0 ? '#1e3a8a' : '#93c5fd',
+              fillOpacity: 1,
+              strokeColor: '#ffffff',
+              strokeWeight: 1.5,
+            },
+          });
+          marker.addListener('click', () => {
+            infoWindowRef.current?.setOptions({
+              headerContent: label,
+              content: `<div style="font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11px; padding: 6px 8px; background: var(--color-panel); color: var(--color-fg); border: 1px solid var(--color-line); border-radius: 6px;">${details}</div>`,
+            });
+            infoWindowRef.current?.open(mapInstance, marker);
+          });
+          return marker;
+        });
+      })
+      .catch((err) => {
+        if (!abort.signal.aborted) console.warn('Mobile unit unavailable:', err);
+      });
+    return () => {
+      abort.abort();
+      setNoDrive(false);
+      markers.forEach((m) => m.setMap(null));
+    };
+  }, [activeLayers.drive, mapInstance, selectedDate, selectedPollutant]);
+
   // 6. Render LAYER 3: Wind Vector Advection Arrows
   useEffect(() => {
     const map = mapInstance;
@@ -723,11 +787,18 @@ export default function MapInner({
   return (
     <div className="relative w-full h-full bg-core">
       <div ref={mapContainerRef} className="w-full h-full" />
-      {noReadings && (
-        <p role="status" className="absolute bottom-8 left-4 max-w-[16rem] bg-panel/95 border border-line rounded-md px-2.5 py-1.5 text-[11px] text-zinc-300 shadow-xl max-xl:bottom-auto max-xl:top-[13.5rem]">
-          No CPCB station readings for this day yet. Pick an earlier day to see them as numbered circles.
-        </p>
-      )}
+      <div className="absolute bottom-8 left-4 max-w-[16rem] space-y-1.5 max-xl:bottom-auto max-xl:top-[13.5rem]">
+        {noReadings && (
+          <p role="status" className="bg-panel/95 border border-line rounded-md px-2.5 py-1.5 text-[11px] text-zinc-300 shadow-xl">
+            No CPCB station readings for this day yet. Pick an earlier day to see them as numbered circles.
+          </p>
+        )}
+        {noDrive && (
+          <p role="status" className="bg-panel/95 border border-line rounded-md px-2.5 py-1.5 text-[11px] text-zinc-300 shadow-xl">
+            No drive of our mobile unit on this day.
+          </p>
+        )}
+      </div>
     </div>
   );
 }

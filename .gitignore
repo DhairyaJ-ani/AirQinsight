@@ -62,3 +62,5 @@ backend/data/latest/
 
 # Raw drives of the mobile unit: tracks can show where people live
 backend/data/drives/
+edge/drive-data/*.db
+edge/drive-data/drive_*.csv
