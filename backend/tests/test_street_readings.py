@@ -131,3 +131,18 @@ async def test_the_chat_answer_has_the_reading(question):
     street_readings.save(_csv(range(24)))
     out = await run_agent(question, f"street-{len(question)}")
     assert "School gate 100 µg/m³ (24 h)" in str(out["response"]) + str(out.get("mission_cards"))
+
+
+def test_a_spot_whose_name_is_a_number_can_be_read_out():
+    street_readings.save(_csv(range(14), 120, name="101"))
+    assert "Above India's 24-hour limit of 80 at: 101" in street_readings.text(DAY, (72.8, 19.0, 72.9, 19.1))
+
+
+def test_a_date_cannot_point_outside_the_folder(folder):
+    from fastapi.testclient import TestClient
+
+    (folder / "inner").mkdir()
+    (folder / "private.csv").write_text("lat,lon\n19,72\n")
+    assert street_readings.readings_of("inner/../private") == []
+    reply = TestClient(app, raise_server_exceptions=False).get("/api/v1/evidence/map", params={"date": "inner/../private"})
+    assert reply.status_code == 404

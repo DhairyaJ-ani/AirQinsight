@@ -227,7 +227,7 @@ def now(names: list[str], pollutants: list[str], language: str = "en") -> str | 
         try:
             latest, live = _live(pollutant)
         except Exception:  # noqa: BLE001 - feed outage: the caller says so
-            return None
+            continue
         for name in names:
             near = near_place(name, *PLACES[name][:2], NEAR_KM, live)
             if not near:
@@ -238,7 +238,7 @@ def now(names: list[str], pollutants: list[str], language: str = "en") -> str | 
             mean = t["mean"].format(mean=sum(hours) / len(hours)) if len(hours) >= DAY_HOURS else t["few"]
             lines.append(t["hour"].format(p=NAMES[pollutant], place=name, value=row["value"], at=datetime.fromisoformat(latest).strftime("%d %b %H:%M"),
                                           station=near[0]["station"].split(",")[0], km=near[0]["km"], mean=mean, limit=LIMITS[pollutant][1], who=LIMITS[pollutant][2]))
-    return "\n".join([t["head"], *lines, "", t["end"]])
+    return "\n".join([t["head"], *lines, "", t["end"]]) if lines else None
 
 
 def on_day(names: list[str], date: str, language: str = "en") -> str:

@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 import warnings
 from pathlib import Path
 
@@ -487,21 +488,34 @@ def train_extra(city: str, pollutant: str, kind: str) -> None:
 ISSUED = Path(__file__).resolve().parents[2] / "cache" / "live" / "issued"
 
 
+def _issued(path: Path) -> list[dict]:
+    """The kept forecasts; a line that was cut off while it was written is skipped."""
+    lines = []
+    for text in path.read_text(errors="replace").splitlines() if path.exists() else ():
+        try:
+            lines.append(json.loads(text))
+        except ValueError:
+            continue
+    return lines
+
+
 def keep_issued(out: dict, city: str, pollutant: str, now: pd.Timestamp) -> None:
     """One line per live forecast, the first one for each latest reading: the only test that no training can have seen."""
     path, line = ISSUED / f"{city}_{pollutant}.jsonl", {"made": now.isoformat(timespec="minutes"), "latest": out["latest_reading"]}
-    if path.exists() and json.loads(path.read_text().splitlines()[-1])["latest"] == line["latest"]:
+    kept = _issued(path)
+    if kept and kept[-1]["latest"] == line["latest"]:
         return
     path.parent.mkdir(parents=True, exist_ok=True)
     line["stations"] = {s["sensor_id"]: [s["value"], *(h["value"] for h in s["horizons"])] for s in out["stations"]}
+    cut_off = path.exists() and not path.read_bytes().endswith(b"\n")
     with path.open("a") as f:
-        f.write(json.dumps(line) + "\n")
+        f.write("\n" * cut_off + json.dumps(line) + "\n")
 
 
 def score_issued(city: str, pollutant: str, now: pd.Timestamp) -> dict:
     """Errors of the kept live forecasts by hours after they were made, for the hours that were still to come then."""
     path = ISSUED / f"{city}_{pollutant}.jsonl"
-    lines = [json.loads(x) for x in path.read_text().splitlines()] if path.exists() else []
+    lines = _issued(path)
     rows = [(int(s), pd.Timestamp(x["latest"]) + pd.Timedelta(hours=h), h, pd.Timestamp(x["made"]), float(v), float(values[0]))
             for x in lines for s, values in x["stations"].items() for h, v in zip(HORIZONS_H, values[1:])]
     table = pd.DataFrame(rows, columns=["sensor", "at", "after_reading", "made", "forecast", "latest"])
@@ -559,7 +573,10 @@ def main() -> None:
         info.update({**better["weather"], "weather": "Open-Meteo"})
     out = forecast(model, info, without_stuck(hourly_means(quarters)), **more)
     print(json.dumps(out))
-    keep_issued(out, args.city, args.pollutant, now)
+    try:
+        keep_issued(out, args.city, args.pollutant, now)
+    except Exception as exc:  # noqa: BLE001 - the forecast is already printed: its log must never fail it
+        print(f"The forecast was not added to the log: {exc!r}", file=sys.stderr)
 
 
 if __name__ == "__main__":

@@ -6,6 +6,7 @@ for later hours. Training and live use ask for the same runs.
 
 from __future__ import annotations
 
+import http.client
 import json
 import urllib.request
 
@@ -42,7 +43,7 @@ def live(city: str, now: pd.Timestamp) -> pd.DataFrame | None:
     """None when the service fails or an hour is missing: the forecast then uses the readings alone, never a filled-in value."""
     try:
         table = fetch(city, str((now - pd.Timedelta(days=12)).date()), str((now + pd.Timedelta(days=2)).date()))
-    except (OSError, ValueError, KeyError):
+    except (OSError, ValueError, KeyError, http.client.HTTPException):
         return None
     hour = now.floor("h")
     past, later = pd.date_range(hour - pd.Timedelta(days=11), hour + pd.Timedelta(hours=12), freq="h"), pd.date_range(hour, periods=AHEAD_H + 1, freq="h")

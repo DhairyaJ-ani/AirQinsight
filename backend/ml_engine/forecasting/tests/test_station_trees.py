@@ -1,3 +1,5 @@
+import http.client
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -204,11 +206,44 @@ def test_weather_is_from_runs_already_published_and_a_gap_means_no_weather(monke
     table.iloc[200, 3] = np.nan
     assert wx.live("delhi", now) is None
 
-    def down(*a, **k):
-        raise TimeoutError
+    for error in (TimeoutError(), http.client.IncompleteRead(b"{")):  # no answer, or one that was cut off
+        def down(*a, **k):
+            raise error
 
-    monkeypatch.setattr(wx, "fetch", down)
-    assert wx.live("delhi", now) is None
+        monkeypatch.setattr(wx, "fetch", down)
+        assert wx.live("delhi", now) is None
+
+
+@pytest.mark.parametrize("damage", ["", "\n", '{"made": "2026-12-'])
+def test_a_damaged_log_is_repaired_by_the_next_forecast(monkeypatch, tmp_path, damage):
+    from ml_engine.forecasting import station_trees
+
+    monkeypatch.setattr(station_trees, "ISSUED", tmp_path)
+    log = tmp_path / "mumbai_no2.jsonl"
+    log.write_text(damage)
+    out = forecast(StationTrees(STATIONS, [(Rise(), Rise())] * len(HORIZONS_H)), {}, readings(60))
+    for _ in range(2):
+        station_trees.keep_issued(out, "mumbai", "no2", LATEST)
+    assert [x["latest"] for x in station_trees._issued(log)] == [out["latest_reading"]]
+
+
+def test_a_log_that_cannot_be_written_does_not_fail_the_forecast(monkeypatch, tmp_path, capsys):
+    from ml_engine.forecasting import station_trees
+
+    def full(*a):
+        raise OSError("disk full")
+
+    model = StationTrees(STATIONS, [(Rise(), Rise())] * len(HORIZONS_H))
+    monkeypatch.setattr("sys.argv", ["station_trees", "predict", "--city", "mumbai"])
+    monkeypatch.setattr(station_trees, "model_path", lambda *a: tmp_path)
+    monkeypatch.setattr(station_trees, "load", lambda path: (model, {}))
+    monkeypatch.setattr(station_trees, "fetch_quarters", lambda *a: None)
+    monkeypatch.setattr(station_trees, "hourly_means", lambda q: readings(60))
+    monkeypatch.setattr(station_trees, "without_stuck", lambda r: r)
+    monkeypatch.setattr(station_trees, "keep_issued", full)
+    station_trees.main()
+    said = capsys.readouterr()
+    assert '"stations"' in said.out and "disk full" in said.err
 
 
 def test_a_saved_model_with_weather_forecasts_from_live_readings(tmp_path):

@@ -68,3 +68,37 @@ def test_the_what_if_names_the_stations_above_the_limit_that_day():
 
     impact = simulate(SimulatorRunRequest(bbox="72.77,18.88,73.12,19.32", observation_date="2025-12-28"))["impact"]
     assert len(impact["stations_above"]) == 3 and "3 of 18 CPCB station(s)" in impact["executive_summary"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("question", ["I live in Chembur. Which month had the worst NO2?", "We live near Chembur, is the map accurate there?",
+                                      "I live in Chembur, why is the air bad there?"])
+async def test_living_somewhere_is_not_a_question_for_live_readings(live, question):
+    assert "02 Jan 10:00" not in ((await _ask(question)) or "")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("question", ["Show live NO2 in Chembur", "live air quality Chembur", "I live in Chembur, how is the air right now?"])
+async def test_live_readings_are_still_given_when_asked(live, question):
+    assert "02 Jan 10:00" in await _ask(question)
+
+
+def test_one_feed_that_is_down_does_not_hide_the_other(live, monkeypatch):
+    from app.services import station_forecast_service as service
+
+    working = service.live_stations
+
+    def only_no2(pollutant):
+        if pollutant == "pm25":
+            raise OSError("feed down")
+        return working(pollutant)
+
+    monkeypatch.setattr(service, "live_stations", only_no2)
+    assert "45 µg/m³" in places.now(["Chembur"], ["pm25", "no2"])
+    assert places.now(["Chembur"], ["pm25"]) is None
+
+
+@pytest.mark.asyncio
+async def test_a_ranking_over_two_years_gives_both():
+    text = await _ask("Which areas had the most NO2 in 2025 and 2026?")
+    assert "2025-11-01 to 2025-12-31" in text and "2026-11-01 to" in text

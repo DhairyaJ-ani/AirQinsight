@@ -156,12 +156,15 @@ def _asked(text: str, latest: str) -> tuple[str, list[tuple[str, str]]]:
     return ", ".join(years), [(f"{y}-01-01", f"{y}-12-31") for y in years]
 
 
-def period(query: str, names: list[str], language: str, pollutant: str = "no2", day: str | None = None, often: bool = False) -> str | None:
+def period(query: str, names: list[str], language: str, pollutant: str = "no2", day: str | None = None, often: bool = False, year: str | None = None) -> str | None:
     """A day, a month, a week of it, or the worst day: what the stations measured then, and which ones measured most.
-    ``often``: the question asks on how many days the limit was exceeded."""
+    ``often``: the question asks on how many days the limit was exceeded. ``year``: which one of several years in the question."""
     t, text = _text(language), indic.to_english(query)
     found, rank = list(_MONTH.finditer(text)), bool(_RANK.search(text) or _RANK.search(query)) and not _NOW.search(query)
-    year_only = re.search(r"\b20\d\d\b", text) if rank and not found and not day else None
+    years = list(dict.fromkeys(re.findall(r"\b20\d\d\b", text))) if rank and not found and not day else []
+    if len(years) > 1 and not year:
+        return "\n\n".join(filter(None, (period(query, names, language, pollutant, often=often, year=y) for y in years)))
+    year_only = year or (years[0] if years else None)
     if len(found) > 1 or not (day or found or year_only or _WORST.search(text) or ((rank or often) and pollutant != "no2")):
         return None  # two months are compared elsewhere
     number = _number(found[0]) if found else 0
@@ -176,10 +179,10 @@ def period(query: str, names: list[str], language: str, pollutant: str = "no2", 
     elif found:
         first, last = _span(found[0], number, int(found[0]["y"] or last[:4]))
     elif year_only:
-        first, last = f"{year_only[0]}-01-01", f"{year_only[0]}-12-31"
+        first, last = f"{year_only}-01-01", f"{year_only}-12-31"
     d = everything[everything["date"].between(first, last)]
     if d.empty:
-        return t["no_readings"].format(p=NAMES[pollutant], day=day, first=everything["date"].min(), last=everything["date"].max()) if day else t["no_month"].format(month=found[0][0].strip() if found else year_only[0])
+        return t["no_readings"].format(p=NAMES[pollutant], day=day, first=everything["date"].min(), last=everything["date"].max()) if day else t["no_month"].format(month=found[0][0].strip() if found else year_only)
     d, place, note = _at(d, names, t)
     top_list = _top(d, query, t["ranked"] if not day else "\n") if place == "Mumbai" and (rank or day) else ""
     daily, top, over = d.groupby("date")["value"].mean(), d.loc[d["value"].idxmax()], int((d["value"] > limit).sum())
@@ -191,7 +194,10 @@ def period(query: str, names: list[str], language: str, pollutant: str = "no2", 
                               station=top["station"].split(",")[0], top_day=top["date"], over=over, readings=len(d)) + more
 
 
-_NOW = re.compile(r"\b(?:now|today|currently|at (?:the moment|present)|live)\b|अभी|इस समय|आज|आत्ता|सध्या", re.IGNORECASE)
+# "live readings", not the verb in "I live in Worli"
+LIVE = (r"(?<!\bi )(?<!\bwe )(?<!\byou )(?<!\bthey )(?<!\bwho )(?<!\bpeople )(?<!\bto )\blive\b"
+        r"(?!\s+(?:in|near|nearby|at|on|by|here|there|close|around|next|beside|with|within|along|opposite|behind|far|for)\b)")
+_NOW = re.compile(LIVE + r"|\b(?:now|today|currently|at (?:the moment|present))\b|अभी|इस समय|आज|आत्ता|सध्या", re.IGNORECASE)
 _YEARS = re.compile(r"\b(?:last|previous|past|this) year\b|\b2025\b.*\b2026\b|\b2026\b.*\b2025\b|\b(?:over|between|across) the (?:\w+ )?years\b|\btrends?\b|पिछले साल|मागील वर्ष|गेल्या वर्ष|pichh?le saal", re.IGNORECASE)
 _CHANGE = re.compile(r"\b(?:vs|versus|trends?|(?:in|de)creas\w*|up|down|ris\w+|rose|fall\w*|fell|drop\w*|better|worse|improv\w*|chang\w*|compar\w*|higher|lower|more|less|cleaner|badh\w*|ghat\w*|kam)\b|बढ़|बढ|घट|वाढ|कमी|कम|बदल|तुलना|बेहतर", re.IGNORECASE)
 

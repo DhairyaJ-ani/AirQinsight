@@ -31,7 +31,9 @@ def home() -> Path:
 
 def _stored(date: str) -> pd.DataFrame:
     path = home() / f"{date}.csv"
-    return pd.read_csv(path, keep_default_na=False) if path.exists() else pd.DataFrame(columns=COLUMNS)
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date) or not path.exists():  # the date can come straight from a request
+        return pd.DataFrame(columns=COLUMNS)
+    return pd.read_csv(path, keep_default_na=False, dtype={"name": str})
 
 
 def _cells(d: pd.DataFrame) -> list[pd.Series]:
