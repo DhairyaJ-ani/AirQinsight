@@ -166,6 +166,7 @@ NOW = {
            "mean": "; average of the last 24 hours **{mean:.0f}**", "few": "; too few hours for a 24-hour average",
            "city": "- {p} in **Mumbai**: **{value:.0f} µg/m³** on average at {n} stations in the hour to {at}. Highest: {top}. Limit {limit} / {who}.",
            "none": "- {p} in **{place}**: no usable station within 2 km is reporting now.",
+           "no_feed": "- **{p}: no live reading right now.**",
            "end": "The limits are for the average of a whole day, so one hour alone does not show whether they were exceeded."},
     "hi": {"city_head": "**अभी की हवा, CPCB स्टेशनों पर मापी गई** (दैनिक सीमा: भारत / WHO)",
            "head": "**अभी की हवा, सबसे पास के CPCB स्टेशन पर मापी गई** (दैनिक सीमा: भारत / WHO)",
@@ -173,6 +174,7 @@ NOW = {
            "mean": "; पिछले 24 घंटों का औसत **{mean:.0f}**", "few": "; 24 घंटे के औसत के लिए बहुत कम घंटे",
            "city": "- **मुंबई** में {p}: {at} तक के घंटे में {n} स्टेशनों का औसत **{value:.0f} µg/m³**। सबसे ज़्यादा: {top}। सीमा {limit} / {who}।",
            "none": "- **{place}** में {p}: 2 km के अंदर कोई उपयोगी स्टेशन अभी रीडिंग नहीं दे रहा।",
+           "no_feed": "- **{p}: अभी कोई लाइव रीडिंग नहीं है।**",
            "end": "सीमा पूरे दिन के औसत के लिए है, इसलिए एक घंटे से यह नहीं पता चलता कि सीमा पार हुई या नहीं।"},
     "mr": {"city_head": "**आत्ताची हवा, CPCB स्टेशनांवर मोजलेली** (दैनिक मर्यादा: भारत / WHO)",
            "head": "**आत्ताची हवा, सर्वात जवळच्या CPCB स्टेशनवर मोजलेली** (दैनिक मर्यादा: भारत / WHO)",
@@ -180,6 +182,7 @@ NOW = {
            "mean": "; मागील 24 तासांची सरासरी **{mean:.0f}**", "few": "; 24 तासांच्या सरासरीसाठी खूप कमी तास",
            "city": "- **मुंबई** येथे {p}: {at} पर्यंतच्या तासात {n} स्टेशनांची सरासरी **{value:.0f} µg/m³**. सर्वात जास्त: {top}. मर्यादा {limit} / {who}.",
            "none": "- **{place}** येथे {p}: 2 km च्या आत कोणतेही उपयोगी स्टेशन आत्ता रीडिंग देत नाही.",
+           "no_feed": "- **{p}: सध्या लाइव्ह रीडिंग नाही.**",
            "end": "मर्यादा पूर्ण दिवसाच्या सरासरीसाठी आहे, म्हणून एका तासावरून ती ओलांडली की नाही हे कळत नाही."},
 }
 
@@ -195,23 +198,33 @@ def _live(pollutant: str):
     return latest, live[~live["sensor_id"].isin(pd.read_csv(UNUSED_CSV)["sensor_id"])] if pollutant == "no2" else live
 
 
+def no_feed(pollutant: str, language: str = "en") -> str:
+    """Says that one pollutant is missing, so that the other one alone does not look like the whole picture."""
+    from app.agent.checks import NAMES
+
+    return NOW.get(language, NOW["en"])["no_feed"].format(p=NAMES[pollutant])
+
+
 def city_now(language: str = "en") -> str | None:
     """The latest hour at all Mumbai stations, for when too few hours came in for a 24-hour average."""
     from datetime import datetime
 
     from app.agent.checks import LIMITS, NAMES
 
-    t, lines = NOW.get(language, NOW["en"]), []
+    t, lines, missing = NOW.get(language, NOW["en"]), [], []
     for pollutant in ("no2", "pm25"):
         try:
             latest, live = _live(pollutant)
         except Exception:  # noqa: BLE001 - feed outage: the caller says so
+            missing.append(no_feed(pollutant, language))
             continue
         if len(live):
             top = ", ".join(f"{r.name_.split(',')[0]} ({r.value:.0f})" for r in live.nlargest(3, "value").rename(columns={"name": "name_"}).itertuples())
             lines.append(t["city"].format(p=NAMES[pollutant], value=live["value"].mean(), n=len(live), top=top, limit=LIMITS[pollutant][1], who=LIMITS[pollutant][2],
                                           at=datetime.fromisoformat(latest).strftime("%d %b %H:%M")))
-    return "\n".join([t["city_head"], *lines, "", t["end"]]) if lines else None
+        else:
+            missing.append(no_feed(pollutant, language))
+    return "\n".join([t["city_head"], *lines, *missing, "", t["end"]]) if lines else None
 
 
 def now(names: list[str], pollutants: list[str], language: str = "en") -> str | None:
@@ -222,11 +235,12 @@ def now(names: list[str], pollutants: list[str], language: str = "en") -> str | 
     from app.services.station_forecast_service import DAY_HOURS
     from ml_engine.report.station_check import near_place
 
-    t, lines = NOW.get(language, NOW["en"]), []
+    t, lines, missing = NOW.get(language, NOW["en"]), [], []
     for pollutant in pollutants:
         try:
             latest, live = _live(pollutant)
         except Exception:  # noqa: BLE001 - feed outage: the caller says so
+            missing.append(no_feed(pollutant, language))
             continue
         for name in names:
             near = near_place(name, *PLACES[name][:2], NEAR_KM, live)
@@ -238,7 +252,7 @@ def now(names: list[str], pollutants: list[str], language: str = "en") -> str | 
             mean = t["mean"].format(mean=sum(hours) / len(hours)) if len(hours) >= DAY_HOURS else t["few"]
             lines.append(t["hour"].format(p=NAMES[pollutant], place=name, value=row["value"], at=datetime.fromisoformat(latest).strftime("%d %b %H:%M"),
                                           station=near[0]["station"].split(",")[0], km=near[0]["km"], mean=mean, limit=LIMITS[pollutant][1], who=LIMITS[pollutant][2]))
-    return "\n".join([t["head"], *lines, "", t["end"]]) if lines else None
+    return "\n".join([t["head"], *lines, *missing, "", t["end"]]) if lines else None
 
 
 def on_day(names: list[str], date: str, language: str = "en") -> str:

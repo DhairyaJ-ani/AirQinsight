@@ -436,7 +436,7 @@ _THANKS = re.compile(r"^\W*(?:(?:ok|okay|great|good|nice|cool|got it|fine|so muc
 _WHY = re.compile(r"^\W*(?:(?:but|and|ok|so)\W+)*(?:why|how come|क्यों|का)(?: (?:is|was|it|that|this|so|high|low|bad))*\W*$", re.IGNORECASE)
 _COMPARE = re.compile(r"\b(?:compare\w*|versus|vs|than|better|worse|cleaner|dirtier)\b", re.IGNORECASE)
 _LIMIT_ASKED = re.compile(r"\b(?:above|over|exceed\w*|cross\w*|breach\w*|limits?)\b", re.IGNORECASE)
-_NOW = re.compile(r"\b(?:today|right now|currently|at the moment|at present|now)\b|अभी|इस समय|आत्ता|सध्या", re.IGNORECASE)
+_NOW = re.compile(r"\b(?:today|right now|currently|at the moment|at present|now)\b" + checks.NOT_LIVING + r"|अभी|इस समय|आत्ता|सध्या", re.IGNORECASE)
 _NOW_HERE = re.compile(_NOW.pattern + "|" + checks.LIVE + "|आज", re.IGNORECASE)
 _ORDER = re.compile(r"\b(?:make|give|create|generate|prepare|download|build|need|want|get|print)\b", re.IGNORECASE)
 _DRONE_NEEDED = re.compile(r"\b(?:need\w*|requir\w*|should|where|deploy\w*|recon|survey|send|bhej\w*|uda\w*|chahiye|when)\b|कहाँ|ज़रूरत|जरूरत|गरज", re.IGNORECASE)
@@ -728,7 +728,8 @@ async def parse_intent(state: AgentState) -> AgentState:
             parsed["intent"], answer = "knowledge", _faq(label, parsed)
         elif label in ("analysis", "hotspot", "forecast", "downscale") or (label is None and _AIR.search(query)):  # the maps are older than now, the stations are not
             city = "Delhi" if parsed.get("location") == "Delhi" else "Mumbai" if in_mumbai else parsed["location"]
-            live = await asyncio.to_thread(answer_text, "{no2_now}{pm25_now}", parsed["language"], city)
+            parts = {p: await asyncio.to_thread(answer_text, f"{{{p}_now}}", parsed["language"], city) for p in ("no2", "pm25")}
+            live = "".join(said or places.no_feed(p, parsed["language"]) + "\n\n" for p, said in parts.items()) if any(parts.values()) else ""
             parsed["intent"], answer = "knowledge", live or (await asyncio.to_thread(places.city_now, parsed["language"]) if in_mumbai else None) or NO_LIVE_NOW[parsed["language"]]
     elif parsed["intent"] == "report" and _ORDER.search(query):
         pass  # "make a report" asks for one, not how reports are made

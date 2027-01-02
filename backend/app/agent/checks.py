@@ -148,12 +148,21 @@ def _number(m: re.Match) -> int:
     return next(i for i, name in enumerate(_MONTHS, 1) if name.startswith(m["m"][:3].lower()))
 
 
+_RANGE = re.compile(r"\b(?:between\s+(20\d\d)\s+and|(20\d\d)\s*(?:to|until|till|through|[-–—]))\s*(20\d\d)\b", re.IGNORECASE)
+
+
+def _years(text: str) -> tuple[list[str], list[str]]:
+    """(the years a question names, the years inside its ranges: 2020 to 2025 for "between 2019 and 2026")"""
+    inside = [str(y) for a, b, end in _RANGE.findall(text) for y in range(int(a or b) + 1, int(end))]
+    return list(dict.fromkeys(re.findall(r"\b20\d\d\b", text))), inside
+
+
 def _asked(text: str, latest: str) -> tuple[str, list[tuple[str, str]]]:
     """(name, spans) of the months, or else the years, that a question names; ("", []) without one."""
-    found, years = [m for m in _MONTH.finditer(text) if m["y"] or _number(m) >= 11], re.findall(r"\b20\d\d\b", text)
+    found, years = [m for m in _MONTH.finditer(text) if m["y"] or _number(m) >= 11], _years(text)[0]
     if found:
         return ", ".join(m[0].strip() for m in found), [_span(m, _number(m), int(m["y"] or (years or [latest[:4]])[-1])) for m in found]
-    return ", ".join(years), [(f"{y}-01-01", f"{y}-12-31") for y in years]
+    return ", ".join(years), [(f"{y}-01-01", f"{y}-12-31") for y in [*years, *_years(text)[1]]]
 
 
 def period(query: str, names: list[str], language: str, pollutant: str = "no2", day: str | None = None, often: bool = False, year: str | None = None) -> str | None:
@@ -161,9 +170,11 @@ def period(query: str, names: list[str], language: str, pollutant: str = "no2", 
     ``often``: the question asks on how many days the limit was exceeded. ``year``: which one of several years in the question."""
     t, text = _text(language), indic.to_english(query)
     found, rank = list(_MONTH.finditer(text)), bool(_RANK.search(text) or _RANK.search(query)) and not _NOW.search(query)
-    years = list(dict.fromkeys(re.findall(r"\b20\d\d\b", text))) if rank and not found and not day else []
+    years, inside = _years(text) if rank and not found and not day else ([], [])
     if len(years) > 1 and not year:
-        return "\n\n".join(filter(None, (period(query, names, language, pollutant, often=often, year=y) for y in years)))
+        stored = set(_readings(pollutant)["date"].str[:4]) if inside and pollutant in ("no2", "pm25") else ()
+        years = sorted({*years, *(y for y in inside if y in stored)})
+        return "\n\n".join(dict.fromkeys(filter(None, (period(query, names, language, pollutant, often=often, year=y) for y in years))))
     year_only = year or (years[0] if years else None)
     if len(found) > 1 or not (day or found or year_only or _WORST.search(text) or ((rank or often) and pollutant != "no2")):
         return None  # two months are compared elsewhere
@@ -194,10 +205,13 @@ def period(query: str, names: list[str], language: str, pollutant: str = "no2", 
                               station=top["station"].split(",")[0], top_day=top["date"], over=over, readings=len(d)) + more
 
 
+_WHERE = r"(?:in|near|nearby|at|on|by|here|there|close|around|next|beside|with|within|along|opposite|behind|far|for)"
 # "live readings", not the verb in "I live in Worli"
 LIVE = (r"(?<!\bi )(?<!\bwe )(?<!\byou )(?<!\bthey )(?<!\bwho )(?<!\bpeople )(?<!\bto )\blive\b"
-        r"(?!\s+(?:in|near|nearby|at|on|by|here|there|close|around|next|beside|with|within|along|opposite|behind|far|for)\b)")
-_NOW = re.compile(LIVE + r"|\b(?:now|today|currently|at (?:the moment|present))\b|अभी|इस समय|आज|आत्ता|सध्या", re.IGNORECASE)
+        r"(?!\s+" + _WHERE + r"\b)"
+        r"|\b(?:no[2₂]|pm ?2[. ]?5|pm ?10|aqi|air(?: quality)?|pollution|readings?|data|values?|levels?)\s+live\b")
+NOT_LIVING = r"(?!\s+(?:live|living|stay|staying)\s+" + _WHERE + r"\b)"  # after "now" or "currently": "I currently live in Worli"
+_NOW = re.compile(LIVE + r"|\b(?:now|today|currently|at (?:the moment|present))\b" + NOT_LIVING + r"|अभी|इस समय|आज|आत्ता|सध्या", re.IGNORECASE)
 _YEARS = re.compile(r"\b(?:last|previous|past|this) year\b|\b2025\b.*\b2026\b|\b2026\b.*\b2025\b|\b(?:over|between|across) the (?:\w+ )?years\b|\btrends?\b|पिछले साल|मागील वर्ष|गेल्या वर्ष|pichh?le saal", re.IGNORECASE)
 _CHANGE = re.compile(r"\b(?:vs|versus|trends?|(?:in|de)creas\w*|up|down|ris\w+|rose|fall\w*|fell|drop\w*|better|worse|improv\w*|chang\w*|compar\w*|higher|lower|more|less|cleaner|badh\w*|ghat\w*|kam)\b|बढ़|बढ|घट|वाढ|कमी|कम|बदल|तुलना|बेहतर", re.IGNORECASE)
 

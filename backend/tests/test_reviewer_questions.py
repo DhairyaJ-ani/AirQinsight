@@ -72,13 +72,15 @@ def test_the_what_if_names_the_stations_above_the_limit_that_day():
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("question", ["I live in Chembur. Which month had the worst NO2?", "We live near Chembur, is the map accurate there?",
-                                      "I live in Chembur, why is the air bad there?"])
+                                      "I live in Chembur, why is the air bad there?", "I currently live in Chembur. Which month had the worst NO2?",
+                                      "I now live in Chembur, why is the air bad there?"])
 async def test_living_somewhere_is_not_a_question_for_live_readings(live, question):
     assert "02 Jan 10:00" not in ((await _ask(question)) or "")
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("question", ["Show live NO2 in Chembur", "live air quality Chembur", "I live in Chembur, how is the air right now?"])
+@pytest.mark.parametrize("question", ["Show live NO2 in Chembur", "live air quality Chembur", "I live in Chembur, how is the air right now?",
+                                      "Show NO2 live in Chembur", "Is the NO2 live in Chembur?", "What are the currently live readings in Chembur?", "I currently live in Chembur, how is the air today?"])
 async def test_live_readings_are_still_given_when_asked(live, question):
     assert "02 Jan 10:00" in await _ask(question)
 
@@ -94,7 +96,9 @@ def test_one_feed_that_is_down_does_not_hide_the_other(live, monkeypatch):
         return working(pollutant)
 
     monkeypatch.setattr(service, "live_stations", only_no2)
-    assert "45 µg/m³" in places.now(["Chembur"], ["pm25", "no2"])
+    for language, said in (("en", "PM2.5: no live reading right now"), ("hi", "PM2.5: अभी कोई लाइव रीडिंग नहीं"), ("mr", "PM2.5: सध्या लाइव्ह रीडिंग नाही")):
+        assert "45 µg/m³" in (text := places.now(["Chembur"], ["pm25", "no2"], language)) and said in text
+        assert "65 µg/m³" in (text := places.city_now(language)) and said in text
     assert places.now(["Chembur"], ["pm25"]) is None
 
 
@@ -102,3 +106,19 @@ def test_one_feed_that_is_down_does_not_hide_the_other(live, monkeypatch):
 async def test_a_ranking_over_two_years_gives_both():
     text = await _ask("Which areas had the most NO2 in 2025 and 2026?")
     assert "2025-11-01 to 2025-12-31" in text and "2026-11-01 to" in text
+
+
+@pytest.mark.asyncio
+async def test_the_last_day_of_the_city_says_which_feed_is_missing(monkeypatch):
+    from app.agent import parser
+
+    monkeypatch.setattr(parser, "answer_text", lambda text, *a: "NO2 line\n\n" if text == "{no2_now}" else "")
+    text = await _ask("How is the air in Mumbai right now?")
+    assert "NO2 line" in text and "PM2.5: no live reading right now" in text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("years", ["between 2019 and 2026", "from 2019 to 2026", "2019-2026"])
+async def test_a_range_of_years_includes_the_ones_in_between(years):
+    text = await _ask(f"Which areas had the most NO2 {years}?")
+    assert "no data for 2019" in text and "no data for 2022" not in text and "2025-11-01 to 2025-12-31" in text and "2026-11-01 to" in text
