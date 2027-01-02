@@ -1,6 +1,7 @@
 """The days after the bundled maps: when they are fetched, how they are marked, and that they join the others."""
 import asyncio
 import json
+import os
 from datetime import datetime, timedelta, timezone
 
 import numpy as np
@@ -157,8 +158,8 @@ def test_a_new_days_reading_reaches_the_case_file_and_the_research_start(home):
         latest_days.forget()
 
 
+@pytest.mark.skipif(not hasattr(os, "nice"), reason="Windows uses a process flag instead, see watch()")
 def test_the_updater_runs_at_low_priority_here():
-    import os
     import subprocess
     import sys
 
