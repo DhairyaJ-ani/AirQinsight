@@ -1,9 +1,8 @@
 """Ensemble learning for spatial NO2 downscaling.
 
 Upgrades the single XGBoost downscaling model into a multi-model ensemble:
-- XGBoost (weight: 0.5)
-- Random Forest (weight: 0.3)
-- LightGBM (weight: 0.2)
+- XGBoost, Random Forest and LightGBM, weighted by how well each predicts days held out for tuning
+- the ensemble supplies fine detail; the pattern itself is kriged from the satellite pixels (area_kriging.py)
 
 Responsibilities:
 - Load/train all three models
@@ -31,7 +30,9 @@ from sklearn.ensemble import RandomForestRegressor
 
 from ..config import DownscaleConfig
 from . import FeatureBuilder, column_to_surface
-from ..grid import block_mean, upsample_bilinear
+from ..grid import upsample_bilinear
+from .area_kriging import sharpen
+from ..lgbm_io import load_booster
 
 log = logging.getLogger(__name__)
 
@@ -69,6 +70,7 @@ class EnsembleDownscaler:
         weights: dict[str, float] | None = None,
     ):
         self.cfg = cfg or DownscaleConfig()
+        self._default_weights = weights is None  # no explicit choice: learned from held-out days in ``fit``
         self.weights = weights or dict(self.DEFAULT_WEIGHTS)
         # Validate and normalize weights
         if not self.weights or any(w < 0 for w in self.weights.values()):
@@ -115,15 +117,21 @@ class EnsembleDownscaler:
             log.warning("Only %d observed coarse pixels; training ensemble on gap-filled too", n_obs)
             return self.fit(coarse, no2_filled, None, static_fine, factor)
 
+        # Three periods in time order: fit, tune (number of trees and model weights) and score. The score used to
+        # come from the same days that chose the number of trees, which made it look better than it was.
         n_val = max(1, int(round(n_t * cfg.validation_fraction)))
-        X_tr = np.concatenate(X_days[:-n_val])
-        y_tr = np.concatenate(y_days[:-n_val])
-        X_va = np.concatenate(X_days[-n_val:])
-        y_va = np.concatenate(y_days[-n_val:])
-        X_all = np.concatenate([X_tr, X_va])
-        y_all = np.concatenate([y_tr, y_va])
+        n_tune = n_val if n_t - 2 * n_val >= 5 else 0
+        join = lambda days: np.concatenate(days) if len(days) else np.empty(0)  # noqa: E731
+        fit_end, tune_end = n_t - n_val - n_tune, n_t - n_val
+        X_tune, y_tune = join(X_days[fit_end:tune_end]), join(y_days[fit_end:tune_end])
+        if len(y_tune) < 30:  # a short or cloudy period: tune on the scoring days, as before
+            fit_end, tune_end = n_t - n_val, n_t
+            X_tune, y_tune = join(X_days[fit_end:]), join(y_days[fit_end:])
+        X_fit, y_fit = join(X_days[:fit_end]), join(y_days[:fit_end])
+        X_tr, y_tr = join(X_days[:n_t - n_val]), join(y_days[:n_t - n_val])
+        X_va, y_va = join(X_days[n_t - n_val:]), join(y_days[n_t - n_val:])
+        X_all, y_all = join(X_days), join(y_days)
 
-        # 1. XGBoost
         xgb_params = dict(
             max_depth=cfg.max_depth,
             learning_rate=cfg.learning_rate,
@@ -134,45 +142,45 @@ class EnsembleDownscaler:
             random_state=cfg.random_state,
             n_jobs=-1,
         )
-        probe = xgb.XGBRegressor(
-            n_estimators=cfg.n_estimators,
-            early_stopping_rounds=cfg.early_stopping_rounds,
-            eval_metric="rmse",
-            **xgb_params,
-        )
-        probe.fit(X_tr, y_tr, eval_set=[(X_va, y_va)], verbose=False)
-        best_trees = int(probe.best_iteration) + 1
-        self.xgb_model = xgb.XGBRegressor(n_estimators=best_trees, **xgb_params)
-        self.xgb_model.fit(X_all, y_all, verbose=False)
-
-        # 2. Random Forest
-        rf_estimators = min(100, max(30, best_trees // 2))
-        rf_params = dict(
-            n_estimators=rf_estimators,
-            max_depth=min(12, cfg.max_depth + 4),
-            min_samples_split=4,
-            random_state=cfg.random_state,
-            n_jobs=1,
-        )
-        self.rf_model = RandomForestRegressor(**rf_params).fit(X_all, y_all)
-
-        # 3. LightGBM
         lgb_params = dict(
-            n_estimators=best_trees,
             max_depth=cfg.max_depth,
             learning_rate=cfg.learning_rate,
             subsample=cfg.subsample,
+            subsample_freq=1,  # without it LightGBM ignores ``subsample``
             colsample_bytree=cfg.colsample_bytree,
             random_state=cfg.random_state,
             n_jobs=1,
             verbosity=-1,
         )
-        self.lgb_model = lgb.LGBMRegressor(**lgb_params).fit(X_all, y_all)
+        rf_params = dict(
+            n_estimators=100,
+            max_depth=min(12, cfg.max_depth + 4),
+            min_samples_split=4,
+            random_state=cfg.random_state,
+            n_jobs=1,
+        )
+        stop = cfg.early_stopping_rounds
+        probe_xgb = xgb.XGBRegressor(n_estimators=cfg.n_estimators, early_stopping_rounds=stop, eval_metric="rmse",
+                                     **xgb_params).fit(X_fit, y_fit, eval_set=[(X_tune, y_tune)], verbose=False)
+        probe_lgb = lgb.LGBMRegressor(n_estimators=cfg.n_estimators, **lgb_params).fit(
+            X_fit, y_fit, eval_set=[(X_tune, y_tune)], callbacks=[lgb.early_stopping(stop, verbose=False)])
+        best_trees, lgb_trees = int(probe_xgb.best_iteration) + 1, max(1, int(probe_lgb.best_iteration_ or 1))
+        if self._default_weights:
+            self.weights = calibrate_ensemble_weights_on_val(y_tune, {
+                "xgboost": probe_xgb.predict(X_tune),
+                "random_forest": RandomForestRegressor(**rf_params).fit(X_fit, y_fit).predict(X_tune),
+                "lightgbm": probe_lgb.predict(X_tune),
+            }, metric="rmse")
+
+        def fitted(X, y):
+            return (xgb.XGBRegressor(n_estimators=best_trees, **xgb_params).fit(X, y, verbose=False),
+                    RandomForestRegressor(**rf_params).fit(X, y),
+                    lgb.LGBMRegressor(n_estimators=lgb_trees, **lgb_params).fit(X, y))
+
+        self.xgb_model, self.rf_model, self.lgb_model = fitted(X_all, y_all)
 
         # Evaluate on the held-out days with models that never saw them (the saved ones are refitted on all days)
-        pred_xgb = probe.predict(X_va)
-        pred_rf = RandomForestRegressor(**rf_params).fit(X_tr, y_tr).predict(X_va)
-        pred_lgb = lgb.LGBMRegressor(**lgb_params).fit(X_tr, y_tr).predict(X_va)
+        pred_xgb, pred_rf, pred_lgb = (m.predict(X_va) for m in fitted(X_tr, y_tr))
 
         ensemble_val = (
             self.weights["xgboost"] * pred_xgb
@@ -197,7 +205,8 @@ class EnsembleDownscaler:
             "static_features": self.features.static_features,
             "refine_factor": factor,
             "n_trees_xgb": best_trees,
-            "n_trees_rf": rf_estimators,
+            "n_trees_rf": rf_params["n_estimators"],
+            "n_trees_lgb": lgb_trees,
             "n_train_samples": int(len(y_all)),
             "weights": self.weights,
             "temporal_holdout_ensemble": holdout,
@@ -261,7 +270,7 @@ class EnsembleDownscaler:
         no2_filled: xr.DataArray,
         t: int,
     ) -> EnsemblePrediction:
-        """Fine-grid ensemble column prediction for day ``t`` with backprojection."""
+        """Fine-grid column of day ``t``; its block means equal the satellite pixels."""
         self._require_fitted()
         f = self.features.factor
         field = no2_filled.values[t].astype(np.float64)
@@ -272,12 +281,8 @@ class EnsembleDownscaler:
 
         # Reshape to 2D
         pred_2d = ens_res.prediction.reshape(fine_shape)
-        # Apply backprojection conservation
-        for _ in range(self.cfg.backprojection_iterations):
-            residual = field - block_mean(pred_2d, f)
-            pred_2d += upsample_bilinear(residual, f)
-
-        ens_res.prediction = np.clip(pred_2d, 0, None).astype(np.float32)
+        # The satellite sets the pattern; the models add a little detail; every pixel's total is kept
+        ens_res.prediction = sharpen(field, pred_2d, f, self.cfg.detail_weight).astype(np.float32)
         ens_res.confidence_map = ens_res.confidence_map.reshape(fine_shape).astype(np.float32)
         ens_res.disagreement_map = ens_res.disagreement_map.reshape(fine_shape).astype(np.float32)
 
@@ -379,7 +384,7 @@ class EnsembleDownscaler:
                 obj.lgb_model = pickle.load(f)
         elif lgb_txt_path.exists():
             obj.lgb_model = lgb.LGBMRegressor()
-            booster = lgb.Booster(model_file=str(lgb_txt_path))
+            booster = load_booster(lgb_txt_path)
             obj.lgb_model._Booster = booster
             obj.lgb_model.fitted_ = True
             n_feats = len(meta.get("feature_names", []))

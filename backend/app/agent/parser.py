@@ -10,19 +10,22 @@ import asyncio
 import json
 import logging
 import re
-from datetime import UTC, date, datetime, timedelta
-from zoneinfo import ZoneInfo
+from datetime import date, datetime, timedelta, timezone
+from functools import lru_cache
 from typing import Any
 
 from app.agent import audience, checks, guard, indic, rewrite
 from app.agent.prompts import INTENT_PROMPT
 from app.agent.state import AgentState
-from app.agent.translations import translate
 from app.agent import emergency, places
+from app.agent.translations import translate
 from app.agent.understanding import ANSWERS, answer_text, understand
+from ml_engine.cities import ALIASES, city_bbox, list_cities
 from ml_engine.env import offline
 
 log = logging.getLogger("agent.parser")
+
+IST = timezone(timedelta(hours=5, minutes=30))  # "today" is the day in India; until 05:30 the UTC day is still yesterday
 
 # ── Well-known Indian city bounding boxes ────────────────────────────────────
 CITY_BBOXES: dict[str, dict[str, Any]] = {
@@ -75,13 +78,32 @@ DAY_PATTERN = re.compile(
 
 
 def _detect_city(text: str) -> dict[str, Any] | None:
-    """Return city metadata if we recognise a city name in the text."""
-    lower = text.lower()
-    for city, meta in CITY_BBOXES.items():
-        if city in lower:
-            return {"location": city.title(), **meta}
-    named = places.find(text)
-    return places.area(named[0]) if named else None
+    """The first of our cities named in the text, as a whole word; else a Mumbai neighbourhood; else any city with a
+    CPCB station. In that order: "Pali Hill, Mumbai" is not Pali and "Worli ... ho gaya" (has become) is not Gaya."""
+    # shortcut: "gaya" in small letters is read as the Hindi word; the city needs its capital letter
+    found = [re.sub(r"\s+", " ", m.group().lower()) for m in _city_pattern().finditer(text) if m.group() != "gaya"]
+    name = next((n for n in found if n in CITY_BBOXES), None)
+    if not name and (named := places.find(text)):
+        return places.area(named[0])
+    if not name and not found:
+        return None
+    name = name or found[0]
+    if name in CITY_BBOXES:
+        return {"location": name.title(), **CITY_BBOXES[name]}
+    west, south, east, north = city_bbox(name)
+    return {"location": name.title(), "bbox": ",".join(f"{v:.3f}" for v in (west, south, east, north)),
+            "lat": round((south + north) / 2, 4), "lon": round((west + east) / 2, 4)}
+
+
+@lru_cache(maxsize=1)
+def _city_pattern() -> re.Pattern:
+    names = {*CITY_BBOXES, *list_cities(), *ALIASES}
+    # longest first: "Navi Mumbai" is not Mumbai
+    return re.compile(r"\b(?:" + "|".join(re.escape(n).replace(r"\ ", r"\s+") for n in sorted(names, key=len, reverse=True))
+                      + r")\b", re.IGNORECASE)
+
+
+ACTION_TASKS = ("downscale", "forecast", "hotspot", "analysis", "report")
 
 
 def _keyword_scores(text: str) -> dict[str, int]:
@@ -101,7 +123,7 @@ def _detect_intent(text: str) -> str:
         return "general_question"
 
     # Action tasks take priority over conversational intents
-    action_tasks = [t for t in ("downscale", "forecast", "report", "hotspot", "analysis") if t in scores]
+    action_tasks = [t for t in ACTION_TASKS if t in scores]
     if set(action_tasks) == {"hotspot", "analysis"}:  # "what if we shut industrial plants": the analysis lists hotspots
         return "analysis"
     if set(action_tasks) == {"hotspot", "report"}:  # "a report on the sources of pollution": the report lists hotspots
@@ -120,6 +142,9 @@ def _detect_intent(text: str) -> str:
     return "general_question"
 
 
+_NUMBERS = {w: i for i, w in enumerate("one two three four five six seven eight nine ten eleven twelve".split(), 1)}
+
+
 def _detect_hours(text: str) -> int | None:
     m = HOUR_PATTERN.search(text)
     if m:
@@ -129,13 +154,9 @@ def _detect_hours(text: str) -> int | None:
         return int(m.group(1)) * 24
     # Natural language shortcuts
     lower = text.lower()
-    if "two hour" in lower:
-        return 2
-    if "three hour" in lower:
-        return 3
-    if "six hour" in lower:
-        return 6
-    if "twelve hour" in lower or "half day" in lower:
+    if m := re.search(rf"\b({'|'.join(_NUMBERS)})\s+(hour|day)s?\b", lower):
+        return _NUMBERS[m[1]] * (24 if m[2] == "day" else 1)
+    if "half day" in lower or "half a day" in lower:
         return 12
     if "one day" in lower or "24 hour" in lower or "a day" in lower:
         return 24
@@ -155,7 +176,7 @@ def _named_date(text: str) -> str | None:
     """A date with the month in words; without a year, the latest one that is not more than a week ahead."""
     for pattern in _NAMED_DATES:
         if m := pattern.search(text):
-            today = datetime.now(UTC).date()
+            today = datetime.now(IST).date()
             month, day = _MONTHS.index(m["m"][:3].lower()) + 1, int(m["d"])
             for year in [int(m["y"])] if m["y"] else [today.year + 1, today.year, today.year - 1]:
                 try:
@@ -198,7 +219,7 @@ def _detect_date(text: str) -> str | None:
     if named := _named_date(text):
         return named
     lower = text.lower()
-    today = datetime.now(ZoneInfo("Asia/Kolkata"))
+    today = datetime.now(IST)
     if "day after tomorrow" in lower:
         return (today + timedelta(days=2)).strftime("%Y-%m-%d")
     if "day before yesterday" in lower:
@@ -218,7 +239,7 @@ _NEXT_DAYS = re.compile(r"(?:next|coming|अगले|पुढील|पुढ�
 def asked_until(text: str) -> str | None:
     """The last day a forecast question is about: "tomorrow", a date, "next 3 days", "next week"."""
     if m := _NEXT_DAYS.search(indic.to_english(text)):
-        return (datetime.now(ZoneInfo("Asia/Kolkata")) + timedelta(days=int(m[1] or 7))).strftime("%Y-%m-%d")
+        return (datetime.now(IST) + timedelta(days=int(m[1] or 7))).strftime("%Y-%m-%d")
     return _detect_date(text)
 
 
@@ -252,6 +273,10 @@ _SHARES = re.compile(r"\bcontribut(?:e|es|ion|ions|ing)\b|\bhow much (?:of the |
 
 
 _CASE = re.compile(r"\bcase (?:banao|bana do|banva|tayar kar\w*)\b|\bcase[ -]?files?\b|\b(?:build|make|prepare|open|create)\b.{0,20}\bcase\b|केस\s*(?:फ़ाइल|फाइल|फाईल|बना|तैयार|तयार)", re.IGNORECASE)
+_CHECK_FIRST = re.compile(r"\b(?:where|what|which (?:places?|sites?|spots?|sources?|areas?))\b.{0,60}\b(?:check|inspect|look|investigate|go|visit|start)\b.{0,60}\b(?:first|1st)\b"
+                          r"|\b(?:where|which (?:places?|sites?|spots?))\b.{0,40}\b(?:send|inspect\w*)\b"
+                          r"|\b(?:pehle|pahle|aadhi|adhi)\b.{0,20}\b(?:kahan|kaha|kidhar|kuthe)\b|\b(?:kahan|kaha|kidhar|kuthe)\b.{0,20}\b(?:pehle|pahle|aadhi|adhi)\b"
+                          r"|(?:पहले|आधी|प्रथम).{0,15}(?:कहाँ|कहां|कुठे)|(?:कहाँ|कहां|कुठे).{0,15}(?:पहले|आधी|प्रथम)", re.IGNORECASE)
 WHICH_PLACE = {
     "en": "A case file is about **one neighbourhood**. Which one? I know: {places}.\n\nFor example: *\"Build a case for Andheri East on 23 Nov 2025\"*",
     "hi": "केस फ़ाइल **एक इलाके** के लिए होती है। कौन सा? मैं ये जानता हूँ: {places}।",
@@ -261,6 +286,13 @@ WHICH_PLACE = {
 
 def asks_for_case(text: str) -> bool:
     return bool(_CASE.search(text))
+
+
+def asks_where_first(query: str, parsed: dict[str, Any], named: list[str], state: AgentState) -> bool:
+    """"Where should I check first near Worli": for one neighbourhood, named now or before, the case file lists the places."""
+    before = "location" not in parsed and state.get("location") in places.PLACES
+    return bool(_CHECK_FIRST.search(query)) and (len(named) == 1 or (not named and before)) and "forecast_hours" not in parsed \
+        and detect_pollutant(query) == "no2" and not (asks_for_drone(query) or _HEALTH.search(query) or _NOW.search(query))
 
 
 def asks_for_shares(text: str) -> bool:
@@ -285,7 +317,8 @@ def rule_based_parse(user_message: str, history: list[dict[str, str]] | None = N
     user_message = indic.to_english(user_message)
     result: dict[str, Any] = {"intent": _detect_intent(user_message), "language": language}
     if result["intent"] == "multi_task":  # "map and report": both have to run
-        result["tasks"] = [t for t in ("downscale", "forecast", "hotspot", "analysis", "report") if t in _keyword_scores(user_message)]
+        scores = _keyword_scores(user_message)
+        result["tasks"] = [t for t in ACTION_TASKS if t in scores]
 
     city = _detect_city(user_message)
     if city:
@@ -354,8 +387,9 @@ def _without_details(text: str) -> str:
     text = re.sub(r"\b(\d{4}-\d{2}-\d{2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{4})\b", " ", text)
     for pattern in _NAMED_DATES:
         text = pattern.sub(" ", text)
-    cities = "|".join(sorted(map(re.escape, [*CITY_BBOXES, *(p.lower() for p in places.PLACES)]), key=len, reverse=True))
-    text = re.sub(rf"\b({cities})\b", "the city", text, flags=re.IGNORECASE)
+    text = _city_pattern().sub("the city", text)
+    names = "|".join(sorted((re.escape(p) for p in places.PLACES), key=len, reverse=True))
+    text = re.sub(rf"\b({names})\b", "the city", text, flags=re.IGNORECASE)
     return re.sub(r"\s+", " ", re.sub(r"\babt\b", "about", text, flags=re.IGNORECASE)).strip(" ,.")
 
 
@@ -603,6 +637,8 @@ async def parse_intent(state: AgentState) -> AgentState:
     if audience.wants_report(query) and parsed["intent"] in ("general_question", "analysis", "help"):
         parsed["intent"] = "report"
     drone = asks_for_drone(query)
+    if asks_where_first(query, parsed, named, state):
+        return _case(state, query, parsed, named)
     if checked := await asyncio.to_thread(_checked, query, parsed, named, state):
         intent, text = checked
         place = {"location": parsed["location"], "bbox": parsed["bbox"]} if "location" in parsed else {}
@@ -689,7 +725,7 @@ async def parse_intent(state: AgentState) -> AgentState:
             parsed["intent"], answer = "knowledge", places.answer(named, parsed["language"])
         elif parsed["intent"] == "general_question" and label:
             day = parsed.get("observation_date")
-            today = datetime.now(UTC).strftime("%Y-%m-%d")
+            today = datetime.now(IST).strftime("%Y-%m-%d")
             past = day and day < today
             if label == "forecast" and past:
                 label = "analysis"  # "Mumbai air on 1 Nov": how it was

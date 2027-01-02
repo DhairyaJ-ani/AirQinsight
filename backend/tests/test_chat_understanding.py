@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app.agent.parser import _detect_date, _detect_hours, _detect_intent, parse_intent
+from app.agent.parser import IST, _detect_date, _detect_hours, _detect_intent, parse_intent
 from app.agent.understanding import MULTILINGUAL_MODEL, _model
 
 # None of these sentences is an example in understanding.EXAMPLES
@@ -87,7 +87,7 @@ async def test_understands_hindi_and_marathi(question, intent, language, place, 
 
 
 def test_hindi_kal_is_yesterday_or_tomorrow():
-    today = datetime.now(UTC)
+    today = datetime.now(IST)
     assert _detect_date("कल दिल्ली की हवा कैसी थी") == (today - timedelta(days=1)).strftime("%Y-%m-%d")
     assert _detect_date("कल दिल्ली की हवा कैसी रहेगी") == (today + timedelta(days=1)).strftime("%Y-%m-%d")
 

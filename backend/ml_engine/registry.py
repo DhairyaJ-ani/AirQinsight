@@ -22,6 +22,7 @@ import lightgbm as lgb
 import numpy as np
 
 from ml_engine.pollutant_config import POLLUTANTS, get_pollutant
+from ml_engine.lgbm_io import load_booster
 from ml_engine.ensemble import ThreeComponentEnsemble, EnsemblePrediction
 
 log = logging.getLogger(__name__)
@@ -85,7 +86,7 @@ class ModelRegistry:
                     f"No trained LightGBM model found for {target.upper()} at {model_file}."
                 )
 
-            booster = lgb.Booster(model_file=str(model_file))
+            booster = load_booster(model_file)
             meta = json.loads(meta_file.read_text()) if meta_file.exists() else {}
             state_classes = json.loads(state_enc_file.read_text()) if state_enc_file.exists() else []
             state_to_idx = {name: idx for idx, name in enumerate(state_classes)}

@@ -92,7 +92,7 @@ async def test_live_question_gets_a_checked_drone_target(monkeypatch, language, 
 
     monkeypatch.setattr(flight_service, "wind_now", lambda *_: wind)
     day = {"stations": [{"name": "Sion"}] * 3, "city": "Mumbai", "whole_city": True, "nearest_km": 1.0}
-    out = (await drone_agent({"station_day": day}))["drone_result"]
+    out = (await drone_agent({"station_day": day, "bbox": "72.77,18.88,73.12,19.32"}))["drone_result"]
     assert out["airspace_ok"] is not None and (out["weather_ok"] is None) == (wind is None) and out["deploy"] is False
     if language != "en":
         assert not _english(translate(out["decision_reason"], language))

@@ -118,6 +118,7 @@ class ForecastResult:
 
 def _compute_confidence(
     mass_error: list[float],
+    horizons_min: list[int],
     base_skill: float = 0.63,
     e_fold_min: float = 90.0,
 ) -> np.ndarray:
@@ -133,8 +134,7 @@ def _compute_confidence(
     (horizons,) float32 array
     """
     conf = []
-    for i, me in enumerate(mass_error):
-        t_min = (i + 1) * 30.0
+    for t_min, me in zip(horizons_min, mass_error):  # the real lead time, not an assumed 30 minutes per frame
         c = base_skill * math.exp(-t_min / e_fold_min) * (1.0 - min(me, 1.0))
         conf.append(max(0.0, c))
     return np.array(conf, dtype=np.float32)
@@ -251,7 +251,7 @@ def run_inference(
     # ------------------------------------------------------------------ #
     # 4. Confidence maps
     # ------------------------------------------------------------------ #
-    conf_1d = _compute_confidence(mass_errors, base_skill=base_skill)
+    conf_1d = _compute_confidence(mass_errors, horizons_min, base_skill=base_skill)
     # Broadcast to spatial dims
     conf = np.broadcast_to(conf_1d[:, None, None], hybrid.shape).copy().astype(np.float32)
 

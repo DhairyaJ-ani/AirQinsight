@@ -8,12 +8,13 @@
 from __future__ import annotations
 
 import functools
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-from .station_check import MIN_HOURS, STATIONS_CSV, STUCK_DAYS
+from .station_check import MIN_HOURS, STATIONS_CSV, STUCK_DAYS, latest_dir, stored_day_mean
 
 STORE = STATIONS_CSV.with_name("station_hours_mumbai.npz")
 YEARS = (2025, 2026)
@@ -50,7 +51,18 @@ def build(cache: Path = Path("cache/hindcast/mumbai")) -> None:
 @functools.lru_cache(maxsize=1)
 def _store() -> tuple[list[int], list[str], dict[str, np.ndarray]]:
     with np.load(STORE) as z:
-        return z["stations"].tolist(), z["days"].tolist(), {k: np.where(z[k] < 0, np.nan, z[k] / 10) for k in ("no2", "pm25")}
+        ids, days, cubes = z["stations"].tolist(), z["days"].tolist(), {k: np.where(z[k] < 0, np.nan, z[k] / 10) for k in ("no2", "pm25")}
+    latest = latest_dir() / "stations.csv"
+    if latest.exists():  # the newest days: date, hour, sensor_id, no2, pm25; they only fill what the file above lacks
+        new = pd.read_csv(latest)
+        new = new[new["sensor_id"].isin(ids)]
+        more = sorted(set(new["date"]) - set(days))
+        days += more
+        at = new["sensor_id"].map(ids.index), new["date"].map({d: i for i, d in enumerate(days)}), new["hour"]
+        for k, old in cubes.items():
+            cubes[k] = np.concatenate([old, np.full((len(ids), len(more), 24), np.nan)], axis=1)
+            cubes[k][at] = np.where(np.isfinite(cubes[k][at]), cubes[k][at], new[k])
+    return ids, days, cubes
 
 
 @functools.lru_cache(maxsize=128)
@@ -74,6 +86,33 @@ def pm25_days() -> pd.DataFrame:
     full = np.isfinite(cubes["pm25"]).sum(axis=2) >= MIN_HOURS
     rows = [(ids[i], names[ids[i]], days[d], float(np.nanmean(cubes["pm25"][i, d]))) for i, d in zip(*np.nonzero(full))]
     return pd.DataFrame(rows, columns=["sensor_id", "station", "date", "value"])
+
+
+def day_mean(sensor_id: int, date: str, pollutant: str = "no2") -> float | None:
+    """The average of one station day; for NO2 without the days of a stuck sensor."""
+    if pollutant == "no2":
+        return stored_day_mean(sensor_id, date)
+    d = pm25_days()
+    v = d.loc[(d["sensor_id"] == sensor_id) & (d["date"] == date), "value"]
+    return float(v.iloc[0]) if len(v) else None
+
+
+def trend(sensor_id: int, date: str, last: int = 14) -> dict:
+    """What one station measured: {"hours": 24 values of the day, Indian time, "days": [[date, average]] of the last days}; None = no reading."""
+    ids, days, cubes = _store()
+    if sensor_id not in ids or date not in days:
+        return {"hours": [], "days": []}
+    hours = cubes["no2"][ids.index(sensor_id), days.index(date)]
+    first = (datetime.fromisoformat(date) - timedelta(days=last - 1)).date().isoformat()
+    recent = [(d, day_mean(sensor_id, d)) for d in days if first <= d <= date]
+    return {"hours": [None if np.isnan(h) else round(float(h)) for h in hours], "days": [[d, None if v is None else round(v)] for d, v in recent]}
+
+
+def readings_of(date: str, pollutant: str = "no2") -> list[dict]:
+    """Every Mumbai station that measured that day: {"station", "lat", "lon", "value"}, for the circles on the map."""
+    s = pd.read_csv(STATIONS_CSV)
+    found = [(r, day_mean(int(r.sensor_id), date, pollutant)) for r in s[s["sensor_id"].isin(_store()[0])].itertuples()]
+    return [{"station": r.name.split(",")[0], "lat": float(r.lat), "lon": float(r.lon), "value": round(v)} for r, v in found if v is not None]
 
 
 def peak_of_day(sensor_id: int, date: str) -> dict | None:

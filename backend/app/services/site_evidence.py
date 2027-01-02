@@ -15,10 +15,12 @@ from pathlib import Path
 
 import numpy as np
 import rasterio
+import xarray as xr
 
 from app.services import upload_data
 from app.services.pois_service import CACHE_DIR, _emitting
 from ml_engine.report.texts import DRIVER
+from ml_engine.service import _files_run_dir
 
 USUALLY = 0.65  # share of clear days that makes a pattern
 CLEARLY = 0.05  # this far from the limits of a pattern, it is clear
@@ -55,17 +57,22 @@ def _history() -> tuple[list[str], np.ndarray, np.ndarray, np.ndarray]:
         return z["dates"].tolist(), z["no2"].astype(float), z["u10"], z["v10"]
 
 
-@functools.lru_cache(maxsize=2)
+@functools.lru_cache(maxsize=8)  # more than there are periods: with fewer, every request worked them all out again
 def _mixing_height(period: Path) -> dict[str, float] | None:
     """Mean over the city on each day of one uploaded period (they differ in source, so they are not mixed); None
     without the stored model run."""
     _, stack, transform = _days("no2")
     y, x = upload_data.cell_centres(transform, stack.shape[1:])
     dates = [d for d in upload_data.available_dates() if upload_data.period_dir(d) == period]
-    days = [upload_data._run_day("coarse_raw.nc", d, y, x) for d in dates]
-    if any(d is None for d in days):
+    if len(dates) < MIN_DAYS:
         return None
-    return {d: float(day["blh"].mean()) for d, day in zip(dates, days)}
+    path = _files_run_dir(period) / "coarse_raw.nc"
+    if not path.exists():
+        return None
+    with xr.open_dataset(path, engine="h5netcdf") as ds:
+        heights = ds["blh"].sel(y=y, x=x, method="nearest").load()
+    stored = dict(zip(heights.time.dt.strftime("%Y-%m-%d").values.tolist(), heights.values))
+    return {d: float(np.nanmean(stored[d])) for d in dates} if stored.keys() >= set(dates) else None
 
 
 def _median(values: np.ndarray) -> float:
@@ -155,23 +162,31 @@ def cell_drivers(lat: float, lon: float, date: str, language: str = "en") -> dic
     return cell and {"value": cell["value"], "average": explained["base_value"], "drivers": driver_rows(cell["drivers"], language)}
 
 
+AT_STATION_KM = 0.3  # about one cell of the 250 m map: the station measures this spot itself
+
+
 def limit_check(lat: float, lon: float, date: str, estimate: float | None) -> dict:
-    """Was India's 24-hour NO2 limit kept at a point that day? {"status": over | within | unconfirmed, "text"}.
+    """Was India's 24-hour NO2 limit kept at a point that day? {"status": over | within | unconfirmed, "text",
+    "station": the deciding station's {"name", "km", "value", "hours", "days"} or None}.
     Only a CPCB station within ``VERIFY_KM`` decides: the map misses high readings, so it never clears a place."""
     from ml_engine.report.station_check import VERIFY_KM, nearest, stored_day_mean
+    from ml_engine.report.station_hours import trend
 
     station = nearest(lat, lon, date)
     value = stored_day_mean(station["sensor_id"], date)
-    where = f"{station['station']}, {station['km']} km away, measured {value:.0f} µg/m³ on average that day" if value is not None else None
+    here = station["km"] <= AT_STATION_KM
+    where = f"{station['station']}{'' if here else f', {station['km']} km away,'} measured {value:.0f} µg/m³ on average that day" if value is not None else None
     if where and station["km"] <= VERIFY_KM:
+        measured = {"name": station["station"], "km": station["km"], "value": round(value), **trend(station["sensor_id"], date)}  # rounded once, so the number and the text agree
         if value > 80:
-            return {"status": "over", "text": f"{where}. India's 24-hour limit is 80."}
-        return {"status": "within", "text": f"{where}. India's 24-hour limit is 80; the WHO guideline is 25{' and was exceeded' if value > 25 else ''}."}
-    text = f"No CPCB station within {VERIFY_KM:.0f} km measured that day. "
+            return {"status": "over", "station": measured, "text": f"{where}. India's 24-hour limit is 80."}
+        return {"status": "within", "station": measured, "text": f"{where}. India's 24-hour limit is 80; the WHO guideline is 25{' and was exceeded' if value > 25 else ''}."
+                                                                     + ("" if here else " This spot can differ: stations 1-2 km apart often disagree by more than 20.")}
+    text = f"No usable CPCB reading within {VERIFY_KM:.0f} km that day. "
     if estimate is not None:
         text += (f"Our 250 m map estimates {estimate:.0f} µg/m³, {'above' if estimate > 80 else 'below'} the limit of 80, "
                  + ("but only a station can confirm it. " if estimate > 80 else "but it misses high readings, so it cannot clear this place. "))
-    return {"status": "unconfirmed", "text": text + (f"Nearest reading: {where}." if where else "")}
+    return {"status": "unconfirmed", "station": None, "text": text + (f"Nearest reading: {where}." if where else "")}
 
 
 def contributions(lat: float, lon: float, date: str, sites: list[dict]) -> dict:

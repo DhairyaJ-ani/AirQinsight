@@ -138,6 +138,9 @@ function KpiCard({
   );
 }
 
+const NOT_YET = 'not yet'; // the first run has not finished
+const UNREACHABLE = 'The backend did not answer. Check that it runs, then reload the page.';
+
 export default function SimulatorPage() {
   // Region state
   const [selectedRegionIndex, setSelectedRegionIndex] = useState(0);
@@ -145,7 +148,7 @@ export default function SimulatorPage() {
 
   // Date selection state
   const [availableDates, setAvailableDates] = useState<string[]>([]);
-  const [selectedDate, setSelectedDate] = useState<string>('2025-11-05');
+  const [selectedDate, setSelectedDate] = useState<string>(''); // set once the stored days are known
   // [west, south, east, north] of the simulated grid, from the backend (the uploaded raster's extent)
   const [gridBounds, setGridBounds] = useState<[number, number, number, number] | null>(null);
   const simRunRef = useRef(0);
@@ -170,7 +173,7 @@ export default function SimulatorPage() {
   // the initial impact values are placeholders: only a finished run for the current levers may be exported
   const [reportReady, setReportReady] = useState(false);
   // why the chosen area and day cannot be simulated (no stored map, no finished run yet); null when there is a result
-  const [noData, setNoData] = useState<string | null>('The simulation has not finished yet.');
+  const [noData, setNoData] = useState<string | null>(NOT_YET);
   // clouds hid the whole area: the map is the downscaling model's gap-filled estimate
   const [estimated, setEstimated] = useState(false);
   const [showFacilities, setShowFacilities] = useState(true);
@@ -270,10 +273,13 @@ export default function SimulatorPage() {
       .then((data) => {
         if (data?.dates && Array.isArray(data.dates) && data.dates.length > 0) {
           setAvailableDates(data.dates);
-          if (data.default_date) setSelectedDate(data.default_date);
-        }
+          setSelectedDate(data.default_date ?? data.dates[data.dates.length - 1]);
+        } else setNoData('No satellite days are stored.');
       })
-      .catch((err) => console.warn('Could not fetch available dates:', err));
+      .catch((err) => {
+        console.warn('Could not fetch available dates:', err);
+        setNoData(UNREACHABLE);
+      });
   }, []);
 
   // Dismiss popup on outside click
@@ -427,8 +433,9 @@ export default function SimulatorPage() {
           if (data.baseline_grid) setBaselineGrid(data.baseline_grid);
           if (data.simulated_grid) setSimulatedGrid(data.simulated_grid);
           if (Array.isArray(data.bounds) && data.bounds.length === 4) setGridBounds(data.bounds);
-        }
+        } else if (runId === simRunRef.current) setNoData((old) => (old === NOT_YET ? UNREACHABLE : old));
       } catch (err) {
+        if (runId === simRunRef.current) setNoData((old) => (old === NOT_YET ? UNREACHABLE : old));
         console.warn('Simulator run error, relying on responsive physical fallbacks:', err);
       } finally {
         if (runId === simRunRef.current) setIsSimulating(false);
@@ -455,6 +462,7 @@ export default function SimulatorPage() {
 
   // Initial simulation run on load or date change
   useEffect(() => {
+    if (!selectedDate) return;
     setSelectedHotspot(0);
     executeSimulation();
   }, [selectedRegionIndex, selectedDate]);
@@ -1165,7 +1173,7 @@ export default function SimulatorPage() {
                       : 'bg-rose-500/20 text-rose-400 border border-rose-500/30'
                   }`}
                 >
-                  {noData ? 'NO DATA' : impactData.simulated_compliance === 'COMPLIANT' ? 'MAP BELOW LIMIT' : impactData.simulated_compliance}
+                  {noData === NOT_YET ? 'CALCULATING' : noData ? 'NO DATA' : impactData.simulated_compliance === 'COMPLIANT' ? 'MAP BELOW LIMIT' : impactData.simulated_compliance}
                 </span>
               </div>
 
@@ -1310,7 +1318,7 @@ export default function SimulatorPage() {
           {/* Bottom Live KPI Bar: one card per metric (label / value / change chip), never overlapping */}
           {noData ? (
             <div role="status" className="absolute bottom-4 left-4 right-4 z-10 p-4 rounded-xl bg-panel/90 border border-amber-500/40 text-sm text-amber-200">
-              <span className="font-semibold">No data.</span> {noData}
+              {noData === NOT_YET ? 'Calculating the NO₂ map and what drives it. The first time takes a few seconds.' : <><span className="font-semibold">No data.</span> {noData}</>}
             </div>
           ) : (
           <div className="absolute bottom-4 left-4 right-4 z-10 p-2 rounded-xl bg-panel/90 backdrop-blur-md border border-line shadow-2xl flex flex-wrap gap-2">

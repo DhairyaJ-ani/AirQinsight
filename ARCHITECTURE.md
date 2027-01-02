@@ -114,9 +114,10 @@ flowchart TB
 
 ### 2.1 Physics-Preserving Downscaling Engine
 - **Coarse Input:** Sentinel-5P TROPOMI Level-3 $0.035^\circ$ ($\approx 3.9\text{ km}$) satellite column rasters.
-- **Ensemble Blend:** Calibrated weighted ensemble combining **XGBoost (50%)**, **Random Forest (30%)**, and **LightGBM (20%)** trained on spatial block-folds.
+- **Area-to-Point Kriging:** Draws the main pattern of the fine map from the satellite cells (`ml_engine/downscaling/area_kriging.py`).
+- **Ensemble Detail (15%):** XGBoost, Random Forest and LightGBM add fine detail. Their weights are learned on separate days, and a third set of days gives the score.
 - **Auxiliary Predictors:** Road density raster, industrial proximity corridors, ERA5 planetary boundary layer height ($h_{\text{PBL}}$), 10m $u/v$ winds, surface temperature, and digital elevation models (DEM).
-- **Physical Invariant (Iterative Backprojection):** The downscaler applies iterative backprojection to ensure that integrating the downscaled sub-pixels over any parent coarse cell strictly conserves total atmospheric column mass:
+- **Physical Invariant:** A last correction, which also keeps every value at or above zero, ensures that integrating the downscaled sub-pixels over any parent coarse cell strictly conserves total atmospheric column mass:
   $$\iint_{\Omega_{\text{coarse}}} C_{\text{fine}}(x,y)\,dx\,dy \equiv C_{\text{coarse}} \cdot A_{\text{coarse}} \pm 0.1\%$$
 
 ### 2.2 Atmospheric Transport & Dispersion Engine

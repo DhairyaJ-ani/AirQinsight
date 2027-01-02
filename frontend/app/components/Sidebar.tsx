@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import ThemeToggle from './ThemeToggle';
 import { usePathname } from 'next/navigation';
@@ -20,6 +20,8 @@ import {
   Navigation,
   Bot,
   Radio,
+  Menu,
+  X,
 } from 'lucide-react';
 import HazardLegend from './HazardLegend';
 import { PRESET_REGIONS } from '@/lib/constants';
@@ -55,9 +57,22 @@ export default function Sidebar({
 }: SidebarProps) {
   const pathname = usePathname();
   const isMapPage = pathname === '/';
+  const [open, setOpen] = useState(false); // small windows only
 
   return (
-    <aside className="w-64 h-full bg-panel border-r border-line flex flex-col shrink-0 z-20 select-none">
+    <>
+    <div className="lg:hidden w-12 h-full shrink-0 bg-panel border-r border-line flex flex-col items-center pt-4 z-20">
+      <button type="button" onClick={() => setOpen(true)} aria-label="Open the menu" aria-expanded={open} className="w-9 h-9 rounded flex items-center justify-center text-zinc-300 hover:bg-raised cursor-pointer">
+        <Menu className="w-5 h-5" />
+      </button>
+    </div>
+    {open && <div className="lg:hidden fixed inset-0 z-[60] bg-black/60" onClick={() => setOpen(false)} />}
+    <aside className={`${open ? 'flex max-lg:fixed max-lg:inset-y-0 max-lg:left-0 max-lg:z-[61]' : 'hidden lg:flex'} w-64 h-full bg-panel border-r border-line flex-col shrink-0 z-20 select-none`}>
+      {open && (
+        <button type="button" onClick={() => setOpen(false)} aria-label="Close the menu" className="lg:hidden absolute top-4 left-[16.5rem] w-9 h-9 rounded bg-panel border border-line flex items-center justify-center text-zinc-300 cursor-pointer">
+          <X className="w-5 h-5" />
+        </button>
+      )}
       {/* Brand Header */}
       <div className="p-4 border-b border-line">
         <div className="flex items-center gap-2.5">
@@ -125,17 +140,6 @@ export default function Sidebar({
           What-If Simulator
         </Link>
 
-        <Link
-          href="/accuracy"
-          className={`flex items-center gap-2.5 px-3 py-2 rounded text-xs font-medium transition-colors ${
-            pathname === '/accuracy'
-              ? 'bg-blue-600 text-white shadow-sm'
-              : 'text-zinc-400 hover:text-zinc-200 hover:bg-raised'
-          }`}
-        >
-          <Sliders className="w-4 h-4" />
-          Map Accuracy
-        </Link>
         <Link
           href="/globe"
           className={`flex items-center gap-2.5 px-3 py-2 rounded text-xs font-medium transition-colors ${
@@ -299,7 +303,7 @@ export default function Sidebar({
                           GAP-FILL
                         </span>
                       </div>
-                      <div className="text-[10px] text-zinc-400 truncate">Random Forest estimate for cloudy cells</div>
+                      <div className="text-[10px] text-zinc-400 truncate">Kriging estimate for cloudy cells</div>
                     </div>
                   </div>
                   <div className="relative inline-flex items-center cursor-pointer shrink-0 ml-2">
@@ -475,5 +479,6 @@ export default function Sidebar({
         </div>
       </div>
     </aside>
+    </>
   );
 }

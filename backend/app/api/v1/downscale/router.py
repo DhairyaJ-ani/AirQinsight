@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import io
 from pathlib import Path
@@ -6,12 +7,14 @@ from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
 import numpy as np
+import pandas as pd
 import rasterio
 
 from app.core.config import get_supabase
 from app.dependencies import get_current_user, require_operator
 from app.models.downscale import DownscaleMapResponse
-from app.services import downscale_service, upload_data
+from app.services import downscale_service, latest_days, upload_data
+from ml_engine.plume import STEP_MIN, wind_at
 
 router = APIRouter()
 MAX_UPLOAD_BYTES = 32 * 1024 * 1024
@@ -38,6 +41,7 @@ async def get_available_dates(
         "pollutant": pol_key,
         "source": str(upload_data.data_dir(pol_key)) if dates else "none",
         "default_date": upload_data.default_date(pol_key),
+        "preliminary": latest_days.preliminary(pol_key),
     }
 
 
@@ -202,71 +206,30 @@ async def geotiff(
     current_user: dict = Depends(get_current_user),
 ):
     """
-    Serves a multi-band GeoTIFF with pollutant concentration/column, wind U, and wind V interpolated
-    across the diurnal cycle for the Plume Flow visualization (requires ``timestamp``).
+    One half-hourly Plume Flow frame as a 3-band GeoTIFF: pollutant, ERA5 wind u and v (m/s, east and north).
+
+    At the satellite pass the frame is the satellite map; in between it is moved by the hourly wind
+    (``ml_engine.plume``). 404 when that day has no map: an invented field is never returned.
     """
-    # Plume Flow animation mode
-    if timestamp:
-        date_match = re.search(r"(\d{4}-\d{2}-\d{2})", timestamp)
-        target_date = date_match.group(1) if date_match else "2025-11-05"
-        pol_key = (pollutant or "no2").lower()
-
-        def _read_date_raster(date_str: str) -> tuple[np.ndarray, dict]:
-            fpath = upload_data.day_file(date_str, pol_key)
-            if fpath is None:
-                raise HTTPException(status_code=404, detail=f"No {pol_key} map for {date_str}")
-
-            with rasterio.open(fpath) as src:
-                arr = src.read(1).astype(np.float32)
-                prof = src.profile.copy()
-                return upload_data.fill_clouds(arr, src.transform, date_str, pol_key), prof
-
-        data_day1, profile = _read_date_raster(target_date)
-
-        # Diurnal progress
-        hours = 0.0
-        try:
-            if "T" in timestamp:
-                time_part = timestamp.split("T")[1].replace("Z", "")
-                h_m = time_part.split(":")
-                hours = float(h_m[0]) + float(h_m[1]) / 60.0
-        except Exception:
-            hours = 0.0
-
-        try:
-            from datetime import datetime, timedelta
-            curr_dt = datetime.strptime(target_date, "%Y-%m-%d")
-            next_dt = curr_dt + timedelta(days=1)
-            next_date_str = next_dt.strftime("%Y-%m-%d")
-            data_day2, _ = _read_date_raster(next_date_str)
-        except Exception:
-            data_day2 = data_day1
-
-        # Smooth cubic transition between day 1 and day 2 conditions
-        alpha = float(np.clip(hours / 24.0, 0.0, 1.0))
-        smooth_alpha = alpha * alpha * (3.0 - 2.0 * alpha)
-        data = (1.0 - smooth_alpha) * data_day1 + smooth_alpha * data_day2
-
-        profile.update(count=3, dtype="float32", driver="GTiff")
-
-        y, x = upload_data.cell_centres(profile["transform"], data.shape)
-        u_wind, v_wind = upload_data.day_wind(target_date, y, x)
-
-        buf = io.BytesIO()
-        with rasterio.open(buf, "w", **profile) as dst:
-            dst.write(data, 1)
-            dst.write(u_wind, 2)
-            dst.write(v_wind, 3)
-
-        buf.seek(0)
-        out_filename = upload_data.day_file(target_date, pol_key).name
-        return Response(
-            content=buf.getvalue(),
-            media_type="image/tiff",
-            headers={
-                "Content-Disposition": f"inline; filename={out_filename}",
-                "X-Pollutant": pol_key,
-            },
-        )
-
-    raise HTTPException(status_code=404, detail="timestamp is required")
+    if not timestamp:
+        raise HTTPException(status_code=404, detail="timestamp is required")
+    try:
+        when = pd.Timestamp(timestamp)
+    except ValueError:
+        raise HTTPException(status_code=422, detail="timestamp must be an ISO date and time") from None
+    when = when.tz_convert(None) if when.tzinfo else when
+    pol_key = (pollutant or "no2").lower()
+    try:
+        frames, transform = await asyncio.to_thread(upload_data.plume_day, str(when.date()), pol_key)
+        u, v = wind_at(upload_data.hourly_wind(), when)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from None
+    data = frames[(when.hour * 60 + when.minute) // STEP_MIN]
+    buf = io.BytesIO()
+    with rasterio.open(buf, "w", driver="GTiff", count=3, dtype="float32", height=data.shape[0], width=data.shape[1],
+                       crs="EPSG:4326", transform=transform) as dst:
+        dst.write(data, 1)
+        dst.write(np.full_like(data, u), 2)
+        dst.write(np.full_like(data, v), 3)
+    return Response(content=buf.getvalue(), media_type="image/tiff", headers={
+        "Content-Disposition": f"inline; filename=plume_{pol_key}_{when:%Y-%m-%dT%H%M}.tif", "X-Pollutant": pol_key})

@@ -39,7 +39,7 @@ WINDOW_DAYS = 30  # history the gap-filler and downscaler learn from for each re
 OFFL_LAG_DAYS = 12  # reprocessed S5P lags ~10 days; newer dates use the near-real-time product
 POINT_HALF_SIZE_DEG = 0.12  # forecast area around a point that falls outside every known city
 MIN_RUN_SIZE_DEG = 0.15  # smaller areas hold too few satellite pixels to fit the models on
-RUN_FORMAT = 3  # bump when run outputs change (2: static_fine.nc for reports; 3: fixed Sentinel-2 layers)
+RUN_FORMAT = 4  # bump when run outputs change (3: fixed Sentinel-2 layers; 4: kriged gaps and fine column)
 WEATHER_LAG_DAYS = 6  # ERA5-Land weather reaches Earth Engine ~5-6 days late; newer dates cannot be mapped
 _locks: dict[str, threading.Lock] = {}
 _locks_guard = threading.Lock()
@@ -71,12 +71,18 @@ def _product(day: pd.Timestamp) -> str:
     return "OFFL" if (pd.Timestamp.today().normalize() - day).days > OFFL_LAG_DAYS else "NRTI"
 
 
+@functools.lru_cache(maxsize=1)
+def _model_tag() -> str:
+    """The model's contents, not its file time, so that a stored run is found on every computer."""
+    return hashlib.sha1(PRETRAINED_SURFACE_MODEL.read_bytes()).hexdigest() if PRETRAINED_SURFACE_MODEL.exists() else ""
+
+
 def _run_dir(bbox: tuple[float, float, float, float], day: pd.Timestamp, source: str = "gee",
              stations_csv: str | None = None, use_ensemble: bool = True) -> Path:
     """Where the run for this area, day and inputs lives (cache key)."""
     start = day - timedelta(days=WINDOW_DAYS - 1)
     bbox = tuple(round(float(v), 3) for v in bbox)
-    model_tag = PRETRAINED_SURFACE_MODEL.stat().st_mtime_ns if PRETRAINED_SURFACE_MODEL.exists() else 0
+    model_tag = _model_tag()
     calibration = calibration_for(bbox)
     key = hashlib.sha1(json.dumps([RUN_FORMAT, bbox, str(start.date()), str(day.date()), _product(day), source,
                                    model_tag, stations_csv, use_ensemble,
@@ -107,14 +113,12 @@ def _run(bbox: tuple[float, float, float, float], day: pd.Timestamp, ee_project:
     return run_dir
 
 
-@functools.lru_cache(maxsize=1)
-def _model_tag() -> str:
-    """The model's contents, not its file time, so that a stored run is found on every computer."""
-    return hashlib.sha1(PRETRAINED_SURFACE_MODEL.read_bytes()).hexdigest() if PRETRAINED_SURFACE_MODEL.exists() else ""
-
-
 def _files_run_dir(input_dir: str | Path) -> Path:
-    """Cache location of the run on a folder of daily GeoTIFFs (keyed by file names and sizes)."""
+    """Cache location of the run on a folder of daily GeoTIFFs (keyed by file names and sizes), or the run
+    its ``run.txt`` names (the latest days: ``app.services.latest_days``)."""
+    named = Path(input_dir) / "run.txt"
+    if named.exists():
+        return RUNS_ROOT / named.read_text().strip()
     files = sorted(Path(input_dir).glob("*.tif"))
     model_tag = _model_tag()
     key = hashlib.sha1(json.dumps([RUN_FORMAT, "files-ensemble", [(f.name, f.stat().st_size) for f in files],

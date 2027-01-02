@@ -139,9 +139,9 @@ export default function VisualizationMap() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  const requested = searchParams?.get('dataset') || 'no2_50day_2026';
+  const requested = searchParams?.get('dataset') || 'no2_latest';
   const initialLive = LIVE_CITIES.find((c) => `live_${c.key}` === requested);
-  const initialDataset = initialLive ? 'no2_50day_2026' : requested;
+  const initialDataset = initialLive ? 'no2_latest' : requested;
   const initialPollutant = searchParams?.get('pollutant') || 'no2';
 
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
@@ -157,6 +157,7 @@ export default function VisualizationMap() {
 
   // Application State
   const [availableDates, setAvailableDates] = useState<string[]>([]);
+  const [preliminary, setPreliminary] = useState<string[]>([]);
   const [selectedDate, setSelectedDate] = useState<string>('');
   const [isLoadingDate, setIsLoadingDate] = useState(false);
   const [timestamps, setTimestamps] = useState<string[]>([]);
@@ -178,12 +179,12 @@ export default function VisualizationMap() {
   // 1. Initialize Web Worker on client mount
   useEffect(() => {
     try {
-      const worker = new Worker(new URL('./NavierStokesWorker.ts', import.meta.url), {
+      const worker = new Worker(new URL('./AdvectionWorker.ts', import.meta.url), {
         type: 'module',
       });
       workerRef.current = worker;
     } catch (err) {
-      console.error('Failed to initialize NavierStokesWorker:', err);
+      console.error('Failed to initialize AdvectionWorker:', err);
     }
 
     return () => {
@@ -219,6 +220,7 @@ export default function VisualizationMap() {
           : data.dates;
         if (isCancelled || !dates.length) return;
         setAvailableDates(dates);
+        setPreliminary(data.preliminary ?? []);
         // A dataset opened from the list starts in its own period
         const period = datasetId.match(/_(20\d\d)$/)?.[1];
         setSelectedDate((current) => {
@@ -300,7 +302,7 @@ export default function VisualizationMap() {
     []
   );
 
-  // 7. Animation Engine hook driving timeline progress and Navier-Stokes worker iterations
+  // 7. Animation Engine hook driving timeline progress and the wind-advection worker
   const { currentIndex, t, seek } = useAnimationEngine({
     timestamps: shownTimes,
     frames: liveCity ? (live?.grids ?? NO_FRAMES) : satellite.frames,
@@ -388,9 +390,9 @@ export default function VisualizationMap() {
     setCurrentBbox(DEFAULT_BBOX);
     setSelectedPollutant(pol.key);
     if (pol.key === 'no2') {
-      setDatasetId('no2_50day_2026');
+      setDatasetId('no2_latest');
     } else {
-      setDatasetId(`${pol.key}_cams_50day_2026`);
+      setDatasetId(`${pol.key}_cams_latest`);
     }
   };
 
@@ -444,7 +446,7 @@ export default function VisualizationMap() {
                 </button>
               ))}
               <button
-                onClick={() => handleSelectDataset(selectedPollutant === 'no2' ? 'no2_50day_2026' : `${selectedPollutant}_cams_50day_2026`)}
+                onClick={() => handleSelectDataset(selectedPollutant === 'no2' ? 'no2_latest' : `${selectedPollutant}_cams_latest`)}
                 className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-all ${
                   !liveCity && datasetId !== 'no2_samples_8day'
                     ? 'bg-blue-600 text-white shadow-sm'
@@ -578,7 +580,7 @@ export default function VisualizationMap() {
       </div>
 
       {/* Layer 20: Region & Telemetry Info Panel (Top-Left under Back button) */}
-      <div className="absolute top-20 left-4 z-20">
+      <div className="absolute top-32 min-[1580px]:top-20 left-4 z-20">
         <RegionInfo
           bbox={currentBbox}
           no2={currentNo2}
@@ -586,6 +588,7 @@ export default function VisualizationMap() {
           selectedDate={selectedDate}
           onDateChange={setSelectedDate}
           isLoadingDate={isLoadingDate}
+          preliminary={!liveCity && preliminary.includes(selectedDate)}
           sourceLabel={!liveCity ? undefined : liveFrame?.forecast ? 'Station Forecast' : 'CPCB Readings'}
           regionLabel={liveCity ? LIVE_CITIES.find((c) => c.key === liveCity)?.label : undefined}
           pollutant={activePolDef.key}

@@ -177,12 +177,12 @@ def predict_pm25(
         }
 
     try:
-        import lightgbm as lgb
+        from ml_engine.lgbm_io import load_booster
 
         meta = json.loads((_MODEL_DIR / "pm25_metadata.json").read_text())
         state_classes = json.loads((_MODEL_DIR / "pm25_state_enc.json").read_text())
         state_to_int = {s: i for i, s in enumerate(state_classes)}
-        booster = lgb.Booster(model_file=str(_MODEL_DIR / "pm25_model.txt"))
+        booster = load_booster(_MODEL_DIR / "pm25_model.txt")
 
         # Get lat/lon from NAMP if not provided
         if lat is None or lon is None:

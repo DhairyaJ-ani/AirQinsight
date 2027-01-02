@@ -228,14 +228,14 @@ def train(city: str) -> None:
 
 
 # ---------------------------------------------------------------------------------------------------- live
-def fetch_recent(sensor_ids, now: pd.Timestamp, highest: float = 500) -> pd.DataFrame:
-    """Readings of the last two days: local hour ending x sensor."""
+def fetch_recent(sensor_ids, now: pd.Timestamp, highest: float = 500, days: int = 2) -> pd.DataFrame:
+    """Readings of the last ``days`` days: local hour ending x sensor."""
     from concurrent.futures import ThreadPoolExecutor
 
     from ..ingestion.openaq import OpenAQClient, _fetch_hours_range
 
     client, series = OpenAQClient(parallel=8), {}
-    since, until = str((now - pd.Timedelta(days=2)).date()), str(now.date())
+    since, until = str((now - pd.Timedelta(days=days)).date()), str(now.date())
     with ThreadPoolExecutor(client.parallel) as pool:  # one by one, Delhi's 50 stations take 25 s
         fetched = list(pool.map(lambda sid: _fetch_hours_range(client, int(sid), since, until), sensor_ids))
     for sid, rows in zip(sensor_ids, fetched):
@@ -250,14 +250,21 @@ def forecast(model: StationForecaster, info: dict, readings: pd.DataFrame) -> di
     if not len(enough):
         raise LookupError("No hour with enough live CPCB readings.")
     issued = enough.max()
-    window = readings.reindex(pd.date_range(issued - pd.Timedelta(hours=HISTORY_H - 1), issued, freq="h"))
+    window = readings.reindex(pd.date_range(issued - pd.Timedelta(hours=getattr(model, "history_h", HISTORY_H) - 1), issued, freq="h"))
     values = window[model.stations.index].to_numpy(np.float32)
     pred = model.predict(values, window.index.hour.to_numpy(), np.array([len(values) - 1]))[0]
+    spread = info.get("spread")
+
+    def value(k: int, j: int) -> dict:
+        v = float(pred[k, j])
+        margin = {} if spread is None else {"low": round(max(0.0, v - spread[k] * (10 + v)), 1), "high": round(v + spread[k] * (10 + v), 1)}
+        return {"value": round(v, 1), **margin}
+
     return {"model": info.get("model", "ConvLSTM"), "latest_reading": issued.isoformat(), "units": "µg/m³", "accuracy": info, "stations": [
         {"sensor_id": int(sid), "name": s["name"], "lat": s["lat"], "lon": s["lon"], "value": round(float(values[-1, j]), 1),
-         "horizons": [{"hours": h, "valid_at": (issued + pd.Timedelta(hours=h)).isoformat(), "value": round(float(pred[k, j]), 1)}
+         "horizons": [{"hours": h, "valid_at": (issued + pd.Timedelta(hours=h)).isoformat(), **value(k, j)}
                       for k, h in enumerate(model.horizons)],
-         "recent": [None if np.isnan(v) else round(float(v), 1) for v in values[:, j]]}  # hourly, the last one is ``value``
+         "recent": [None if np.isnan(v) else round(float(v), 1) for v in values[-HISTORY_H:, j]]}  # the last 24 hours; the last one is ``value``
         for j, (sid, s) in enumerate(model.stations.iterrows()) if np.isfinite(values[-1, j])]}
 
 

@@ -19,7 +19,7 @@
 5. **General Public & Community Advocates:** Citizens seeking localized, transparent air quality insights with explainable environmental drivers rather than opaque indices.
 
 ### 1.3 Major Capabilities
-- **Physics-Ensemble Satellite Downscaling:** Downscales regional satellite rasters from coarse resolution (~3.9 km) to street-level granularity (~250 m) using a physics-preserving machine learning ensemble (XGBoost, Random Forest, LightGBM) calibrated on spatial block folds, enforcing mass conservation through iterative backprojection.
+- **Physics-Ensemble Satellite Downscaling:** Downscales regional satellite rasters from coarse resolution (~3.9 km) to street-level granularity (~250 m) with area-to-point kriging plus 15% of the detail of a machine learning ensemble (XGBoost, Random Forest, LightGBM). The average of the fine cells equals the satellite cell.
 - **Multi-Pollutant Geospatial Visualizations:** Unified multi-pollutant exploration supporting Nitrogen Dioxide ($\text{NO}_2$), Fine Particulate Matter ($\text{PM}_{2.5}$), Coarse Particulate Matter ($\text{PM}_{10}$), Sulfur Dioxide ($\text{SO}_2$), Ozone ($\text{O}_3$), and Carbon Monoxide ($\text{CO}$), respecting distinct physical measurement types (tropospheric vertical column density vs. surface concentration).
 - **Physical Plume Advection & Spatiotemporal Forecasting:** Physics engine solving the 2D Advection-Diffusion Equation with ERA5 wind vector fields, predicting short-term plume dispersion over 30- to 120-minute lead horizons. A ConvLSTM forecasts NO₂ 1–6 hours ahead at CPCB stations in Mumbai and Delhi from their live readings.
 - **Explainable AI (XAI) & Dynamic Attribution:** Game-theoretic SHAP (SHapley Additive exPlanations) tree explainers and perturbation-based recurrent explanations providing feature-level percentage drivers (road density, boundary layer height, temperature, industrial proximity) paired with entropy-grounded confidence scores.
@@ -266,7 +266,7 @@ flowchart LR
 
 ### 6.2 Preprocessing & Quality Control
 - **Cloud Masking & Quality Filtering:** TROPOMI observations with `qa_value < 0.50` (cloud radiance fraction $> 0.5$ or snow/ice contamination) are masked as invalid (`NoData = NaN`).
-- **SpatioTemporal Gap Filling:** Missing cloud pixels are filled using `SpatioTemporalGapFiller` (`backend/ml_engine/gapfill.py`), which uses an iterative Kalman-style temporal persistence and spatial inverse-distance weighting (IDW) combination.
+- **SpatioTemporal Gap Filling:** Missing cloud pixels are filled using `SpatioTemporalGapFiller` (`backend/ml_engine/gapfill.py`), by space-time kriging (`backend/ml_engine/kriging.py`): a weighted average of nearby cells on the same day and up to four days before and after, with an error estimate for each filled cell. A Random Forest is available as an option.
 - **Mass Conservation Enforcement:** Following spatial interpolation or machine learning downscaling, an iterative backprojection algorithm enforces that the integral of downscaled fine pixels over a coarse footprint strictly equals the original satellite observation footprint.
 
 ---

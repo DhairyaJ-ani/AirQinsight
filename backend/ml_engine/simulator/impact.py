@@ -150,16 +150,14 @@ def compute_impact(
     improved = (s_peak < b_peak) or (s_comp != b_comp and b_comp in ("CRITICAL", "EXCEEDANCE") and s_comp != "CRITICAL")
 
     # Executive narrative
-    sign = "+" if peak_change > 0 else ""
     direction_word = "reduction" if peak_change < 0 else "increase"
 
     summary = (
-        f"Simulated policy intervention results in a {sign}{peak_pct:.1f}% {direction_word} in peak NO₂ "
-        f"({b_peak:.1f} → {s_peak:.1f} µg/m³). "
+        f"With this change, the highest NO₂ value on the map shows a {abs(peak_pct):.1f}% {direction_word} "
+        f"({b_peak:.1f} → {s_peak:.1f} µg/m³)."
         + ("" if pop_change is None else
-           f"On the map, residents above the CPCB limit: {b_exposed:,d} → {s_exposed:,d}; "
-           f"above the WHO guideline: {b_who_exposed:,d} → {s_who_exposed:,d}. ")
-        + f"Plume center of mass shifts by {displacement_km:.2f} km toward heading {heading_deg:.0f}°."
+           f" On the map, residents above the CPCB limit: {b_exposed:,d} → {s_exposed:,d}; "
+           f"above the WHO guideline: {b_who_exposed:,d} → {s_who_exposed:,d}.")
     )
 
     if improved:

@@ -55,7 +55,7 @@ def test_research_start_separates_local_from_city_wide():
     text = "\n".join(research_service.start("Andheri", "0,0,0,0", "2025-11-23"))
     assert all(w in text for w in ("**1. Why", "**2. What could be the cause?**", "**3. What to do next**", "H1.", "How to test"))
     assert research_service.start("Andheri", "0,0,0,0", "2024-03-15") == []
-    assert "No CPCB station" in research_service.start("Andheri West", "0,0,0,0", "2025-11-23")[0]
+    assert "No usable CPCB reading" in research_service.start("Andheri West", "0,0,0,0", "2025-11-23")[0]
 
 
 @pytest.mark.asyncio
@@ -164,8 +164,8 @@ def test_both_year_answers_give_the_same_averages():
     (["compare PM2.5 in Andheri and Worli in november 2026"], ["PM2.5 compared"], "in Andheri, Worli"),
     (["is NO2 in Worli worse than in Andheri?"], ["NO₂ compared", "more in **Worli**"], "PM2.5"),
     (["compare PM10 in Worli and Andheri"], ["no stored PM10"], "compared"),
-    (["PM2.5 in Andheri West on 5 Dec 2025"], ["No CPCB station has readings for Andheri West", "all of Mumbai"], "Maps, reports"),
-    (["has NO2 gone up in Andheri West since last year"], ["No CPCB station has readings for Andheri West"], "HIGH"),
+    (["PM2.5 in Andheri West on 5 Dec 2025"], ["no usable CPCB readings for Andheri West", "all of Mumbai"], "Maps, reports"),
+    (["has NO2 gone up in Andheri West since last year"], ["no usable CPCB readings for Andheri West"], "HIGH"),
     (["NO2 in november 2026 in mumbai"], ["in Mumbai"], "No CPCB station"),
     (["PM2.5 in Nerul in november 2026"], ["do not know Nerul"], "µg/m³"),
     (["can kids play outside in Juhu?"], ["First check fine dust"], "do not know"),
@@ -194,3 +194,35 @@ def test_what_the_review_found(turns, says, never):
     for turn in turns:
         response = asyncio.run(run_agent(turn, session))["response"]
     assert all(w in response for w in says) and never not in response, response
+
+
+@pytest.mark.parametrize("question, says, never", [
+    ("Cut traffic by 30% and industry by 20%", ["## 🧪 What-If Scenario Analysis (-30% traffic, -20% industrial)", "% reduction (", "2023 NOx"], ["HIGH", "SHAP", "Drone"]),
+    ("यातायात 30% कम करें तो क्या होगा?", ["क्या-अगर विश्लेषण", "इस बदलाव"], ["With this change", "HIGH"]),
+    ("Who made this and why does it matter?", ["Poyon Oil", "11.6", "3.9", "no office uses it"], ["didn't quite"]),
+    ("Which SDGs does this project support?", ["11.6", "3.9"], ["didn't quite"]),
+    ("यह प्रोजेक्ट किसने बनाया और क्यों ज़रूरी है?", ["Poyon Oil", "11.6"], ["Andheri"]),
+])
+def test_what_a_jury_asks(question, says, never):
+    response = asyncio.run(run_agent(question, f"jury-{question}"))["response"]
+    assert all(w in response for w in says) and not any(w in response for w in never), response
+
+
+def test_the_station_gap_in_the_about_answer_is_true():
+    from app.agent import places
+    from app.agent.understanding import ANSWERS
+
+    without = sum(not places.stations(p) for p in places.PLACES)
+    assert f"Of the {len(places.PLACES)} Mumbai neighbourhoods I know, {without} have no CPCB station with usable NO₂ readings within {places.NEAR_KM:g} km" in ANSWERS["faq:about"]
+
+
+def test_a_station_we_do_not_use_is_not_called_missing():
+    from app.agent import places
+
+    for language, stuck in (("en", "looks stuck"), ("hi", "अटका"), ("mr", "अडकलेला")):
+        text = places.answer(["Sion"], language)
+        assert "Sion, Mumbai - MPCB" in text and stuck in text and places.TEXT[language]["none"] not in text
+    for name in ("Kurla", "Mulund", "Colaba"):  # measured, but unlike every other station
+        text = places.answer([name])
+        assert "does not rise and fall with the other stations" in text and "stuck" not in text
+    assert places.TEXT["en"]["none"] in places.answer(["Mahul"])  # really no station

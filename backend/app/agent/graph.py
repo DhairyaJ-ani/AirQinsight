@@ -49,6 +49,7 @@ from app.agent.specialists import (
 from app.agent.state import AgentState
 from app.agent.tools import execute_tools
 from app.agent.validators import validate_fields
+from app.services.latest_days import with_latest_day
 
 log = logging.getLogger("agent.graph")
 
@@ -299,6 +300,7 @@ async def run_agent(user_query: str, session_id: str, extra_state: dict[str, Any
         "active_specialists": [],
         "mission_cards": [],
         "station_day": None,
+        "date_moved": False,
         "analysis_result": None,
         "forecast_result": None,
         "compliance_result": None,
@@ -314,9 +316,6 @@ async def run_agent(user_query: str, session_id: str, extra_state: dict[str, Any
     who = audience.said(user_query) or (extra_state and audience.of_role(extra_state.get("role"))) or initial_state.get("audience") or "general"
     initial_state["audience"] = who
 
-    # Run graph — invalidate cache so re-compilation picks up new nodes
-    global _compiled_graph
-    _compiled_graph = None
     graph = get_graph()
     with guard.inside():
         final_state = await graph.ainvoke(initial_state)
@@ -327,6 +326,10 @@ async def run_agent(user_query: str, session_id: str, extra_state: dict[str, Any
         if who == "researcher" and (day := (final_state.get("observation_date") or "")[:10]) and final_state.get("bbox") \
                 and (start := await asyncio.to_thread(audience.research, final_state.get("location", ""), final_state["bbox"], day, final_state.get("language", "en"))):
             final_state["response"] += f"\n\n{start}"
+
+    for field in ("response", "follow_up_question"):
+        if isinstance(final_state.get(field), str):
+            final_state[field] = with_latest_day(final_state[field])
 
     # Save to session memory
     session_store.add_message(session_id, "user", user_query)

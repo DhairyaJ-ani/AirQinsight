@@ -48,3 +48,17 @@ node_modules/
 .next/
 dist/
 build/
+
+backend/data/latest/
+
+# Team notes, kept on this computer only
+/.claude/
+/CALL_SCRIPT.md
+/HANDOFF.md
+/NEXT_PROMPT.md
+/PILOT_KIT.md
+/RESEARCHER_TEST.md
+/SENSOR_AGENT_GUIDE.md
+
+# Raw drives of the mobile unit: tracks can show where people live
+backend/data/drives/

@@ -1,6 +1,12 @@
 """AI/ML core engine: S5P NO2 cloud gap-filling, fine downscaling, dispersion forecasting, validation."""
 
-from .config import PipelineConfig
+import os
+import sys
+
+if sys.platform == "darwin":  # scikit-learn and LightGBM/XGBoost each bring a libomp; their worker threads together end Python (SIGSEGV)
+    os.environ.setdefault("OMP_THREAD_LIMIT", "1")
+
+from .config import PipelineConfig  # noqa: E402
 
 __all__ = ["NO2Pipeline", "PipelineConfig", "PipelineResult"]
 

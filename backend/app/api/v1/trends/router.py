@@ -2,7 +2,8 @@ import logging
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
+from pydantic import BaseModel, Field
 
 from app.core.config import get_supabase
 from app.dependencies import get_current_user
@@ -126,6 +127,38 @@ async def get_point(
         return await asyncio.to_thread(upload_data.point_forecast, lat, lon, date or dates[0], pollutant=pollutant)
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
+
+
+class ExportSite(BaseModel):
+    id: str = Field(max_length=200)
+    name: str = Field(max_length=300)
+    category: str = Field(max_length=50)
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
+
+
+class ExportRequest(BaseModel):
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
+    date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    pollutant: Pollutant = "no2"
+    name: str = Field(max_length=300)
+    sites: list[ExportSite] = Field(default=[], max_length=50)
+
+
+@router.post("/export", summary="The pinned point as a formatted Excel file", tags=["trends"])
+async def export_point(body: ExportRequest, current_user: dict = Depends(get_current_user)) -> Response:
+    """The day's value, the forecast, what adds NO2 and the nearby sites (.xlsx). 404 when the place or day has no data."""
+    import asyncio
+
+    from app.services import trend_export
+
+    try:
+        data = await asyncio.to_thread(trend_export.workbook, body.lat, body.lon, body.date, body.pollutant, body.name,
+                                       [s.model_dump() for s in body.sites])
+    except (LookupError, FileNotFoundError) as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    return Response(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 
 @router.get("/wind", summary="ERA5 wind arrows of an uploaded day", tags=["trends"])

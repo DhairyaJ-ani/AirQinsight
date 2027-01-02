@@ -122,10 +122,10 @@ export default function FileUploader({ onFilesSelected, disabled = false, folder
       <div className="flex flex-wrap items-center justify-between text-[11px] text-zinc-400 px-1">
         <div className="flex items-center gap-4">
           <span className="flex items-center gap-1">
-            <FileSpreadsheet className="w-3.5 h-3.5 text-blue-400" /> Max file size: 500MB
+            <FileSpreadsheet className="w-3.5 h-3.5 text-blue-400" /> Max file size: 32 MB
           </span>
           <span className="flex items-center gap-1">
-            <ImageIcon className="w-3.5 h-3.5 text-teal-400" /> Cloud Masking & Autoencoding
+            <ImageIcon className="w-3.5 h-3.5 text-teal-400" /> Fills cloudy gaps
           </span>
         </div>
         <span className="font-mono text-[10px] text-zinc-400">PIPELINE: SATELLITE_GAP_FILL_V2</span>

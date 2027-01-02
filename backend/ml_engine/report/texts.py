@@ -412,21 +412,21 @@ RECOMMENDATIONS = {
     },
 }
 METHOD = {
-    "en": "Maps are produced by the {no2} ML engine from Sentinel-5P satellite data (cloud gaps filled by a Random "
-          "Forest, downscaled to about {res} m with {downscaler}) and converted to ground-level concentrations by a model "
+    "en": "Maps are produced by the {no2} ML engine from Sentinel-5P satellite data (cloud gaps filled by space-time "
+          "kriging, downscaled to about {res} m with {downscaler}) and converted to ground-level concentrations by a model "
           "trained on 212 CPCB stations in 115 cities. On cities it never saw, this model explains about {r2}% of the "
           "variation, with a typical error of ±{rmse} {ug} for a single day at a single location. Use the values for "
           "patterns, hotspots and trends rather than as exact measurements, and confirm critical findings with ground "
           "monitoring. Standards: CPCB NAAQS {no2} 24-hour 80 {ug}, annual 40 {ug}; WHO 2021 24-hour guideline 25 {ug}. "
           "Population: GHSL. Forecast: advection–diffusion model with the day's ERA5 wind.",
-    "hi": "मानचित्र {no2} ML इंजन द्वारा Sentinel-5P उपग्रह डेटा से बनाए गए हैं (बादलों से खाली हिस्से Random Forest से भरे गए, "
+    "hi": "मानचित्र {no2} ML इंजन द्वारा Sentinel-5P उपग्रह डेटा से बनाए गए हैं (बादलों से खाली हिस्से space-time kriging से भरे गए, "
           "{downscaler} से लगभग {res} मी. तक सूक्ष्म किए गए) और 115 शहरों के 212 CPCB स्टेशनों पर प्रशिक्षित मॉडल द्वारा ज़मीनी "
           "स्तर की सांद्रता में बदले गए। जिन शहरों को मॉडल ने कभी नहीं देखा, वहाँ यह लगभग {r2}% उतार-चढ़ाव समझाता है, और किसी "
           "एक स्थान पर एक दिन के लिए सामान्य त्रुटि ±{rmse} {ug} है। मानों का उपयोग सटीक माप के बजाय पैटर्न, हॉटस्पॉट और "
           "रुझानों के लिए करें, और गंभीर निष्कर्षों की पुष्टि ज़मीनी निगरानी से करें। मानक: CPCB NAAQS {no2} 24-घंटे 80 {ug}, "
           "वार्षिक 40 {ug}; WHO 2021 24-घंटे दिशानिर्देश 25 {ug}। जनसंख्या: GHSL। पूर्वानुमान: उस दिन की ERA5 हवा के साथ "
           "एडवेक्शन–डिफ्यूज़न मॉडल।",
-    "mr": "नकाशे {no2} ML इंजिनद्वारे Sentinel-5P उपग्रह माहितीवरून तयार केले आहेत (ढगांमुळे रिकामे भाग Random Forest ने "
+    "mr": "नकाशे {no2} ML इंजिनद्वारे Sentinel-5P उपग्रह माहितीवरून तयार केले आहेत (ढगांमुळे रिकामे भाग space-time kriging ने "
           "भरले, {downscaler} ने सुमारे {res} मी. पर्यंत सूक्ष्म केले) आणि 115 शहरांतील 212 CPCB स्थानकांवर प्रशिक्षित मॉडेलद्वारे "
           "जमिनीलगतच्या सांद्रतेत रूपांतरित केले आहेत. मॉडेलने कधीही न पाहिलेल्या शहरांमध्ये ते सुमारे {r2}% चढ-उतार स्पष्ट "
           "करते, आणि एका ठिकाणी एका दिवसासाठी सामान्य त्रुटी ±{rmse} {ug} आहे. मूल्यांचा वापर अचूक मोजमापाऐवजी नमुने, "

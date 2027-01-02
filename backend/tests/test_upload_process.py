@@ -53,6 +53,6 @@ async def test_map_layers(admin_client):
 
 
 @pytest.mark.asyncio
-async def test_the_app_opens_on_a_clear_day(admin_client):
+async def test_the_app_opens_on_a_mostly_clear_day(admin_client):
     out = (await admin_client.get(f"{URL}/dates")).json()
-    assert not upload_data.cloudy("no2", out["default_date"]).any()
+    assert upload_data.cloudy("no2", out["default_date"]).mean() <= 0.5 and out["preliminary"] == []

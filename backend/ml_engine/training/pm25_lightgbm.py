@@ -38,6 +38,8 @@ import logging
 from pathlib import Path
 
 import lightgbm as lgb
+
+from ml_engine.lgbm_io import load_booster
 import numpy as np
 import pandas as pd
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
@@ -242,7 +244,7 @@ def predict_city(
     state_classes = json.loads((model_dir / "pm25_state_enc.json").read_text())
     state_to_int = {s: i for i, s in enumerate(state_classes)}
 
-    booster = lgb.Booster(model_file=str(model_dir / "pm25_model.txt"))
+    booster = load_booster(model_dir / "pm25_model.txt")
 
     row = dict(city_data)
     row["state_enc"] = state_to_int.get(row.get("state", ""), 0)

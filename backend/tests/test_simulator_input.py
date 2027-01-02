@@ -72,6 +72,9 @@ async def test_exposure_counts_residents_not_cells(client, tmp_path):
     assert impact["baseline_exposed_pop"] == 0
 
     (tmp_path / "files_test" / "static_fine.nc").unlink()
+    from app.services import simulator_service
+
+    simulator_service._load_surface_map.cache_clear()
     impact = (await _run(client, observation_date=CLEAR))["impact"]
     assert impact["baseline_who_exposed_pop"] is None  # no population map: no guess
 

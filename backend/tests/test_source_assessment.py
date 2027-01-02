@@ -78,3 +78,16 @@ async def test_a_station_silent_that_day_is_skipped(auth_client):
 async def test_a_borderline_place_is_neither_blamed_nor_cleared(auth_client):
     agent = (await _ask(auth_client, lat=19.0154, lon=72.8495, date="2025-12-31"))["agent_interpretation"]
     assert agent["confidence_level"] == "moderate" and "nor rule it out" in agent["attribution_statement"]
+
+
+def test_a_map_made_on_windows_is_explained_on_every_computer():
+    """Its report names the model with backslashes; on a Mac the whole path was taken for the file name."""
+    import json
+
+    from app.services import upload_data
+    from ml_engine.service import _files_run_dir
+    from ml_engine.xai.surface_shap import _day
+
+    run = _files_run_dir(upload_data.period_dir("2025-11-23"))
+    assert "\\" in json.loads((run / "report.json").read_text())["pretrained_surface_model"]["source"]
+    assert _day(run, "2025-11-23")[3].size

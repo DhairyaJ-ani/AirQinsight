@@ -21,9 +21,10 @@ _TERMS = ("forecast report pollution polluted traffic industry industrial factor
 @lru_cache(maxsize=1)
 def _english() -> frozenset[str]:
     """The words the language model knows; empty when the model is missing, and then no spelling is changed."""
-    from app.agent.understanding import _model
+    from app.agent.understanding import _loading, _model
 
-    loaded = _model()
+    with _loading:
+        loaded = _model()
     return frozenset(loaded[0].tokenizer.get_vocab()) if loaded else frozenset()
 
 

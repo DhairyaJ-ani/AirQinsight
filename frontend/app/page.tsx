@@ -24,6 +24,7 @@ interface PointForecast {
   /** Fully cloudy day without a model estimate, or the request failed: the fields below are missing. */
   no_data?: boolean;
   estimated: boolean;
+  preliminary?: boolean;
   dataset_id: string;
   value: number;
   horizons: { hours: number; no2?: number; value?: number; confidence: number }[];
@@ -155,6 +156,7 @@ export default function HomePage() {
       windVector: { speed: pf.wind.speed, direction: `${pf.wind.direction} (${pf.wind.deg}°)`, deg: pf.wind.deg, assumed: pf.wind.assumed },
       regulatoryCompliance: complianceOf(current, selectedPollutant),
       estimated: pf.estimated,
+      preliminary: pf.preliminary,
       datasetId: pf.dataset_id,
       dataStatus: 'ok',
     };
@@ -218,8 +220,8 @@ export default function HomePage() {
 
       {/* Main Map Canvas Area */}
       <main className="relative flex-1 h-full w-full overflow-hidden">
-        {/* Floating Top Bar: Immediately to the right of the left slider at the top */}
-        <div className={`absolute top-4 left-4 z-30 flex flex-wrap items-center gap-2.5 pointer-events-none [&>*]:pointer-events-auto ${isAuthenticated ? 'right-64' : 'right-32'}`}>
+        {/* Above the details panels (z-30, z-40), so its menus open over them. Floating Top Bar: Immediately to the right of the left slider at the top */}
+        <div className={`absolute top-4 left-4 z-[45] flex flex-wrap items-center gap-2.5 pointer-events-none [&>*]:pointer-events-auto ${isAuthenticated ? 'right-64' : 'right-32'}`}>
           {/* AI Bot Agent Icon - outside the left slider, to its right at the top */}
           <button
             id="ai-agent-bot-icon"

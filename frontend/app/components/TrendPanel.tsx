@@ -17,6 +17,8 @@ import { REGULATORY_SCALES, getHazardCategory } from '@/lib/constants';
 import LiveStationCheck from './LiveStationCheck';
 import SourceContributions from './SourceContributions';
 
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+
 interface TrendPanelProps {
   data: PinpointAttributionResult | null;
   onClose: () => void;
@@ -36,6 +38,8 @@ export default function TrendPanel({
   onDateChange,
 }: TrendPanelProps) {
   const [selectedHorizon, setSelectedHorizon] = useState<number>(0);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   if (!data) return null;
 
@@ -58,40 +62,62 @@ export default function TrendPanel({
   // Find max forecast for relative sparkline bar heights
   const maxForecast = Math.max(...data.forecast.map((f) => f.value ?? f.no2Value), 100);
 
-  // Generate synthetic CSV export
-  const handleExportCSV = () => {
-    const csvContent =
-      'data:text/csv;charset=utf-8,' +
-      [
-        `Location,Latitude,Longitude,Pollutant,Current_Value_${units.replace(/[^a-zA-Z0-9]/g, '_')},Hazard_Band,Wind_Speed_ms,Wind_Dir`,
-        `"${data.locationName}",${data.coordinates[0]},${data.coordinates[1]},"${polName}",${currentValue},${data.hazardBand},${data.windVector.speed},"${data.windVector.direction}"`,
-        '',
-        `Forecast_Hour,Predicted_${polName}_${units.replace(/[^a-zA-Z0-9]/g, '_')},Dispersion_Factor`,
-        ...data.forecast.map(
-          (f) => `+${f.timeOffsetHours}h,${f.value ?? f.no2Value},${f.dispersionFactor}`
-        ),
-        '',
-        'Source_Name,Category,Distance_km',
-        ...data.sources.map(
-          (s) =>
-            `"${s.name}",${s.category},${s.distanceKm || 0}`
-        ),
-      ].join('\n');
-
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute(
-      'download',
-      `airq_${polKey}_trends_${data.locationName.replace(/[^a-zA-Z0-9]/g, '_')}.csv`
-    );
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+  const handleExport = async () => {
+    setExporting(true);
+    setExportError(null);
+    try {
+      const token = localStorage.getItem('access_token');
+      const res = await fetch(`${API_BASE}/api/v1/trends/export`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({
+          lat: data.coordinates[0],
+          lon: data.coordinates[1],
+          date: selectedDate,
+          pollutant: polKey,
+          name: data.locationName,
+          sites: data.sources.map((s) => ({ id: s.id, name: s.name, category: s.category, lat: s.coordinates[0], lon: s.coordinates[1] })),
+        }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const url = URL.createObjectURL(await res.blob());
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `airq_${polKey}_${selectedDate}_${data.locationName.replace(/[^a-zA-Z0-9]+/g, '_')}.xlsx`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      console.warn('Export failed:', err);
+      setExportError('The Excel file could not be made. Please try again.');
+    } finally {
+      setExporting(false);
+    }
   };
 
+  // Ground level (station, then our estimate) comes before the satellite column, which cannot be compared with a limit
+  const sourcesSection = (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-1.5 font-semibold text-zinc-200">
+          <Factory className="w-3.5 h-3.5 text-rose-400" />
+          <span>What Adds NO₂ Here</span>
+        </div>
+        <span className="text-[10px] font-mono text-zinc-400">15KM RADIUS</span>
+      </div>
+
+      <SourceContributions
+        lat={data.coordinates[0]}
+        lon={data.coordinates[1]}
+        date={selectedDate}
+        pollutant={polKey}
+        sources={data.sources}
+        summary={data.summary}
+      />
+    </div>
+  );
+
   return (
-    <div className="absolute right-4 top-[4.25rem] bottom-4 w-96 max-w-[calc(100vw-2rem)] bg-panel/95 border border-line-strong rounded-lg shadow-2xl backdrop-blur-md flex flex-col z-30 select-none overflow-hidden text-xs">
+    <div className="absolute right-4 top-[4.25rem] bottom-4 w-96 max-xl:top-auto max-xl:h-[55%] max-sm:left-2 max-sm:right-2 max-sm:bottom-2 max-sm:w-auto bg-panel/95 border border-line-strong rounded-lg shadow-2xl backdrop-blur-md flex flex-col z-30 select-none overflow-hidden text-xs">
       {/* Header */}
       <div className="p-3.5 border-b border-line flex items-start justify-between bg-surface">
         <div>
@@ -114,6 +140,16 @@ export default function TrendPanel({
           {dates && dates.length > 0 && onDateChange && (
             <div className="mt-1.5">
               <DatePicker availableDates={dates} selectedDate={selectedDate ?? ''} onDateChange={onDateChange} />
+              {data.preliminary && (
+                <span className="ml-2 text-[10px] text-amber-400" title="Made from fast satellite data and forecast weather; replaced when the final data is out">
+                  Preliminary
+                </span>
+              )}
+              {selectedDate && selectedDate < dates[dates.length - 1] && (
+                <button type="button" onClick={() => onDateChange(dates[dates.length - 1])} className="ml-2 text-[10px] text-blue-400 hover:underline cursor-pointer">
+                  Newest satellite day
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -130,6 +166,8 @@ export default function TrendPanel({
       {/* Main Content Area */}
       <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
         <LiveStationCheck lat={data.coordinates[0]} lon={data.coordinates[1]} pollutant={polKey} name={data.locationName} />
+
+        {isColumn && sourcesSection}
 
         {/* Real-time Concentration & Hazard Badge */}
         <div className="p-3 rounded-md bg-surface border border-line">
@@ -243,25 +281,7 @@ export default function TrendPanel({
           </div>
         </div>}
 
-        {/* Point-Source Attribution Section */}
-        <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5 font-semibold text-zinc-200">
-              <Factory className="w-3.5 h-3.5 text-rose-400" />
-              <span>What Adds NO₂ Here</span>
-            </div>
-            <span className="text-[10px] font-mono text-zinc-400">15KM RADIUS</span>
-          </div>
-
-          <SourceContributions
-            lat={data.coordinates[0]}
-            lon={data.coordinates[1]}
-            date={selectedDate}
-            pollutant={polKey}
-            sources={data.sources}
-            summary={data.summary}
-          />
-        </div>
+        {!isColumn && sourcesSection}
 
         {/* Regulatory Compliance Verdict (for the NO₂ column, SourceContributions judges it from the station) */}
         {hasData && !isColumn && <div className="p-2.5 rounded bg-surface border border-line flex items-center justify-between text-[11px]">
@@ -292,15 +312,16 @@ export default function TrendPanel({
         </div>}
       </div>
 
-      {/* Footer Actions (Export CSV / GeoJSON) */}
-      <div className="p-3 border-t border-line bg-surface flex items-center gap-2">
+      {/* Footer: Excel export */}
+      <div className="p-3 border-t border-line bg-surface space-y-1.5">
+        {exportError && <p role="alert" className="text-[11px] text-red-400">{exportError}</p>}
         <button
-          onClick={handleExportCSV}
-          disabled={!hasData}
-          className="disabled:opacity-40 disabled:cursor-not-allowed flex-1 py-1.5 px-3 rounded bg-raised hover:bg-hover border border-line-strong text-zinc-200 text-xs font-medium flex items-center justify-center gap-1.5 transition-colors"
+          onClick={handleExport}
+          disabled={!hasData || !selectedDate || exporting}
+          className="disabled:opacity-40 disabled:cursor-not-allowed w-full py-1.5 px-3 rounded bg-raised hover:bg-hover border border-line-strong text-zinc-200 text-xs font-medium flex items-center justify-center gap-1.5 transition-colors"
         >
           <Download className="w-3.5 h-3.5 text-zinc-400" />
-          Export Trend CSV
+          {exporting ? 'Making the file…' : 'Export to Excel'}
         </button>
       </div>
     </div>

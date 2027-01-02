@@ -188,7 +188,7 @@ def test_every_text_shows_the_simulators_shares():
 
     page = Path(__file__).parents[2] / "frontend/app/simulator/page.tsx"
     for path in (impact.__file__, translations.__file__, page):
-        text = Path(path).read_text()
+        text = Path(path).read_text(encoding="utf-8")
         assert all(f"{share:.1%}" in text for share in SECTOR_SHARES.values()), path
         assert not any(old in text for old in ("28.2%", "16.8%", "34.8%", "20.2%")), path
 

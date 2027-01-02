@@ -24,6 +24,8 @@ COLUMN_SCALE = 1e6
 
 @dataclass
 class GapFillConfig:
+    method: str = "kriging"  # "kriging" (space-time, see kriging.py) or "forest" (the earlier Random Forest)
+    min_clear_pixels: int = 50  # fewer clear pixels in the whole period than this: rolling medians only
     min_day_coverage: float = 0.20  # below this clear-sky fraction a day uses the median-mosaic fallback
     rf_estimators: int = 200
     rf_max_depth: int | None = 18
@@ -44,7 +46,8 @@ class DownscaleConfig:
     min_child_weight: float = 3.0
     early_stopping_rounds: int = 50
     validation_fraction: float = 0.2  # last 20% of days held out (temporal split)
-    backprojection_iterations: int = 5  # mass-conserving residual correction passes
+    backprojection_iterations: int = 5  # mass-conserving residual correction passes (single-model baseline)
+    detail_weight: float = 0.15  # share of the machine-learned detail in the ensemble's fine column (area_kriging.py)
     random_state: int = 42
 
 

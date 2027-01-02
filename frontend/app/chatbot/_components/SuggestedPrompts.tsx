@@ -119,7 +119,7 @@ export default function SuggestedPrompts({
           }`}
         >
           <Sparkles className={`w-3.5 h-3.5 ${isOpen ? 'text-amber-300' : 'text-amber-400'}`} />
-          <span className="font-semibold tracking-wide">Preset Questions & Intelligence Inquiries</span>
+          <span className="font-semibold tracking-wide">Ready-Made Questions</span>
           <span
             className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono font-semibold ${
               isOpen ? 'bg-blue-500/30 text-blue-200' : 'bg-raised text-zinc-400'
@@ -142,10 +142,10 @@ export default function SuggestedPrompts({
             <div className="flex items-center gap-1.5">
               <HelpCircle className="w-3.5 h-3.5 text-blue-400" />
               <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-300">
-                Choose a Preset Question
+                Choose a Question
               </span>
             </div>
-            <span className="text-[10px] text-zinc-500 font-mono">Click to launch query</span>
+            <span className="text-[10px] text-zinc-500 font-mono">Click to ask</span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">

@@ -1,7 +1,7 @@
 /**
  * Global NO₂ flow worker: fills small cloud gaps and precomputes wind-drift frames on the sphere.
  *
- * Transport uses the same semi-Lagrangian advection as the map view's NavierStokesWorker (trace each cell
+ * Transport uses the same semi-Lagrangian advection as the map view's AdvectionWorker (trace each cell
  * back along the wind, bilinear sample), adapted to a global lat/lon grid: longitudes wrap around the
  * dateline and east-west distances shrink with cos(latitude). Each step also applies horizontal eddy
  * diffusion and relaxes the column towards the observed map with NO₂'s daytime lifetime:
@@ -31,7 +31,8 @@ export interface FlowProgress {
 }
 
 export interface FlowResult {
-  type: 'FRAMES';
+  /** OBSERVED: only the first frame, at once; FRAMES: all of them, once the drift is computed. */
+  type: 'OBSERVED' | 'FRAMES';
   /** One RG float frame per entry of frameHours: R = column (µmol/m²), G = confidence 0..1. */
   frames: Float32Array[];
   /** Confidence before drift: 1 observed, (0, 1) interpolated gap, 0 no data nearby. */
@@ -246,6 +247,7 @@ self.onmessage = (event: MessageEvent<FlowRequest>) => {
       post({ type: 'PROGRESS', done, total } satisfies FlowProgress);
     }
     frames.push(pack());
+    if (target === 0) post({ type: 'OBSERVED', frames, filled } satisfies FlowResult);
   }
 
   post(

@@ -15,6 +15,8 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
 
+import pandas as pd
+
 from .. import service
 from ..cities import city_bbox
 from ..env import offline, setting
@@ -74,8 +76,12 @@ def gather_facts(bbox=None, date=None, city=None, area_name=None, ee_project=Non
         raise ValueError("Pass exactly one of bbox or city")
     bbox = city_bbox(city) if city else tuple(bbox)
     run_bbox = service.run_area(bbox)
-    day = service._parse_date(date)
     name = area_name or city or "Selected area"
+    if date:  # a day the app fetched itself (app.services.latest_days), also one too new for a run of its own
+        for run_dir, use_day in service.cached_runs(bbox, pd.Timestamp(date), 0.5 if run_bbox == bbox else 0.9):
+            if run_dir.name.startswith("latest_") and use_day == str(date)[:10]:
+                return analyse_run(run_dir, use_day, name, bbox), None
+    day = service._parse_date(date)
     if offline() and source == "gee":  # no new runs: go straight to stored maps (no 5 s wait)
         run_dir = service.stored_run(run_bbox, day, source)
         if run_dir is not None:
@@ -123,7 +129,6 @@ def gather_upload_facts(input_dir, date=None, area_name=None, ee_project=None, b
         except Exception as exc:  # noqa: BLE001 - first run still going, Earth Engine quota/outage
             log.warning("Model run on uploaded files not ready (%s); looking for a stored map", exc)
             reason = _short_reason(exc)
-    import pandas as pd
 
     for stored_dir, use_day in service.cached_runs(bbox or grid.bbox, pd.Timestamp(day)):
         try:

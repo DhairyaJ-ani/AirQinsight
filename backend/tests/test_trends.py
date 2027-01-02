@@ -208,3 +208,39 @@ def test_a_station_above_the_limit_all_day_may_stay_high():
     days = np.concatenate([np.full(24, v) + wave for v in (100, 100, 50, 100)])
     got = measure(pd.DataFrame({"a": days}))
     assert 0 < got["right"] < 100 and 0 < got["found"] < 100
+
+
+# ---------------------------------------------------------------------------
+# POST /api/v1/trends/export
+# ---------------------------------------------------------------------------
+
+EXPORT = {
+    "lat": 18.9882, "lon": 72.82186, "date": "2026-12-19", "name": "=1+1 Pinpoint",
+    "sites": [{"id": "a", "name": "Mahul Refinery", "category": "FACTORY", "lat": 19.01, "lon": 72.9},
+              {"id": "b", "name": "Coastal Road", "category": "CONSTRUCTION_SITE", "lat": 19.0, "lon": 72.815}],
+}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("pollutant", ["no2", "pm25"])
+async def test_export_is_a_readable_workbook(auth_client, pollutant):
+    import io
+
+    from openpyxl import load_workbook
+
+    with patch("app.services.station_forecast_service.nearest_station_forecast", side_effect=RuntimeError("feed down")):
+        response = await auth_client.post("/api/v1/trends/export", json={**EXPORT, "pollutant": pollutant})
+    assert response.status_code == 200
+    book = load_workbook(io.BytesIO(response.content))
+    summary = book["Summary"]
+    assert ("NO₂" if pollutant == "no2" else "PM2.5") in summary["A1"].value
+    assert summary["B4"].value == "=1+1 Pinpoint" and summary["B4"].data_type == "s"  # text, not a formula
+    sites = [row for row in book["Nearby sites"].iter_rows(min_row=2, max_row=3, values_only=True)]
+    assert [s[0] for s in sites] == ["Coastal Road", "Mahul Refinery"]  # nearest first
+    assert sites[0][3] == ("Too close to tell" if pollutant == "no2" else "Not checked")
+
+
+@pytest.mark.asyncio
+async def test_export_outside_the_map_is_404(auth_client):
+    response = await auth_client.post("/api/v1/trends/export", json={**EXPORT, "lat": 28.6, "lon": 77.2})
+    assert response.status_code == 404

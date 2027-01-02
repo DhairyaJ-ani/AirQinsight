@@ -1,6 +1,13 @@
 import os
+from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+import truststore
+
+# Before anything connects: trust the certificates Windows/macOS trust. Antivirus and office networks that inspect
+# HTTPS otherwise make every sign-in and database call fail.
+truststore.inject_into_ssl()
+
+from fastapi import FastAPI  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -9,8 +16,16 @@ from ml_engine.service import RUNS_ROOT
 
 from app.api.v1.router import v1_router
 from app.core.same_site import SameSite
+from app.services import latest_days
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    latest_days.start()  # keeps the newest satellite days coming while the app runs
+    yield
+
 
 app = FastAPI(
+    lifespan=lifespan,
     title="Air Quality Downscaling & Analysis API",
     description=(
         "Backend API for the AI/ML Satellite-Based Air Quality Downscaling & Analysis System. "

@@ -9,7 +9,7 @@
 
 ## 1. Overall Fulfilment Dashboard
 
-> **Read this first:** "Fulfilled" below means that the feature exists and its tests pass. It says nothing about accuracy or real-world use. The NO₂ map does not rank neighbourhoods and missed all 57 station readings above the CPCB limit (`DATASET_CARD.md`); proven social impact is 0 until the sessions in `PILOT_KIT.md` have been held.
+> **Read this first:** "Fulfilled" below means that the feature exists and its tests pass. It says nothing about accuracy or real-world use. The NO₂ map does not rank neighbourhoods and missed all 57 station readings above the CPCB limit (`DATASET_CARD.md`); proven social impact is 0 until real people have used it to decide something.
 
 The requirements fulfilment audit evaluates the implemented capabilities of the AirQ Insight platform across four functional and technical categories. Each status is rigorously assigned based on direct code inspection, runtime test verification, and data presence.
 
@@ -17,19 +17,19 @@ The requirements fulfilment audit evaluates the implemented capabilities of the 
 
 | Category | Total | Fulfilled | Partially Fulfilled | Not Fulfilled | Blocked | Not Verified | Planned |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **A. Functional Requirements (FR)** | 22 | 18 | 3 | 0 | 0 | 0 | 1 |
+| **A. Functional Requirements (FR)** | 22 | 18 | 4 | 0 | 0 | 0 | 0 |
 | **B. Non-Functional Requirements (NFR)** | 12 | 10 | 2 | 0 | 0 | 0 | 0 |
 | **C. Scientific & Regulatory (SCI)** | 12 | 10 | 2 | 0 | 0 | 0 | 0 |
 | **D. Documentation & Delivery (DOC)** | 8 | 8 | 0 | 0 | 0 | 0 | 0 |
-| **Total** | **54** | **46** | **7** | **0** | **0** | **0** | **1** |
+| **Total** | **54** | **46** | **8** | **0** | **0** | **0** | **0** |
 
 ### 1.2 Fulfilment Calculation Methodology
 $$\text{Strict Fulfilment Rate} = \frac{\text{Fulfilled}}{\text{Total}} = \frac{46}{54} = 85.19\%$$
-$$\text{Substantial Progress Rate} = \frac{\text{Fulfilled} + 0.5 \times \text{Partially Fulfilled}}{\text{Total}} = \frac{46 + 3.5}{54} = 91.67\%$$
+$$\text{Substantial Progress Rate} = \frac{\text{Fulfilled} + 0.5 \times \text{Partially Fulfilled}}{\text{Total}} = \frac{46 + 4}{54} = 92.59\%$$
 *Note: Partially fulfilled requirements are weighted at 50% only in the substantial progress metric. Features that exist purely as mock UI toggles or unverified endpoints are strictly classified as Partially Fulfilled or Planned, never Fulfilled.*
 
 ### 1.3 Critical Blockers & High-Priority Remaining Work
-1. **Real-time Live Satellite Ingestion (Partially Fulfilled):** The platform features complete historical archives (61 daily Sentinel-5P files + 61 CAMS files per pollutant for Nov–Dec 2025). Live automated daily ingestion requires real-time Copernicus Open Access Hub / CDS API polling credentials.
+1. **Real-time Live Satellite Ingestion (Partially Fulfilled):** While the backend runs, `backend/app/services/latest_days.py` adds the days after the bundled ones for all six pollutants (Sentinel-5P near-real-time and reprocessed NO₂ through Google Earth Engine, CAMS through Open-Meteo), with Mumbai's CPCB readings from OpenAQ. New days are marked preliminary until the final data is out. Still open: a direct Copernicus Data Space feed, and other cities.
 2. **In-Situ Calibration Network Expansion (Partially Fulfilled):** Station calibration is implemented for Delhi-NCR and Mumbai stations; extending station calibration nationwide requires continuous CPCB CAAQMS API tokens.
 3. **Photochemical Ozone VOC Coupling (Partially Fulfilled):** Ground-level ozone modeling is currently based on CAMS surface reanalysis; full prognostic photochemical source attribution for $O_3$ requires local Volatile Organic Compound (VOC) emissions inventory grids.
 
@@ -185,7 +185,7 @@ This plain-English guide explains AirQ Insight's core capabilities for environme
   - `backend/app/api/v1/downscale/router.py:get_available_dates`
   - `backend/app/services/upload_data.py:available_dates`
 - **Evidence:** `tests/test_multi_pollutant_integration.py::TestDownscaleDates` passing for all 6 pollutants.
-- **Limitations:** Dates default to available historical range (2025-11-01 to 2025-12-31).
+- **Limitations:** Mumbai only: 1 November to 31 December 2025 and from 1 November 2026 on. The pages open on the newest mostly clear day that CPCB stations measured too.
 - **Verification method:** Run `uv run pytest tests/test_multi_pollutant_integration.py -k TestDownscaleDates`.
 - **Next action:** None.
 
@@ -198,7 +198,7 @@ This plain-English guide explains AirQ Insight's core capabilities for environme
   - `backend/app/api/v1/historical/router.py:upload_dataset`
   - `frontend/app/upload/page.tsx`
 - **Evidence:** `tests/test_multi_pollutant_integration.py::TestUploadWorkflowDiscovery` (3 tests passing).
-- **Limitations:** Files capped at 50 MB; non-georeferenced images rejected.
+- **Limitations:** Files capped at 32 MB; non-georeferenced images rejected.
 - **Verification method:** Run `uv run pytest tests/test_multi_pollutant_integration.py -k TestUploadWorkflowDiscovery`.
 - **Next action:** None.
 
@@ -359,14 +359,14 @@ This plain-English guide explains AirQ Insight's core capabilities for environme
 
 #### `FR-022`: Automated Real-Time Copernicus Data Pull (Live Ingestion)
 - **Requirement:** Autonomous cron-based ingestion fetching daily Sentinel-5P L2 products directly from Copernicus Data Space.
-- **Status:** **Planned**
-- **One-line explanation:** Historical archives and manual upload pipelines are complete; automated live API polling is scheduled for next release.
-- **Detailed explanation:** The system currently relies on the 61-day complete historical archive (Nov–Dec 2025) and operator upload pipelines (`/upload`). Automated daily ingestion via the Copernicus Data Space API is architected in `backend/ml_engine/forecasting/downloader.py` but awaits dedicated production API keys.
-- **Technical implementation:** `backend/ml_engine/forecasting/downloader.py`
-- **Evidence:** Downloader module present in repository.
-- **Limitations:** Blocked on deployment environment Copernicus Hub credentials.
-- **Verification method:** Inspect `backend/ml_engine/forecasting/downloader.py`.
-- **Next action:** Configure live CDSE client credentials in production deployment environment.
+- **Status:** **Partially Fulfilled**
+- **One-line explanation:** New days are fetched and mapped automatically while the backend runs, through Google Earth Engine (L3) instead of Copernicus Data Space (L2).
+- **Detailed explanation:** At most four runs a day, at least three hours apart. A run asks Earth Engine for newer satellite passes, makes the 250 m map and stores it; fast data is replaced when the final data is out. If a source cannot be reached, the stored days stay.
+- **Technical implementation:** `backend/app/services/latest_days.py`
+- **Evidence:** `tests/test_latest_days.py`. On 11-20 December 2026 the fast maps differed from CPCB stations by 13.06 µg/m³ on average, the final maps by 13.01.
+- **Limitations:** Mumbai only; needs `EE_PROJECT`, and `OPENAQ_API_KEY` for the station readings; runs only while the backend does.
+- **Verification method:** Run `uv run pytest tests/test_latest_days.py`.
+- **Next action:** Add other cities.
 
 ---
 

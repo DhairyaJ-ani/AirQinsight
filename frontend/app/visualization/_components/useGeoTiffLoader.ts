@@ -32,7 +32,7 @@ function getSeedFromTimestamp(ts: string): number {
 
 export function useGeoTiffLoader(
   timestamps: string[] = [],
-  datasetId: string = 'no2_50day_2026',
+  datasetId: string = 'no2_latest',
   pollutant: string = 'no2'
 ): UseGeoTiffLoaderReturn {
   const cacheRef = useRef<Map<string, Frame>>(new Map());
@@ -89,29 +89,15 @@ export function useGeoTiffLoader(
         headers['Authorization'] = `Bearer ${token}`;
       }
 
-      const dateStr = timestamp.split('T')[0];
-      const polKey = (pollutant || 'no2').toLowerCase();
-
-      // Dataset-aware URL construction:
-      // – no2 (both periods, and the 8 sample days, which are copies of the same files) → downscale/geotiff,
-      //   where cloudy cells are filled with the model's estimate
-      // – all other pollutants → their own CAMS historical dataset endpoint
-      //   (e.g. o3_cams_61day_2025/o3/{date}/geotiff)
-      let url: string;
-      if (polKey !== 'no2') {
-        // Route non-NO2 pollutants through their CAMS historical dataset endpoint.
-        // This ensures Plume Flow never silently falls back to a NO2 raster.
-        const camsDatasetId = `${polKey}_cams_${dateStr.startsWith('2026') ? '50day_2026' : '61day_2025'}`;
-        url = `${API_BASE}/api/v1/historical/${camsDatasetId}/${polKey}/${dateStr}/geotiff`;
-      } else {
-        // NO2 — use the downscale endpoint (served from test_data)
-        url = `${API_BASE}/api/v1/downscale/geotiff?timestamp=${encodeURIComponent(timestamp)}`;
-      }
+      // Every pollutant uses the same plume model: the daily maps moved by the real hourly wind
+      const url =
+        `${API_BASE}/api/v1/downscale/geotiff?timestamp=${encodeURIComponent(timestamp)}` +
+        `&pollutant=${encodeURIComponent((pollutant || 'no2').toLowerCase())}`;
 
       const response = await fetch(url, { headers });
 
       if (!response.ok) {
-        throw new Error(`Server returned HTTP ${response.status} for timestamp ${timestamp}`);
+        throw new Error(`No map for ${timestamp.slice(0, 10)} (server answer ${response.status})`);
       }
 
       const arrayBuffer = await response.arrayBuffer();
@@ -135,8 +121,11 @@ export function useGeoTiffLoader(
       }
 
       const no2 = rasters[0] as Float32Array;
-      const u = rasters.length > 1 ? (rasters[1] as Float32Array) : new Float32Array(width * height).fill(3.0);
-      const v = rasters.length > 2 ? (rasters[2] as Float32Array) : new Float32Array(width * height).fill(2.0);
+      if (rasters.length < 3) {
+        throw new Error('GeoTIFF has no wind bands');
+      }
+      const u = rasters[1] as Float32Array;
+      const v = rasters[2] as Float32Array;
 
       if (prevParamsRef.current.datasetId !== datasetId || prevParamsRef.current.pollutant !== pollutant) return null; // late answer for another map
 
@@ -158,8 +147,9 @@ export function useGeoTiffLoader(
       return frame;
     } catch (err: unknown) {
       const errorMsg = err instanceof Error ? err.message : 'Failed to fetch GeoTIFF frame';
+      // Never draw an invented field: the page shows the message instead
       console.warn(`No map for ${timestamp}: ${errorMsg}`);
-      setError('The map could not be loaded. Is the backend running?');
+      setError(err instanceof TypeError ? 'The map could not be loaded. Is the backend running?' : errorMsg);
       failedAt.current.set(timestamp, Date.now());
       return null;
     }

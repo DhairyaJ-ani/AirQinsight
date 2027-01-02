@@ -72,6 +72,8 @@ EXAMPLES: dict[str, list[str]] = {
         "who is this famous person", "sing me a song", "what is two plus two", "best restaurants nearby", "who will win the ipl", "which day of the week was it", "book me a cab",
         "tell me about a celebrity", "latest news", "play music",
     ],
+    "faq:about": ["who made this", "why does this project matter", "what is airq insight", "what problem does this solve", "which sustainable development goals does this support", "which sdgs does this project support", "un sdg goals",
+                  "who is this for", "how is this different from other air quality apps", "what is the social impact of this project"],
     "faq:no2": ["what is no2", "what is nitrogen dioxide", "difference between no2 and nox", "tell me about nitrogen dioxide gas", "where does no2 come from in general"],
     "faq:health": [
         "is no2 harmful", "what does no2 do to your health", "health effects of nitrogen dioxide",
@@ -188,6 +190,15 @@ ANSWERS: dict[str, str] = {
         "at their worst spot, large industry 63, homes and other small sources 54. These peaks are at different spots, so they do not add up.\n\n"
         "Source: [NEERI and IIT Bombay for MPCB](https://www.mpcb.gov.in/sites/default/files/inline-files/Final_SA%20%26%20EI%20Report_Mumbai.pdf), final report, December 2023, Tables 3.36 and 5.5. It covers Mumbai city only. **Our correction:** the study's total leaves out aircraft, and its aircraft table swaps international and domestic flights. We counted them again with the [Airports Authority of India's flight numbers](https://www.aai.aero/sites/default/files/traffic-news/Mar2K19Annex2.pdf), about 5,800 kg a day, so these shares differ a little from the printed ones (power plant 34.8%, vehicles 28.2%).\n\n"
         "For one place, pin it on the map: the panel shows what moves NO₂ in that 250 m cell."
+    ),
+    "faq:about": (
+        "**AirQ Insight turns satellite maps and station readings into evidence that a person can act on.**\n\n"
+        "**The problem:** most places have no air monitor. Of the 25 Mumbai neighbourhoods I know, 9 have no CPCB station with usable NO₂ readings within 2 km. An officer still has to decide where to look first.\n\n"
+        "**What is different:** other tools mostly show how bad the air is. I put together a case file for one place and day: what was measured, which sites to check, what speaks against them, "
+        "what a cut would change, and a note that an officer can sign. I also say when I do not know.\n\n"
+        "**UN goals:** [11.6](https://sdgs.un.org/goals/goal11), cleaner air in cities, and [3.9](https://sdgs.un.org/goals/goal3), fewer illnesses and deaths from polluted air.\n\n"
+        "**Not proven yet:** no office uses it so far, so I cannot claim that it has improved the air or anyone's health.\n\n"
+        "Made by team Poyon Oil from Maharashtra for Hack for Social Cause, VBYLD 2027."
     ),
     "faq:no2": (
         "**Nitrogen dioxide (NO₂)** is a reddish-brown gas made mostly when fuel is burned: vehicles, power plants, "

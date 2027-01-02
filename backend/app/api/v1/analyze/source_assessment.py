@@ -16,7 +16,6 @@ Scientific safeguards
 
 from __future__ import annotations
 
-import asyncio
 import math
 from typing import Optional
 
@@ -24,6 +23,7 @@ import numpy as np
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.dependencies import get_current_user
+from app.services import latest_days
 from app.services import site_evidence, upload_data
 from app.services.site_evidence import CLEAR_PERCENT, HELD
 from app.services.station_forecast_service import covered_city
@@ -270,7 +270,7 @@ def _build_agent_interpretation(
     summary="Local pollutant value + Analysis Agent interpretation at a source location",
     tags=["analyze"],
 )
-async def source_assessment(
+def source_assessment(
     lat: float = Query(..., description="Source latitude"),
     lon: float = Query(..., description="Source longitude"),
     pollutant: str = Query("no2", description="Pollutant key (no2, pm25, pm10, so2, o3, co)"),
@@ -309,7 +309,7 @@ async def source_assessment(
         station = nearest(lat, lon, date)
         station["reading"] = stored_day_mean(station["sensor_id"], date)
     evidence = site_evidence.assess(*pixel, date, value, pol_key, source_name) if local_value is not None else None
-    fine = await asyncio.to_thread(site_evidence.cell_drivers, lat, lon, date) if pol_key == "no2" and local_value is not None else None
+    fine = site_evidence.cell_drivers(lat, lon, date) if pol_key == "no2" and local_value is not None else None
     interpretation = _build_agent_interpretation(
         pol_key, source_name, local_value, surrounding, evidence, bool(estimated), station, fine)
 
@@ -323,7 +323,8 @@ async def source_assessment(
         "dataset_id": upload_data.dataset_id(pol_key, date),
         "observation_date": date,
         "source_location": {"lat": lat, "lon": lon},
-        "source_provenance": meta["source"],
+        "source_provenance": meta["source"] if date not in latest_days.preliminary(pol_key)
+        else f"{meta['source'].replace('OFFL', 'near real time')}, preliminary",
         "cell": fine,  # the downscaled 250 m cell; None on days without a stored fine map
         "local_value": local_value,
         "local_units": meta["units"],

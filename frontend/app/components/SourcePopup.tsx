@@ -208,6 +208,18 @@ export default function SourcePopup({
 
   const accentColor = categoryColor(sourceCategory);
 
+  // A measurement within 2 km (VERIFY_KM) comes before our estimate; it is exact only at the station
+  const stationNear = assessment?.ground_station?.reading != null && assessment.ground_station.km <= 2;
+  const stationReading = assessment?.ground_station?.reading != null && (
+    <div className="px-4 py-3 border-b border-line flex items-baseline gap-2">
+      <span className="text-lg font-bold font-mono text-fg">{Math.round(assessment.ground_station.reading)}</span>
+      <span className="text-[11px] text-zinc-400 font-mono">µg/m³</span>
+      <span className="text-[11px] text-zinc-400 ml-auto text-right">
+        measured that day at {assessment.ground_station.station} CPCB station, {assessment.ground_station.km} km away
+      </span>
+    </div>
+  );
+
   const pollutantValue = (
     <div className="px-4 py-3 border-b border-line">
       <div className="flex items-center justify-between mb-1.5">
@@ -297,7 +309,7 @@ export default function SourcePopup({
   return (
     <div
       id="source-popup-panel"
-      className="absolute right-4 top-16 z-40 w-[360px] max-h-[calc(100vh-96px)] overflow-y-auto
+      className="absolute right-4 top-16 z-40 w-[360px] max-h-[calc(100vh-96px)] max-xl:top-auto max-xl:bottom-4 max-xl:max-h-[55%] max-sm:left-2 max-sm:right-2 max-sm:bottom-2 max-sm:w-auto overflow-y-auto
         bg-core/98 border border-line rounded-xl shadow-2xl backdrop-blur-md
         flex flex-col text-xs text-zinc-200 animate-fade-in"
       style={{ scrollbarWidth: 'thin' }}
@@ -354,6 +366,8 @@ export default function SourcePopup({
         </div>
       </div>
 
+      {stationNear && stationReading}
+
       {/* The satellite numbers are details once there is a 250 m answer */}
       {assessment?.cell && !error ? (
         <>
@@ -371,15 +385,7 @@ export default function SourcePopup({
         pollutantValue
       )}
 
-      {assessment?.ground_station?.reading != null && (
-        <div className="px-4 py-3 border-b border-line flex items-baseline gap-2">
-          <span className="text-lg font-bold font-mono text-fg">{Math.round(assessment.ground_station.reading)}</span>
-          <span className="text-[11px] text-zinc-400 font-mono">µg/m³</span>
-          <span className="text-[11px] text-zinc-400 ml-auto text-right">
-            measured that day at {assessment.ground_station.station} CPCB station, {assessment.ground_station.km} km away
-          </span>
-        </div>
-      )}
+      {!stationNear && stationReading}
 
       {/* Analysis Agent interpretation */}
       {assessment?.agent_interpretation && (

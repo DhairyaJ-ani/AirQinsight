@@ -131,9 +131,6 @@ export default function UploadPage() {
           >
             <Database className="w-4 h-4" />
             <span>Select Bundled Historical Dataset</span>
-            <span className="ml-1 text-[10px] px-1.5 py-0.2 rounded bg-blue-500/20 text-blue-300 font-mono">
-              111 Days
-            </span>
           </button>
 
           <button
@@ -165,7 +162,7 @@ export default function UploadPage() {
                   <span>Cloud-Gap Imputation</span>
                 </div>
                 <p className="text-[11px] text-zinc-400 mt-1">
-                  Fills cloudy cells with a Random Forest that uses nearby cells, the days before and the weather.
+                  Fills cloudy cells with kriging: a weighted average of nearby cells on the same day and up to four days before and after.
                 </p>
               </div>
 
@@ -175,7 +172,7 @@ export default function UploadPage() {
                   <span>Spatial Downscaling (~250 m)</span>
                 </div>
                 <p className="text-[11px] text-zinc-400 mt-1">
-                  Turns ~3.9 km cells into a ~250 m grid with XGBoost, Random Forest and LightGBM. Works for the NO₂ days of the bundled Mumbai dataset.
+                  Turns ~3.9 km cells into a ~250 m grid by kriging, with a small share of detail from XGBoost, Random Forest and LightGBM. Works for the NO₂ days of the bundled Mumbai dataset.
                 </p>
               </div>
 

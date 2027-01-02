@@ -4,12 +4,17 @@ the area reports."""
 
 from __future__ import annotations
 
+import itertools
 import math
 import re
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import rasterio
+
+from app.services import latest_days
 
 
 CLOUDY_ERROR = 27  # umol/m2, mean error of filled cells, real cloud shapes laid over clear days (28 partly cloudy, 27 overcast)
@@ -33,9 +38,10 @@ def data_dir(pollutant: str = "no2") -> Path:
 
 def _periods(pollutant: str = "no2") -> list[Path]:
     """The folder of the first uploaded period and those added later (subfolders such as ``2026``). Each NO2 folder has
-    its own model run, so adding a period leaves the maps of the others as they are."""
-    d = data_dir(pollutant)
-    return [d, *sorted(p for p in d.glob("20*") if p.is_dir())]
+    its own model run, so adding a period leaves the maps of the others as they are. Last, the days after them that
+    ``latest_days`` fetched."""
+    d, latest = data_dir(pollutant), latest_days.home() / (pollutant or "no2").upper()
+    return [d, *sorted(p for p in d.glob("20*") if p.is_dir()), *([latest] if latest.is_dir() else [])]
 
 
 def day_file(date: str, pollutant: str = "no2") -> Path | None:
@@ -50,14 +56,27 @@ def period_dir(date: str, pollutant: str = "no2") -> Path:
 
 def dataset_id(pollutant: str, date: str) -> str:
     """Id of the bundled dataset (``/historical/datasets``) with this day."""
-    period = "50day_2026" if period_dir(date, pollutant).name == "2026" else "61day_2025"
+    folder = period_dir(date, pollutant)
+    period = "latest" if folder.parent == latest_days.home() else "50day_2026" if folder.name == "2026" else "61day_2025"
     return f"no2_{period}" if pollutant == "no2" else f"{pollutant}_cams_{period}"
 
 
+MIN_STATIONS = 10  # of Mumbai's about 25, for a day to open on
+
+
 def default_date(pollutant: str = "no2") -> str | None:
-    """The latest fully clear day."""
+    """The day the pages open on: the newest of which the satellite saw at least half (the cloudy rest of it is estimated) and
+    that CPCB stations measured too. Their readings come days later: without any in the last week, the newest half-clear day."""
+    from ml_engine.report.station_hours import readings_of
+
     dates = available_dates(pollutant)
-    return next((d for d in reversed(dates) if not cloudy(pollutant, d).any()), dates[-1] if dates else None)
+    clear = (d for d in reversed(dates) if cloudy(pollutant, d).mean() <= 0.5)
+    newest = next(clear, dates[-1] if dates else None)
+    if newest is None:
+        return None
+    week = str((pd.Timestamp(newest) - pd.Timedelta(days=7)).date())
+    days = itertools.chain([newest], itertools.takewhile(lambda d: d >= week, clear))
+    return next((d for d in days if len(readings_of(d)) >= MIN_STATIONS), newest)
 
 
 def available_dates(pollutant: str = "no2") -> list[str]:
@@ -75,20 +94,29 @@ def covers(bbox: tuple[float, float, float, float]) -> bool:
     return b.left <= (bbox[0] + bbox[2]) / 2 <= b.right and b.bottom <= (bbox[1] + bbox[3]) / 2 <= b.top
 
 
-def _run_day(name: str, date: str, y: np.ndarray, x: np.ndarray):
-    """The day of ``name`` (a file of the model run on the uploaded NO2 days) at the cell centres ``y``/``x``; None
-    without that run or day."""
+@lru_cache(maxsize=48)
+def _stored_day(name: str, date: str):
+    """One day of a file of the model run on the uploaded NO2 days, shared by all requests: do not change it. LookupError
+    without that run or day, which is not remembered."""
     import xarray as xr
 
     from ml_engine.service import _files_run_dir
 
     path = _files_run_dir(period_dir(date)) / name
     if not path.exists():
-        return None
+        raise LookupError(f"No stored {name} for {date}")
     with xr.open_dataset(path, engine="h5netcdf") as ds:
         if date not in ds.time.dt.strftime("%Y-%m-%d").values:
-            return None
-        return ds.sel(time=date).squeeze().sel(y=y, x=x, method="nearest").load()
+            raise LookupError(f"{date} is not in {name}")
+        return ds.sel(time=date).squeeze().load()
+
+
+def _run_day(name: str, date: str, y: np.ndarray, x: np.ndarray):
+    """``_stored_day`` at the cell centres ``y``/``x`` (a copy); None without that run or day."""
+    try:
+        return _stored_day(name, date).sel(y=y, x=x, method="nearest")
+    except LookupError:
+        return None
 
 
 def cell_centres(t: rasterio.Affine, shape: tuple[int, int]) -> tuple[np.ndarray, np.ndarray]:
@@ -111,16 +139,9 @@ def fill_clouds(arr: np.ndarray, t: rasterio.Affine, date: str, pollutant: str =
 
 def fine_day(date: str) -> tuple[np.ndarray, rasterio.Affine] | None:
     """The day's NO2 column (umol/m2) on the ~250 m grid, made by the three-model ensemble; None without a stored run."""
-    import xarray as xr
-
-    from ml_engine.service import _files_run_dir
-
-    path = _files_run_dir(period_dir(date)) / "no2_column_fine.nc"
-    if not path.exists():
-        return None
-    with xr.open_dataset(path, engine="h5netcdf") as ds:
-        day = ds["no2_column_fine"].sel(time=date).load() if date in ds.time.dt.strftime("%Y-%m-%d").values else None
-    if day is None:
+    try:
+        day = _stored_day("no2_column_fine.nc", date)["no2_column_fine"]
+    except LookupError:
         return None
     x, y = day.x.values, day.y.values
     dx, dy = (x[-1] - x[0]) / (len(x) - 1), (y[-1] - y[0]) / (len(y) - 1)
@@ -231,6 +252,49 @@ def read_day(date: str, pollutant: str = "no2") -> tuple[np.ndarray, rasterio.Af
     return fill_clouds(arr, transform, used, pol_key), transform, used
 
 
+WIND_FILE = Path(__file__).resolve().parents[2] / "data" / "plume_wind_mumbai.csv"  # ERA5-Land, hourly, area mean
+PLUME_CELLS = 4  # plume cells per satellite pixel side (about 1 km)
+
+
+@lru_cache(maxsize=1)
+def hourly_wind() -> pd.DataFrame:
+    """Hourly ERA5 wind (u10, v10; m/s) and mixing height (blh; m) of the uploaded area and period, in UTC."""
+    bundled, latest = pd.read_csv(WIND_FILE, parse_dates=["time_utc"]), latest_days.home() / "wind.csv"
+    if not latest.exists():
+        return bundled
+    after = pd.read_csv(latest, parse_dates=["time_utc"])  # forecast-model wind
+    return pd.concat([bundled, after[after["time_utc"] > bundled["time_utc"].max()]], ignore_index=True)
+
+
+@lru_cache(maxsize=12)
+def plume_day(date: str, pollutant: str = "no2") -> tuple[np.ndarray, rasterio.Affine]:
+    """(48 half-hourly fields of the day in UTC, their transform): see ``ml_engine.plume``."""
+    from ml_engine.downscaling.area_kriging import area_to_point, conserve
+    from ml_engine.forecasting.hindcast_satellite import overpass_utc_hour
+    from ml_engine.plume import day_frames
+
+    dates, maps, transform = set(available_dates(pollutant)), {}, None
+    if date not in dates:
+        raise LookupError(f"No {pollutant.upper()} map for {date}")
+    for k in (0, -1, 1):
+        day = str((pd.Timestamp(date) + pd.Timedelta(days=k)).date())
+        if day not in dates:
+            continue
+        arr, t, _ = read_day(day, pollutant)
+        if np.isnan(arr).any():  # fully cloudy and no model estimate
+            if k == 0:
+                raise LookupError(f"Clouds hid the whole area on {date}")
+            continue
+        transform = transform or t
+        maps[day] = conserve(area_to_point(arr.astype(np.float64), PLUME_CELLS), arr, PLUME_CELLS)
+    h, w = maps[date].shape
+    fine = transform * rasterio.Affine.scale(1 / PLUME_CELLS)
+    lat, lon = fine.f + fine.e * h / 2, fine.c + fine.a * w / 2
+    frames = day_frames(maps, date, hourly_wind(), overpass_utc_hour(lon), fine.a * 111_320 * math.cos(math.radians(lat)),
+                        -fine.e * 110_570, pollutant)
+    return np.stack(frames).astype(np.float32), fine
+
+
 def plume_wind(hours: float, shape: tuple[int, int]) -> tuple[np.ndarray, np.ndarray]:
     """The diurnal wind the Plume Flow stream uses at ``hours`` after midnight (m/s, east/north)."""
     rad = (hours / 24.0) * 2.0 * np.pi
@@ -290,6 +354,7 @@ def point_forecast(lat: float, lon: float, date: str, horizons_h: tuple[int, ...
         "units": units,
         "measurement_type": measurement_type,
         "inside": inside,
+        "preliminary": used in latest_days.preliminary(pol_key),
         "estimated": raw is not None and bool(np.isnan(raw["no2"]).all()),  # cloudy cell: the model's estimate
         "value": round(float(arr[j, i]), 1),
         "horizons": [{"hours": hr, "value": round(float(result.no2_hybrid[by_h[hr]][j, i]), 1),

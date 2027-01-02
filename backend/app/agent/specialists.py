@@ -23,8 +23,10 @@ from __future__ import annotations
 import logging
 import re
 import math
+import re
 from typing import Any
 
+from app.agent import indic
 from app.agent.parser import detect_pollutant
 from app.agent.state import (
     AgentState,
@@ -89,7 +91,7 @@ def _severity_label(mean: float, naaqs_24h: float | None = None) -> str:
     return "normal"
 
 
-def _explain_anomaly(a: dict) -> str:
+def _explain_anomaly(a: dict, limit: float | None = NAAQS_24H) -> str:
     """One-sentence explanation of a single anomaly."""
     kinds = a.get("kinds", [])
     near = a.get("near", "unknown location")
@@ -98,7 +100,7 @@ def _explain_anomaly(a: dict) -> str:
 
     kind_text = []
     if "exceedance" in kinds:
-        kind_text.append(f"exceeds CPCB 24-h limit ({value:.0f} vs {NAAQS_24H:.0f} µg/m³)")
+        kind_text.append(f"exceeds CPCB 24-h limit ({value:.0f} vs {limit or NAAQS_24H:.0f} µg/m³)")
     if "spike" in kinds:
         baseline = a.get("baseline")
         bl_text = f" (baseline {baseline:.0f})" if baseline is not None else ""
@@ -195,7 +197,7 @@ async def analysis_agent(state: AgentState) -> AgentState:
     units = state.get("pollutant_units", "µg/m³")
 
     # Build explanations
-    explanations = [_explain_anomaly(a) for a in anomalies]
+    explanations = [_explain_anomaly(a, naaqs_24h) for a in anomalies]
     hotspot_explanations = []
     for h in hotspots[:3]:
         sources = h.get("sources", [])
@@ -473,7 +475,8 @@ async def compliance_agent(state: AgentState) -> AgentState:
     wind_speed = forecast.get("wind_speed")
 
     # Classification logic
-    has_exceedance = any("exceedance" in a.get("kinds", []) for a in anomalies)
+    # the area average above the limit is an exceedance too, not only a single flagged zone
+    has_exceedance = severity in ("critical", "hazardous") or any("exceedance" in a.get("kinds", []) for a in anomalies)
     has_spike = any("spike" in a.get("kinds", []) for a in anomalies)
     persisting = any(a.get("code") == "persisting" for a in alerts)
     expected = any(a.get("code") == "exceedance_expected" for a in alerts)
@@ -773,10 +776,14 @@ async def drone_agent(state: AgentState) -> AgentState:
 
     # Build decision reason
     reasons = []
-    if weather_ok is False:
+    if weather_ok is None:
+        reasons.append("the wind speed is not known")
+    elif not weather_ok:
         reasons.append(f"wind speed {wind_speed:.1f} m/s exceeds 10 m/s limit")
     if vlos_ok is False:
         reasons.append("heavy haze reduces visibility below VLOS minimum")
+    if not flight_plans:
+        reasons.append("no flight plan could be made for the targets")
     if airspace_ok is False:
         reasons.append("one or more flights come within 8 km of an airport's edge: air traffic control must allow them")
     if battery_ok is False:
@@ -858,7 +865,7 @@ async def report_agent(state: AgentState) -> AgentState:
                 report_type="none",
                 language=state.get("language", "en"),
                 summary="No report generated — conditions within normal parameters.",
-                evidence=["report_agent: no report trigger (classification=advisory, no explicit request)"],
+                evidence=[f"report_agent: no report trigger (classification={classification}, no explicit request)"],
             ),
         }
 
@@ -1057,6 +1064,9 @@ def asked_cut(query: str):
     return SimulationScenario(name=name, **{f"{s}_emission_factor": round(1 + p / 100 * (1 if more else -1), 2) for s, (p, more) in cuts.items()})
 
 
+_WHAT_IF = re.compile(r"what[\s-]*if|simulat|scenario|curfew|shut ?down|\bban\b|suppose|intervention|policy|if we (?:stop|cut|reduce|close|shut)|अगर|यदि|जर\s")
+
+
 async def simulator_agent(state: AgentState) -> AgentState:
     """Applies the scenario the user asks about to the stored ground-level NO2 map (same code as the simulator page).
 
@@ -1072,6 +1082,9 @@ async def simulator_agent(state: AgentState) -> AgentState:
         return {**state, "simulator_result": SimulatorResult(evidence=[f"simulator_agent: no simulator for {pollutant}"])}
 
     user_query = state.get("user_query", "").lower()
+    cut = asked_cut(user_query)
+    if not cut and not _WHAT_IF.search(user_query) and not _WHAT_IF.search(indic.to_english(user_query).lower()):  # it used to add a traffic curfew nobody asked about to every answer
+        return {**state, "simulator_result": SimulatorResult(evidence=["simulator_agent: no scenario asked for"])}
     preset = "traffic_curfew"
     if "industrial" in user_query or "factory" in user_query or "power" in user_query:
         preset = "industrial_shutdown"
@@ -1079,7 +1092,7 @@ async def simulator_agent(state: AgentState) -> AgentState:
         preset = "monsoon_washout"
     elif "inversion" in user_query or "winter" in user_query or "stagnant" in user_query:
         preset = "thermal_inversion"
-    scenario = asked_cut(user_query) or PRESET_SCENARIOS[preset]
+    scenario = cut or PRESET_SCENARIOS[preset]
 
     # The area and day of the analysis the answer is about (a day without weather data moves back)
     facts = {}
