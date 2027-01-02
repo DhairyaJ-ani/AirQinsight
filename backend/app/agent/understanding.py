@@ -315,6 +315,14 @@ ANSWERS: dict[str, str] = {
         "An example from our data: in Nov-Dec of 2025 and 2026 the CPCB station in Andheri East was furthest above the typical Mumbai station from 17:00 to 22:00.\n\n"
         "The satellite passes once a day, around 13:30, so our map misses these hours. Use station readings for them."
     ),
+    "faq:unit": (
+        "**Our mobile sensor unit: one test drive so far, and it found no hotspot.**\n"
+        "- **Drive:** Sion to Chembur on the evening of 1 January 2027, three trips, about 21 km, 1,980 readings with a location.\n"
+        "- **Result:** once the effects of speed and sensor drift were removed, no stretch of road was higher in all three trips.\n"
+        "- **Limit:** the unit is **not calibrated yet**, so it shows differences along the road in %, never µg/m³, and it also reacts to other gases.\n"
+        "- **Next:** several days beside an official CPCB station, with a pass rule fixed beforehand.\n\n"
+        "To see it, open the map, choose 1 January 2027 and turn on *Our Mobile Unit*."
+    ),
     "faq:personal": (
         "**First check fine dust (PM2.5):** it matters most for asthma, COPD, heart disease, children, pregnancy and older people.\n{pm25_now}{pm25_next}"
         "**Average of the last 24 hours**\n- **Up to 15 µg/m³** (WHO guideline): normal activity.\n- **15 to 60 µg/m³** (above WHO, within the CPCB limit): people at risk should do less hard exercise near traffic and watch for symptoms.\n"

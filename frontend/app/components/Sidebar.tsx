@@ -11,6 +11,7 @@ import {
   Layers,
   Wind,
   Factory,
+  Car,
   Compass,
   Cpu,
   ScanLine,
@@ -33,8 +34,9 @@ interface SidebarProps {
     cloudFilled: boolean;
     windVectors: boolean;
     pois: boolean;
+    drive: boolean;
   };
-  onToggleLayer?: (layerKey: 'downscaled' | 'rawCoarse' | 'cloudFilled' | 'windVectors' | 'pois') => void;
+  onToggleLayer?: (layerKey: 'downscaled' | 'rawCoarse' | 'cloudFilled' | 'windVectors' | 'pois' | 'drive') => void;
   onSelectRegion?: (coords: [number, number], zoom: number) => void;
   selectedCoords?: [number, number] | null;
   selectedLocationName?: string;
@@ -48,6 +50,7 @@ export default function Sidebar({
     cloudFilled: false,
     windVectors: false,
     pois: false,
+    drive: false,
   },
   onToggleLayer,
   onSelectRegion,
@@ -197,7 +200,6 @@ export default function Sidebar({
                   <Sliders className="w-3.5 h-3.5" />
                   Benchmark Regions
                 </span>
-                <span className="text-[9px] font-mono text-zinc-500">CALIBRATED</span>
               </div>
               <div className="space-y-1.5">
                 {PRESET_REGIONS.map((region) => {
@@ -440,6 +442,47 @@ export default function Sidebar({
                     </div>
                   </div>
                 </label>
+
+                {/* Mobile Unit Layer: only its NO2 channel is shown */}
+                {selectedPollutant === 'no2' && (
+                  <label
+                    htmlFor="layer-drive"
+                    className={`flex items-center justify-between p-2.5 rounded-lg border transition-all cursor-pointer text-xs ${
+                      activeLayers.drive
+                        ? 'bg-surface border-line-strong border-l-2 border-l-cyan-500 shadow-sm'
+                        : 'bg-panel/90 border-line hover:border-line-strong opacity-75 hover:opacity-100'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <Car className={`w-3.5 h-3.5 shrink-0 ${activeLayers.drive ? 'text-cyan-400' : 'text-zinc-500'}`} />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-medium text-zinc-200 truncate">Our Mobile Unit</span>
+                          <span className="text-[9px] font-mono font-medium px-1.5 py-0.2 rounded bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 shrink-0">
+                            NO₂ DRIVE
+                          </span>
+                        </div>
+                        <div className="text-[10px] text-zinc-400 truncate">Road sections of the day&apos;s drive</div>
+                      </div>
+                    </div>
+                    <div className="relative inline-flex items-center cursor-pointer shrink-0 ml-2">
+                      <input
+                        type="checkbox"
+                        id="layer-drive"
+                        checked={activeLayers.drive}
+                        onChange={() => onToggleLayer?.('drive')}
+                        className="sr-only peer"
+                      />
+                      <div className={`w-7 h-4 rounded-full transition-colors duration-150 ${
+                        activeLayers.drive ? 'bg-cyan-600' : 'bg-raised border border-line-strong'
+                      }`}>
+                        <div className={`w-3 h-3 rounded-full bg-white shadow-sm transition-transform duration-150 mt-[2px] ml-[2px] ${
+                          activeLayers.drive ? 'translate-x-3' : 'translate-x-0'
+                        }`} />
+                      </div>
+                    </div>
+                  </label>
+                )}
               </div>
             </div>
 

@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AirQ drive log</title>
+<style>
+body{font:18px/1.4 system-ui,sans-serif;margin:0;padding:16px;background:#111;color:#eee}
+h1{font-size:20px;margin:0 0 12px}
+button{font:inherit;padding:14px 18px;width:100%;border:0;border-radius:8px;background:#2f7d5b;color:#fff}
+p{margin:10px 0}dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px}dt{color:#aaa}dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.bad{color:#ff8a80}.ok{color:#8fe0b0}img{width:100%;border-radius:8px}
+</style></head><body>
+<h1>AirQ drive log</h1>
+<button id="go">Start sending location</button>
+<p id="gps" role="status" class="bad">Location is not being sent</p>
+<p id="pi" role="status">Connecting to the Pi</p>
+<dl id="v"></dl>
+<img id="photo" alt="Latest photo" hidden>
+<p>Keep this page open and the screen on. Start it before you drive.</p>
+<script>
+const $=id=>document.getElementById(id);let pos=null,lastPhoto="";
+function say(id,text,ok){$(id).textContent=text;$(id).className=ok?"ok":"bad"}
+async function awake(){try{await navigator.wakeLock.request("screen")}catch(e){}}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&pos)awake()});
+$("go").onclick=()=>{
+  $("go").hidden=true;awake();
+  const got=p=>{if(!pos||p.timestamp>pos.timestamp)pos=p},opt={enableHighAccuracy:true,maximumAge:0,timeout:10000};
+  const fail=e=>{say("gps","Location error: "+e.message,false);if(e.code===1){clearInterval(poll);$("go").hidden=false}};
+  // a watch can go quiet while the phone is still, so also ask every 5 s
+  const ask=()=>navigator.geolocation.getCurrentPosition(got,fail,opt),poll=setInterval(ask,5000);
+  navigator.geolocation.watchPosition(got,()=>{},opt);ask();
+};
+setInterval(async()=>{
+  if(!pos)return;
+  const c=pos.coords;
+  try{
+    const r=await fetch("/gps",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(
+      {lat:c.latitude,lon:c.longitude,acc:c.accuracy,speed:c.speed,age:Math.max(0,(Date.now()-pos.timestamp)/1000),now:Date.now()/1000})});
+    if(!r.ok)throw Error(await r.text());
+    const age=Math.round((Date.now()-pos.timestamp)/1000);
+    say("gps",`Location sent, accurate to ${Math.round(c.accuracy)} m, ${age} s old`,age<15&&c.accuracy<50);
+  }catch(e){say("gps","Location not reaching the Pi: "+e.message,false)}
+},1000);
+setInterval(async()=>{
+  try{
+    const s=await(await fetch("/status")).json();
+    say("pi",s.problems.length?s.problems.join(". "):"Logging normally",!s.problems.length);
+    $("v").replaceChildren(...s.values.flatMap(([k,v])=>{const a=document.createElement("dt"),b=document.createElement("dd");a.textContent=k;b.textContent=v;return[a,b]}));
+    if(s.photo&&s.photo!==lastPhoto){lastPhoto=s.photo;$("photo").src="/photo?"+encodeURIComponent(s.photo);$("photo").hidden=false}
+  }catch(e){say("pi","Cannot reach the Pi",false)}
+},2000);
+</script></body></html>

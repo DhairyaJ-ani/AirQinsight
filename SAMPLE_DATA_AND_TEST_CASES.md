@@ -10,7 +10,7 @@
 
 This document provides a comprehensive inventory and operational guide for:
 1. **Sample Datasets:** All georeferenced raster files (GeoTIFFs), ground-station sensor networks (CPCB/NAMP/OpenAQ), and manifests packaged in the repository.
-2. **Automated Test Suite:** Complete documentation for all **335 automated test cases** across 17 test modules, including execution commands, test designs, and assertions.
+2. **Automated Test Suite:** Complete documentation for all **1064 automated test cases** , including execution commands, test designs, and assertions.
 3. **End-to-End Test Scenarios:** Step-by-step user and API testing workflows covering satellite downscaling, physical plume dispersion, Explainable AI (SHAP), policy simulation, drone waypoint synthesis, and compliance PDF generation.
 
 ---
@@ -27,13 +27,13 @@ backend/data/
 │   └── README.md                  # Quality control & overpass metadata
 ├── sample_inputs/                 # 14-day pipeline test batch (24 Nov – 7 Dec 2025)
 │   └── mumbai_2025-11-24_to_2025-12-07/
-├── pollutant_samples/             # 305 daily multi-pollutant GeoTIFFs (61 days × 5 pollutants)
+├── pollutant_samples/             # 555 daily multi-pollutant GeoTIFFs (111 days × 5 pollutants)
 │   ├── PM25/                      # Fine particulate matter (PM2.5) surface concentration
 │   ├── PM10/                      # Coarse particulate matter (PM10) surface concentration
 │   ├── SO2/                       # Sulfur dioxide (SO2) surface concentration
 │   ├── O3/                        # Ground-level ozone (O3) surface concentration
 │   ├── CO/                        # Carbon monoxide (CO) surface concentration
-│   ├── manifest.csv               # 305-entry machine-readable raster manifest
+│   ├── manifest.csv               # Manifest of the first 305 rasters (Nov-Dec 2025)
 │   └── README.md                  # CAMS provenance and grid harmonization notes
 ├── cpcb_stations.csv              # 550+ Central Pollution Control Board station coordinates
 ├── cpcb_mumbai.csv                # Mumbai in-situ CAAQMS continuous ground monitoring records
@@ -71,7 +71,7 @@ Designed for fast CI and regression testing without reading all 61 heavy files:
 
 ### 3.2 CAMS Multi-Pollutant GeoTIFF Dataset (`backend/data/pollutant_samples/`)
 - **Provider:** Copernicus Atmosphere Monitoring Service (CAMS) / ECMWF Reanalysis.
-- **Total Rasters:** 305 GeoTIFFs (61 days $\times$ 5 pollutants).
+- **Total Rasters:** 555 GeoTIFFs (111 days $\times$ 5 pollutants).
 - **Physical Quantities & Units:**
   - $\text{PM}_{2.5}$: Fine Particulate Matter surface concentration ($\mu\text{g/m}^3$).
   - $\text{PM}_{10}$: Coarse Particulate Matter surface concentration ($\mu\text{g/m}^3$).
@@ -89,9 +89,11 @@ Designed for fast CI and regression testing without reading all 61 heavy files:
 
 ## 4. Test Suite Architecture & Summary
 
-The backend test suite is constructed using **`pytest`** and **`pytest-asyncio`**, executing over **335 automated test cases** verifying all API endpoints, scientific solvers, machine learning regressors, and multi-agent graphs.
+The backend test suite is constructed using **`pytest`** and **`pytest-asyncio`**, executing over **1064 automated test cases** verifying all API endpoints, scientific solvers, machine learning regressors, and multi-agent graphs.
 
 ### 4.1 Test Suite Breakdown Table
+
+The first test files and what they check. Newer files are not listed here, so the rows do not add up to the total.
 
 | Test Module File | Test Count | Scope & Functional Areas Tested | Key Assertions & Invariants |
 | :--- | :---: | :--- | :--- |
@@ -107,12 +109,12 @@ The backend test suite is constructed using **`pytest`** and **`pytest-asyncio`*
 | [`test_multi_pollutant_integration.py`](backend/tests/test_multi_pollutant_integration.py) | 32 | Multi-pollutant registry, measurement metadata isolation ($\mu\text{mol/m}^2$ vs $\mu\text{g/m}^3$), $O_3$ attribution abstention | Column units never mixed with surface units; $O_3$ queries strictly abstain from legal source apportionment |
 | [`test_point_and_upload_report.py`](backend/tests/test_point_and_upload_report.py) | 3 | Querying point values & forecasting on custom uploaded GeoTIFFs, upload PDF reports | Uploaded rasters instantly queryable; out-of-bounds clicks return clear 400 bad request |
 | [`test_pois.py`](backend/tests/test_pois.py) | 4 | Points of interest (POIs), industrial stack coordinates, transport corridors | Spatial intersection filters; excessive bounding area requests safely rejected |
-| [`test_pollutant_samples.py`](backend/tests/test_pollutant_samples.py) | 22 | Physical properties of all 305 CAMS GeoTIFFs, manifest integrity, Float32 format, NaN masks | Valid float ranges; zero synthetic values; CRS strictly EPSG:4326 |
+| [`test_pollutant_samples.py`](backend/tests/test_pollutant_samples.py) | 22 | Physical properties of the CAMS GeoTIFFs, manifest integrity, Float32 format, NaN masks | Valid float ranges; zero synthetic values; CRS strictly EPSG:4326 |
 | [`test_pollutants_v2.py`](backend/tests/test_pollutants_v2.py) | 13 | Multi-pollutant registry, NAAQS regulatory compliance engine, NAMP ground model prediction | Indian NAAQS 24-hr standards audited ($60\,\mu\text{g/m}^3$ for $\text{PM}_{2.5}$, $100\,\mu\text{g/m}^3$ for $\text{PM}_{10}$); exceedances trigger alerts |
 | [`test_reports.py`](backend/tests/test_reports.py) | 13 | PDF regulatory compliance generation, multi-language rendering, bounding box overrides | PDF binary format valid (`%PDF-1.4`); CPCB citation and NAAQS tables embedded |
 | [`test_sentinel_samples.py`](backend/tests/test_sentinel_samples.py) | 5 | 8-day Sentinel-5P sample integrity, clear vs cloudy verification, byte match with full archive | 8 test GeoTIFFs identical to master archive; cloudy pixels are strictly NaN |
 | [`test_trends.py`](backend/tests/test_trends.py) | 5 | Temporal trend predictions, 24-hour lead forecast horizons, invalid parameters | Returns 24-step hourly forecast series; negative hours rejected with 422 validation error |
-| **Total Test Suite** | **335** | **Full System Regression & Scientific Verification** | **100% Pass Rate Across All 335 Tests** |
+| **Total Test Suite** | **1064** | **Full System Regression & Scientific Verification** | **100% Pass Rate Across All 1064 Tests** |
 
 ---
 
@@ -126,7 +128,7 @@ uv sync
 ```
 
 ### 5.2 Running the Full Test Suite
-Execute all 335 tests from the `backend/` directory:
+Execute all 1064 tests from the `backend/` directory:
 ```bash
 cd backend
 uv run pytest -v
@@ -140,7 +142,7 @@ You can run individual test modules for rapid verification:
 # Test the 8-day Sentinel-5P test sample loader
 uv run pytest tests/test_sentinel_samples.py -v
 
-# Test the 305-raster multi-pollutant CAMS dataset
+# Test the multi-pollutant CAMS dataset
 uv run pytest tests/test_pollutant_samples.py -v
 
 # Test the 2D Advection-Diffusion physics solver

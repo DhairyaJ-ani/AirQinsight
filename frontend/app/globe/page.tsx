@@ -445,7 +445,7 @@ export default function GlobePage() {
             <span className="flex flex-col items-start leading-tight">
               <span>Cross-border flow</span>
               <span className={`text-[10px] font-normal ${showTransboundary ? 'text-sky-100' : 'text-zinc-400'}`}>
-                {(transboundaryData?.summary?.external_attribution_pct ?? transboundaryData?.delhi_summary?.external_attribution_pct) != null ? `${transboundaryData?.summary?.external_attribution_pct ?? transboundaryData?.delhi_summary?.external_attribution_pct}% of Delhi's NO₂ from outside` : 'Whose pollution is it?'}
+                {(transboundaryData?.summary?.external_attribution_pct ?? transboundaryData?.delhi_summary?.external_attribution_pct) != null ? `${transboundaryData?.summary?.external_attribution_pct ?? transboundaryData?.delhi_summary?.external_attribution_pct}% from outside (rough estimate)` : 'Whose pollution is it?'}
               </span>
             </span>
           </button>

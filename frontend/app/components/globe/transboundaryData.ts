@@ -51,7 +51,6 @@ export interface CorridorItem {
   corridor_name: string;
   agency: string;
   key_landmarks: string;
-  policy_mandate: string;
   inflow_tonnes_day: number;
   outflow_tonnes_day: number;
   net_flux_tonnes_day: number;
@@ -106,7 +105,7 @@ export interface TransboundaryResponse {
   punjab_international?: PunjabInternational;
   vectors: FluxVector[];
   gateways?: GatewayItem[];
-  legal_evidence_brief: string;
+  estimate_note: string;
 }
 
 /** Client-side bilinear sampler for global snapshot grids */
@@ -153,7 +152,6 @@ interface InternalCorridorDef {
   corridor_name: string;
   agency: string;
   key_landmarks: string;
-  policy_mandate: string;
   segments: [number, number][][];
 }
 
@@ -180,7 +178,6 @@ const REGION_DEFINITIONS: Record<string, AirshedDefinition> = {
         corridor_name: 'Sonipat–Kundli–Narela Corridor (North)',
         agency: 'Haryana State Pollution Control Board (HSPCB)',
         key_landmarks: 'NH-44, Singhu Border, Sonipat Industrial Belt, Bawana',
-        policy_mandate: 'Stubble burning and industrial boiler inspection along Sonipat-Panipat belt under CAQM GRAP IV.',
         segments: [
           [[76.92, 28.88], [77.06, 28.88]],
           [[77.06, 28.88], [77.16, 28.87]],
@@ -194,7 +191,6 @@ const REGION_DEFINITIONS: Record<string, AirshedDefinition> = {
         corridor_name: 'Rohtak–Jhajjar–Tikri Corridor (West)',
         agency: 'Haryana State Pollution Control Board (HSPCB)',
         key_landmarks: 'NH-9, Tikri Border, Mundka, Bahadurgarh Industrial Area',
-        policy_mandate: 'Heavy diesel commercial vehicle transit restrictions and industrial generator compliance.',
         segments: [
           [[76.84, 28.80], [76.84, 28.66]],
           [[76.84, 28.66], [76.85, 28.52]],
@@ -207,7 +203,6 @@ const REGION_DEFINITIONS: Record<string, AirshedDefinition> = {
         corridor_name: 'Gurugram–Faridabad Corridor (South)',
         agency: 'Haryana State Pollution Control Board (HSPCB)',
         key_landmarks: 'NH-48, Sirhaul Toll, Kapashera, Badarpur, Faridabad Highway',
-        policy_mandate: 'Construction dust suppression and vehicular congestion pricing in NCR satellite corridors.',
         segments: [
           [[76.88, 28.45], [77.08, 28.42]],
           [[77.08, 28.42], [77.26, 28.42]],
@@ -220,7 +215,6 @@ const REGION_DEFINITIONS: Record<string, AirshedDefinition> = {
         corridor_name: 'Noida–Ghaziabad–Yamuna Corridor (East)',
         agency: 'UP Pollution Control Board (UPPCB)',
         key_landmarks: 'Anand Vihar, Ghazipur, DND Flyway, Noida Expressway, Loni Border',
-        policy_mandate: 'Brick kilns and municipal waste combustion monitoring across Ghaziabad & Gautam Buddha Nagar.',
         segments: [
           [[77.34, 28.48], [77.34, 28.62]],
           [[77.34, 28.62], [77.32, 28.74]],
@@ -249,7 +243,6 @@ const REGION_DEFINITIONS: Record<string, AirshedDefinition> = {
         corridor_name: 'Lahore–Amritsar Transboundary Airshed',
         agency: 'MoEFCC / CPCB / Punjab PCB',
         key_landmarks: 'Wagah–Attari Border, Kasur–Khemkaran, Ravi River Basin, Dera Baba Nanak',
-        policy_mandate: 'Transboundary airshed diplomatic framework for seasonal crop fire and coal brick kiln emissions.',
         segments: [
           [[74.98, 32.32], [74.78, 32.02]],
           [[74.78, 32.02], [74.58, 31.62]],
@@ -264,7 +257,6 @@ const REGION_DEFINITIONS: Record<string, AirshedDefinition> = {
         corridor_name: 'Punjab–Haryana Inter-State Ingress',
         agency: 'PPCB & HSPCB Joint Airshed Taskforce',
         key_landmarks: 'Ghaggar River basin, Shambhu / Ambala corridor, Kaithal–Patiala border',
-        policy_mandate: 'Real-time crop burning detection and synchronized inter-state emergency GRAP mobilization.',
         segments: [
           [[74.80, 29.85], [75.50, 29.95]],
           [[75.50, 29.95], [76.25, 30.25]],
@@ -292,7 +284,6 @@ const REGION_DEFINITIONS: Record<string, AirshedDefinition> = {
         corridor_name: 'Ganga Basin Transport (UP → Bihar)',
         agency: 'Bihar SPCB / UPPCB / CPCB',
         key_landmarks: 'Buxar Ganga Bridge, Mohania–Varanasi Highway, Chhapra border, Ballia',
-        policy_mandate: 'Ganga river basin-wide emissions quota under the National Clean Air Programme (NCAP).',
         segments: [
           [[83.80, 25.20], [83.95, 25.55]],
           [[83.95, 25.55], [84.20, 26.10]],
@@ -306,7 +297,6 @@ const REGION_DEFINITIONS: Record<string, AirshedDefinition> = {
         corridor_name: 'Lower Gangetic Corridor (Bihar → West Bengal)',
         agency: 'West Bengal PCB & Bihar SPCB',
         key_landmarks: 'Farakka Barrage, Malda Gateway, Asansol–Dhanbad border',
-        policy_mandate: 'Coordinated industrial cluster control along Asansol–Durgapur industrial corridor.',
         segments: [
           [[87.70, 24.50], [87.95, 25.10]],
           [[87.95, 25.10], [88.20, 25.60]],
@@ -332,7 +322,6 @@ const REGION_DEFINITIONS: Record<string, AirshedDefinition> = {
         corridor_name: 'Rihand Reservoir Thermal Corridor (MP → UP)',
         agency: 'MPPCB & UPPCB Joint NGT Oversight',
         key_landmarks: 'NTPC Vindhyachal, Singrauli Super Thermal, Rihand Dam, Sonbhadra',
-        policy_mandate: 'Mandate Flue Gas Desulfurization (FGD) and SCR/SNCR de-NOx systems on pit-head power units.',
         segments: [
           [[82.60, 24.05], [82.85, 24.15]],
           [[82.85, 24.15], [83.15, 24.25]],
@@ -345,7 +334,6 @@ const REGION_DEFINITIONS: Record<string, AirshedDefinition> = {
         corridor_name: 'Korba–Mahanadi Industrial Drift (CG → Odisha)',
         agency: 'Chhattisgarh Environment Board & Odisha SPCB',
         key_landmarks: 'Korba Super Thermal, Hasdeo River Basin, Raigarh Coalfields, Jharsuguda',
-        policy_mandate: 'Joint ambient air monitoring and coal washery particulate limits along state borders.',
         segments: [
           [[83.10, 21.90], [83.40, 22.30]],
           [[83.40, 22.30], [83.70, 22.70]],
@@ -461,7 +449,6 @@ export function computeClientTransboundaryFlux(
       corridor_name: c.corridor_name,
       agency: c.agency,
       key_landmarks: c.key_landmarks,
-      policy_mandate: c.policy_mandate,
       inflow_tonnes_day: Math.round(cInflow * 10) / 10,
       outflow_tonnes_day: Math.round(cOutflow * 10) / 10,
       net_flux_tonnes_day: Math.round((cInflow - cOutflow) * 10) / 10,
@@ -505,8 +492,8 @@ export function computeClientTransboundaryFlux(
 
   const headline =
     def.id === 'delhi'
-      ? `${externalPct}% of Delhi's NO₂ today arrived from outside the city.`
-      : `${externalPct}% of ${def.name}'s NO₂ today arrived from upwind jurisdictions.`;
+      ? `Rough estimate: about ${Math.round(externalPct)}% of Delhi's NO₂ today arrived from outside the city.`
+      : `Rough estimate: about ${Math.round(externalPct)}% of ${def.name}'s NO₂ today arrived from neighbouring states or countries.`;
 
   const availableRegions: AirshedRegion[] = Object.values(REGION_DEFINITIONS).map((r) => ({
     id: r.id,
@@ -527,7 +514,17 @@ export function computeClientTransboundaryFlux(
     gateways: processedGateways,
   };
 
-  const legalBrief = `OFFICIAL ATMOSPHERIC FLUX ASSESSMENT FOR CAQM, CPCB & APPELLATE COURTS\nJurisdiction: ${def.name}\nExternal Ingress Attribution: ${externalPct}% of active NO2 column today arrived from external upwind territories.\nTotal Influx: ${totalInflow.toFixed(1)} metric tonnes/day.\nPrimary Corridor: ${corridorResults[0]?.corridor_name || 'N/A'} (${corridorResults[0]?.inflow_tonnes_day || 0} t/d).\nStatutory Mandate: ${corridorResults[0]?.policy_mandate || 'Airshed airshed coordination under Section 12 of the CAQM Act.'}`;
+  const lead = corridorResults[0];
+  const estimateNote = [
+    `Cross-border NO₂ estimate for ${def.name}. Not an official document and not evidence for a court.`,
+    '',
+    `Share from outside: about ${Math.round(externalPct)}%`,
+    `Flowing in: ${totalInflow.toFixed(1)} t/day, flowing out: ${totalOutflow.toFixed(1)} t/day`,
+    lead ? `Largest inflow: ${lead.corridor_name}, ${lead.inflow_tonnes_day} t/day` : '',
+    '',
+    'How it is made: Sentinel-5P satellite NO₂ multiplied by the GFS wind at 10 m along simplified borders, with an assumed NO₂ lifetime.',
+    'Limits: wind higher up is usually stronger than at 10 m, the satellite passes once a day, and no measurement has checked these numbers. They cannot name a polluter.',
+  ].join('\n');
 
   return {
     status: 'ready',
@@ -541,7 +538,7 @@ export function computeClientTransboundaryFlux(
     delhi_summary: summary,
     vectors,
     gateways: processedGateways,
-    legal_evidence_brief: legalBrief,
+    estimate_note: estimateNote,
   };
 }
 

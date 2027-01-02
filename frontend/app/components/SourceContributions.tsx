@@ -19,7 +19,7 @@ interface Contributions {
   /** The downscaled 250 m cell at the pin; null on days without a stored map. */
   cell: FineCellValue | null;
   /** The 24-hour limit that day: a CPCB station decides, the map alone does not. */
-  limit?: { status: keyof typeof LIMIT; text: string; station?: { name: string; km: number; value: number; hours?: (number | null)[]; days?: [string, number | null][] } | null }; // missing from an older backend
+  limit?: { status: keyof typeof LIMIT; text: string; station?: { name: string; km: number; value: number; hours?: (number | null)[]; estimated?: { hour: number; value: number; error: number }[]; days?: [string, number | null][] } | null }; // missing from an older backend
 }
 
 interface Props {
@@ -117,7 +117,14 @@ export default function SourceContributions({ lat, lon, date, pollutant, sources
       <p className="mt-1 text-zinc-400 leading-snug">{data.limit.text}</p>
       {station?.hours && (
         <Bars title="Measured hour by hour" ends={['00:00', '23:00']}
-          bars={station.hours.map((value, h) => ({ label: `${String(h).padStart(2, '0')}:00`, value, color: 'bg-blue-500' }))} />
+          bars={station.hours.map((value, h) => {
+            const time = `${String(h).padStart(2, '0')}:00`;
+            const guess = value === null ? station.estimated?.find((e) => e.hour === h) : undefined;
+            return guess ? { label: `${time} estimated, typical error ${guess.error}`, value: guess.value, color: 'bg-blue-500/35' } : { label: time, value, color: 'bg-blue-500' };
+          })} />
+      )}
+      {!!station?.estimated?.length && (
+        <p className="mt-1 text-[10px] text-zinc-400">Pale bars: missing hours, estimated from the readings before and after. They are not part of the average.</p>
       )}
       {station?.days && station.days.length > 1 && (
         <Bars title="Daily averages (red: above 80)" ends={[station.days[0][0].slice(5), station.days[station.days.length - 1][0].slice(5)]}

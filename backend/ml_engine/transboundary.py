@@ -4,7 +4,7 @@ Uses Sentinel-5P tropospheric NO2 column densities and NOAA GFS 10 m wind fields
 1. Horizontal mass transport vector field: F = C * v (g / (m * s))
 2. Line integrals of boundary normal flux across administrative borders:
    Phi = int_border (F . n_inward) dl (tonnes / day)
-3. Source jurisdiction attribution percentages for air quality regulators (CAQM, CPCB, SPCBs, courts):
+3. Source jurisdiction attribution percentages (a rough estimate, never checked against measurements):
    e.g. "61% of Delhi's NO2 today arrived from outside the city."
 4. Four critical Indian transboundary airshed battlegrounds:
    - Delhi NCR (Haryana <-> Delhi <-> UP <-> Rajasthan)
@@ -177,7 +177,6 @@ AIRSHED_SPECS: dict[str, dict[str, Any]] = {
                 "corridor_name": "Sonipat–Kundli–Narela Corridor (North)",
                 "agency": "Haryana SPCB / CAQM",
                 "key_landmarks": "NH-44, Singhu Border, Sonipat Industrial Belt, Bawana",
-                "policy_mandate": "Direct HSPCB to enforce industrial boiler inspections and curb stubble fires along NH-44.",
                 "segments": [
                     ([76.92, 28.88], [77.06, 28.88]),
                     ([77.06, 28.88], [77.16, 28.87]),
@@ -191,7 +190,6 @@ AIRSHED_SPECS: dict[str, dict[str, Any]] = {
                 "corridor_name": "Rohtak–Jhajjar–Tikri Corridor (West)",
                 "agency": "Haryana SPCB / CAQM",
                 "key_landmarks": "NH-9, Tikri Border, Mundka, Bahadurgarh Industrial Belt",
-                "policy_mandate": "Enforce commercial heavy-vehicle transit diversions and generator curbs in Bahadurgarh.",
                 "segments": [
                     ([76.84, 28.80], [76.84, 28.66]),
                     ([76.84, 28.66], [76.85, 28.52]),
@@ -204,7 +202,6 @@ AIRSHED_SPECS: dict[str, dict[str, Any]] = {
                 "corridor_name": "Gurugram–Faridabad Corridor (South)",
                 "agency": "Haryana SPCB / CAQM",
                 "key_landmarks": "NH-48, Sirhaul Toll, Kapashera, Badarpur Highway",
-                "policy_mandate": "Implement peak congestion pricing and construction dust suppression in NCR satellite hubs.",
                 "segments": [
                     ([76.88, 28.45], [77.08, 28.42]),
                     ([77.08, 28.42], [77.26, 28.42]),
@@ -217,7 +214,6 @@ AIRSHED_SPECS: dict[str, dict[str, Any]] = {
                 "corridor_name": "Noida–Ghaziabad–Yamuna Corridor (East)",
                 "agency": "UP Pollution Control Board (UPPCB)",
                 "key_landmarks": "Anand Vihar, Ghazipur, DND Flyway, Noida Expressway, Loni",
-                "policy_mandate": "Shut down non-compliant brick kilns and unsegregated municipal burning in Ghaziabad/Hapur.",
                 "segments": [
                     ([77.34, 28.48], [77.34, 28.62]),
                     ([77.34, 28.62], [77.32, 28.74]),
@@ -247,7 +243,6 @@ AIRSHED_SPECS: dict[str, dict[str, Any]] = {
                 "corridor_name": "Lahore–Amritsar Transboundary Airshed",
                 "agency": "Ministry of Environment / CPCB / Punjab PCB",
                 "key_landmarks": "Wagah–Attari Border, Kasur–Khemkaran, Ravi River Basin, Dera Baba Nanak",
-                "policy_mandate": "Transboundary airshed diplomatic framework for seasonal crop fire and coal brick kiln emissions.",
                 "segments": [
                     ([74.98, 32.32], [74.78, 32.02]),
                     ([74.78, 32.02], [74.58, 31.62]),
@@ -263,7 +258,6 @@ AIRSHED_SPECS: dict[str, dict[str, Any]] = {
                 "corridor_name": "Punjab–Haryana Inter-State Ingress",
                 "agency": "PPCB & HSPCB Joint Airshed Taskforce",
                 "key_landmarks": "Ghaggar River basin, Ambala corridor, Kaithal–Patiala border, Bathinda–Sirsa",
-                "policy_mandate": "Real-time crop burning detection and synchronized inter-state emergency GRAP mobilization.",
                 "segments": [
                     ([74.80, 29.85], [75.50, 29.95]),
                     ([75.50, 29.95], [76.25, 30.25]),
@@ -292,7 +286,6 @@ AIRSHED_SPECS: dict[str, dict[str, Any]] = {
                 "corridor_name": "Ganga Basin Transport (UP → Bihar)",
                 "agency": "Bihar SPCB / UPPCB / CPCB",
                 "key_landmarks": "Buxar Ganga Bridge, Mohania–Varanasi Highway, Chhapra border, Ballia",
-                "policy_mandate": "Ganga river basin-wide emissions quota under the National Clean Air Programme (NCAP).",
                 "segments": [
                     ([83.80, 25.20], [83.95, 25.55]),
                     ([83.95, 25.55], [84.20, 26.10]),
@@ -306,7 +299,6 @@ AIRSHED_SPECS: dict[str, dict[str, Any]] = {
                 "corridor_name": "Lower Gangetic Corridor (Bihar → West Bengal)",
                 "agency": "West Bengal PCB & Bihar SPCB",
                 "key_landmarks": "Farakka Barrage, Malda Gateway, Asansol–Dhanbad border",
-                "policy_mandate": "Coordinated industrial cluster control along Asansol–Durgapur industrial corridor.",
                 "segments": [
                     ([87.70, 24.50], [87.95, 25.10]),
                     ([87.95, 25.10], [88.20, 25.60]),
@@ -333,7 +325,6 @@ AIRSHED_SPECS: dict[str, dict[str, Any]] = {
                 "corridor_name": "Rihand Reservoir Thermal Corridor (MP → UP)",
                 "agency": "MPPCB & UPPCB Joint NGT Oversight",
                 "key_landmarks": "NTPC Vindhyachal, Singrauli Super Thermal, Rihand Dam, Sonbhadra",
-                "policy_mandate": "Mandate Flue Gas Desulfurization (FGD) and SCR/SNCR de-NOx systems on pit-head power units.",
                 "segments": [
                     ([82.60, 24.05], [82.85, 24.15]),
                     ([82.85, 24.15], [83.15, 24.25]),
@@ -346,7 +337,6 @@ AIRSHED_SPECS: dict[str, dict[str, Any]] = {
                 "corridor_name": "Korba–Mahanadi Industrial Drift (CG → Odisha)",
                 "agency": "Chhattisgarh Environment Board & Odisha SPCB",
                 "key_landmarks": "Korba Super Thermal, Hasdeo River Basin, Raigarh Coalfields, Jharsuguda",
-                "policy_mandate": "Joint ambient air monitoring and coal washery particulate limits along state borders.",
                 "segments": [
                     ([83.10, 21.90], [83.40, 22.30]),
                     ([83.40, 22.30], [83.70, 22.70]),
@@ -446,7 +436,6 @@ def calculate_transboundary_flux(
             "corridor_name": c["corridor_name"],
             "agency": c["agency"],
             "key_landmarks": c["key_landmarks"],
-            "policy_mandate": c["policy_mandate"],
             "inflow_tonnes_day": round(c_inflow, 1),
             "outflow_tonnes_day": round(c_outflow, 1),
             "net_flux_tonnes_day": round(c_inflow - c_outflow, 1),
@@ -502,20 +491,18 @@ def calculate_transboundary_flux(
     ]
 
     short_target = "Delhi's" if region_id == "delhi" else f"{region_name}'s"
-    headline = f"{external_pct:.0f}% of {short_target} NO₂ today arrived from outside the city." if region_id == "delhi" else f"{external_pct:.0f}% of {region_name}'s NO₂ today arrived from neighbouring jurisdictions."
+    headline = f"Rough estimate: about {external_pct:.0f}% of {short_target} NO₂ today arrived from outside the city." if region_id == "delhi" else f"Rough estimate: about {external_pct:.0f}% of {region_name}'s NO₂ today arrived from neighbouring states or countries."
 
-    legal_evidence_brief = (
-        f"OFFICIAL ATMOSPHERIC FLUX ASSESSMENT FOR CAQM, CPCB & APPELLATE COURTS\n"
-        f"-----------------------------------------------------------------------\n"
-        f"Airshed Conflict Zone: {region_name} (ID: {region_id})\n"
-        f"Primary Verdict: {external_pct}% of ambient column arrived from external upwind jurisdictions today.\n"
-        f"Gross External Inflow: {total_inflow:.1f} metric tonnes/day.\n"
-        f"Gross Downwind Export: {total_outflow:.1f} metric tonnes/day.\n"
-        f"Net Airshed Accumulation: {total_inflow - total_outflow:+.1f} tonnes/day.\n"
-        f"Active Airshed Mass: {ambient_mass:.1f} tonnes.\n"
-        f"Lead Contributing Corridor: {corridor_results[0]['corridor_name']} ({corridor_results[0]['inflow_tonnes_day']} t/d, {corridor_results[0]['share_of_external_pct']}% of external ingress).\n"
-        f"Statutory Mandate: {corridor_results[0]['policy_mandate']}\n"
-        f"Coupled Instruments: Sentinel-5P NRTI tropospheric NO2 + NOAA GFS 0.25° 10m velocity vectors."
+    lead = corridor_results[0]
+    estimate_note = (
+        f"Cross-border NO₂ estimate for {region_name}. Not an official document and not evidence for a court.\n\n"
+        f"Share from outside: about {external_pct:.0f}% (the method keeps this between 12% and 88%)\n"
+        f"Flowing in: {total_inflow:.1f} t/day, flowing out: {total_outflow:.1f} t/day\n"
+        f"Largest inflow: {lead['corridor_name']}, {lead['inflow_tonnes_day']} t/day\n\n"
+        "How it is made: Sentinel-5P satellite NO₂ on a 0.5° grid, multiplied by the GFS wind at 10 m along simplified borders, "
+        f"with an assumed NO₂ lifetime of {TAU_DAYTIME_HOURS:.0f} hours.\n"
+        "Limits: wind higher up is usually stronger than at 10 m, the satellite passes once a day, and no measurement has checked these numbers. "
+        "They cannot name a polluter."
     )
 
     return {
@@ -550,5 +537,5 @@ def calculate_transboundary_flux(
         },
         "vectors": arrow_vectors,
         "gateways": gateways,
-        "legal_evidence_brief": legal_evidence_brief,
+        "estimate_note": estimate_note,
     }

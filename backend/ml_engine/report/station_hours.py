@@ -22,6 +22,10 @@ PM25_LIMIT = 60  # ug/m3, India's 24-hour limit
 MIN_STATIONS = 5  # other stations needed for a typical Mumbai value of one hour
 MIN_SEASON_DAYS = 20
 WINDOW = 4  # hours
+FILL_H = 3  # longest gap that is estimated from the readings on both sides
+# Hours hidden on purpose at 27 stations: typical error (RMSE, ug/m3) in Nov-Dec 2026 by length of the gap; keeping the last reading gives 8.5, 10.6, 12.3.
+# A later reading alone is not enough: going back from it 2 h gives 12.0, the later reading itself 12.5.
+FILL_ERROR = {1: 6, 2: 7, 3: 8}
 
 
 def build(cache: Path = Path("cache/hindcast/mumbai")) -> None:
@@ -97,15 +101,33 @@ def day_mean(sensor_id: int, date: str, pollutant: str = "no2") -> float | None:
     return float(v.iloc[0]) if len(v) else None
 
 
-def trend(sensor_id: int, date: str, last: int = 14) -> dict:
-    """What one station measured: {"hours": 24 values of the day, Indian time, "days": [[date, average]] of the last days}; None = no reading."""
+def estimated_hours(sensor_id: int, date: str) -> list[dict]:
+    """Missing hours of a day on the line between the reading before and the reading after: [{"hour", "value", "error"}]."""
     ids, days, cubes = _store()
     if sensor_id not in ids or date not in days:
-        return {"hours": [], "days": []}
+        return []
+    around = [(datetime.fromisoformat(date) + timedelta(days=k)).date().isoformat() for k in (-1, 0, 1)]
+    blank = np.full(24, np.nan)
+    v = np.concatenate([cubes["no2"][ids.index(sensor_id), days.index(d)] if d in days else blank for d in around])
+    known, out = np.flatnonzero(np.isfinite(v)), []
+    for a, b in zip(known, known[1:]):
+        if 1 <= b - a - 1 <= FILL_H:
+            out += [{"hour": int(h - 24), "value": round(float(v[a] + (v[b] - v[a]) * (h - a) / (b - a))), "error": FILL_ERROR[int(b - a - 1)]}
+                    for h in range(a + 1, b) if 24 <= h < 48]
+    return out
+
+
+def trend(sensor_id: int, date: str, last: int = 14) -> dict:
+    """What one station measured: {"hours": 24 values of the day, Indian time, "days": [[date, average]] of the last days}; None = no reading.
+    "estimated" holds the short gaps, see ``estimated_hours``; they are never part of an average."""
+    ids, days, cubes = _store()
+    if sensor_id not in ids or date not in days:
+        return {"hours": [], "estimated": [], "days": []}
     hours = cubes["no2"][ids.index(sensor_id), days.index(date)]
     first = (datetime.fromisoformat(date) - timedelta(days=last - 1)).date().isoformat()
     recent = [(d, day_mean(sensor_id, d)) for d in days if first <= d <= date]
-    return {"hours": [None if np.isnan(h) else round(float(h)) for h in hours], "days": [[d, None if v is None else round(v)] for d, v in recent]}
+    return {"hours": [None if np.isnan(h) else round(float(h)) for h in hours], "estimated": estimated_hours(sensor_id, date),
+            "days": [[d, None if v is None else round(v)] for d, v in recent]}
 
 
 def readings_of(date: str, pollutant: str = "no2") -> list[dict]:

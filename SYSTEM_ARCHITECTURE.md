@@ -15,7 +15,7 @@
 1. **State & Central Pollution Control Boards (CPCB / SPCB):** Regulatory officers conducting industrial inspections, verifying Continuous Emission Monitoring Systems (CEMS), auditing National Ambient Air Quality Standards (NAAQS) compliance, and scheduling spot interventions.
 2. **Municipal Corporations & Urban Planners:** Environmental city engineers analyzing urban heat and emission corridors, assessing the spatial impacts of traffic management schemes, and evaluating industrial zoning buffers.
 3. **Environmental Scientists & Climate Researchers:** Atmospheric modelers comparing physics-based advection-diffusion formulations against machine learning downscalers and validating satellite tropospheric columns against in-situ sensor networks (CPCB/NAMP/OpenAQ).
-4. **Field Operation Teams & Drone Operators:** Tactical enforcement teams executing targeted aerial perimeter monitoring over high-emission industrial clusters and unmonitored brick kilns.
+4. **Field Operation Teams & Drone Operators:** Enforcement teams executing targeted aerial perimeter monitoring over high-emission industrial clusters and unmonitored brick kilns.
 5. **General Public & Community Advocates:** Citizens seeking localized, transparent air quality insights with explainable environmental drivers rather than opaque indices.
 
 ### 1.3 Major Capabilities
@@ -23,7 +23,7 @@
 - **Multi-Pollutant Geospatial Visualizations:** Unified multi-pollutant exploration supporting Nitrogen Dioxide ($\text{NO}_2$), Fine Particulate Matter ($\text{PM}_{2.5}$), Coarse Particulate Matter ($\text{PM}_{10}$), Sulfur Dioxide ($\text{SO}_2$), Ozone ($\text{O}_3$), and Carbon Monoxide ($\text{CO}$), respecting distinct physical measurement types (tropospheric vertical column density vs. surface concentration).
 - **Physical Plume Advection & Spatiotemporal Forecasting:** Physics engine solving the 2D Advection-Diffusion Equation with ERA5 wind vector fields, predicting short-term plume dispersion over 30- to 120-minute lead horizons. A ConvLSTM forecasts NO₂ 1–6 hours ahead at CPCB stations in Mumbai and Delhi from their live readings.
 - **Explainable AI (XAI) & Dynamic Attribution:** Game-theoretic SHAP (SHapley Additive exPlanations) tree explainers and perturbation-based recurrent explanations providing feature-level percentage drivers (road density, boundary layer height, temperature, industrial proximity) paired with entropy-grounded confidence scores.
-- **Interactive Policy "What-If" Simulator:** Digital twin counterfactual scenario simulator projecting local concentration changes under policy interventions (e.g., 30% traffic reduction, 50% industrial abatement, construction halts).
+- **Interactive Policy "What-If" Simulator:** Scenario simulator projecting local concentration changes under policy interventions (e.g., 30% traffic reduction, 50% industrial abatement, construction halts).
 - **Autonomous Multi-Agent Orchestration:** LangGraph-powered mission control coordinating 8 specialist agents (Analysis, XAI, Forecast, Simulator, Compliance, Drone, Report, Ensemble) that autonomously triage environmental hazards and synthesize PDF compliance briefs.
 - **Precision Drone Flight Inspection:** Automated geometric flight path synthesizer converting hazardous hotspot contours into waypoint navigation plans for aerial sensor validation.
 
@@ -279,9 +279,10 @@ AirQ Insight strictly decouples four distinct AI/ML subsystems:
 - **Implementation:** `backend/ml_engine/ensemble.py` & `backend/ml_engine/downscaling/`
 - **Objective:** Upsample ~3.9 km satellite columns to ~250 m grid resolution using land use, road density, meteorological proxies, and elevation.
 - **Model Blend:**
-  $$\hat{y}_{\text{ensemble}} = 0.50 \cdot \hat{y}_{\text{XGBoost}} + 0.30 \cdot \hat{y}_{\text{RandomForest}} + 0.20 \cdot \hat{y}_{\text{LightGBM}}$$
+  $$\hat{y}_{\text{ensemble}} = w_{xgb} \cdot \hat{y}_{\text{XGBoost}} + w_{rf} \cdot \hat{y}_{\text{RandomForest}} + w_{lgb} \cdot \hat{y}_{\text{LightGBM}}$$
+  The map is the kriged satellite column plus 15% of the fine detail of this blend (`detail_weight` in `config.py`).
 - **Leakage Prevention:** Validation splits are strictly isolated using `temporal_split` (chronological boundaries: train on past dates, validate on future dates) and `spatial_split` (spatial block k-fold grouping contiguous coordinate clusters).
-- **Ensemble Calibration:** Model blend weights were calibrated via grid search across the convex simplex ($w_{xgb} + w_{rf} + w_{lgb} = 1.0$) on hold-out validation sets.
+- **Ensemble Calibration:** The weights are not fixed. Each model run learns them on separate days ($w_{xgb} + w_{rf} + w_{lgb} = 1.0$).
 - **Model Disagreement & Confidence:**
   $$\text{Disagreement} = \sigma\left(\hat{y}_{\text{XGB}}, \hat{y}_{\text{RF}}, \hat{y}_{\text{LGBM}}\right)$$
   $$\text{Confidence} = 1.0 - \min\left(1.0, \frac{\text{Disagreement}}{\mu_{\text{pred}} + \epsilon}\right)$$
@@ -448,7 +449,7 @@ cd frontend && npm run build
 ## 13. Architecture Decisions & Known Limitations
 
 1. **Decoupling of Subsystems:** The downscaler ensemble, physics transport solver, and station-level tabular estimators are deliberately kept in distinct modules to prevent cross-contamination of physical column units with surface mass units.
-2. **Hold-Out Ensemble Weights:** Ensemble weights ($0.50$ XGBoost, $0.30$ RF, $0.20$ LightGBM) are determined via validation grid search rather than ad-hoc heuristics.
+2. **Hold-Out Ensemble Weights:** Each model run learns its ensemble weights on separate days instead of using fixed values.
 3. **Absence of Real-Time Ground Sensor Telemetry in Offline Mode:** In environments without active CPCB API tokens, the platform operates in local reanalysis mode using historical CAMS and Sentinel-5P collections.
 
 ---

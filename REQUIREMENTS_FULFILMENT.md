@@ -2,7 +2,7 @@
 
 *Version: 2.1.0*  
 *Audit Date: 2026-10-13*  
-*Audit Status: Verified against Repository Code, 335 Automated Tests & Production Builds*  
+*Audit Status: Verified against Repository Code, 1064 Automated Tests & Production Builds*  
 *Companion Document: [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md)*
 
 ---
@@ -227,7 +227,7 @@ This plain-English guide explains AirQ Insight's core capabilities for environme
 #### `FR-011`: Satellite Downscaling Ensemble
 - **Requirement:** Downscale satellite rasters using a machine learning ensemble with mass conservation.
 - **Status:** **Fulfilled**
-- **One-line explanation:** Ensemble blending XGBoost (0.50), RF (0.30), and LightGBM (0.20) with iterative backprojection conservation.
+- **One-line explanation:** Ensemble blending XGBoost, RF and LightGBM, with weights learned on separate days and iterative backprojection conservation.
 - **Detailed explanation:** `EnsembleDownscaler` blends gradient boosted trees and bagged forests to downscale 3.9 km satellite rasters to 250 m, executing iterative backprojection to conserve total atmospheric column mass.
 - **Technical implementation:** `backend/ml_engine/ensemble.py`, `backend/ml_engine/pipeline.py`
 - **Evidence:** `backend/tests/test_ensemble_xai_simulator.py::test_ensemble_downscaler_prediction` passing.
@@ -402,7 +402,7 @@ This plain-English guide explains AirQ Insight's core capabilities for environme
 
 #### `NFR-007`: Test Suite Coverage & Regression Prevention
 - **Status:** **Fulfilled**
-- **Evidence:** 335 total automated backend tests passing (183 in `backend/tests`, 152 in `ml_engine/tests`).
+- **Evidence:** 1064 automated backend tests passing (in `backend/tests` and `backend/ml_engine`).
 - **Verification:** `uv run pytest tests/ ml_engine/tests ml_engine/forecasting/tests -q` exited with 0.
 
 #### `NFR-008`: Modular Code Extensibility

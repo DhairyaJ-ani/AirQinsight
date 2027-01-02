@@ -55,6 +55,12 @@ def _city_forecast(city: str, pollutant: str = "no2") -> dict:
         return result
 
 
+def live_stations(pollutant: str = "no2") -> tuple[str, pd.DataFrame]:
+    """(time of the latest reading, the Mumbai stations that report now: sensor_id, name, lat, lon, value, recent)"""
+    result = _city_forecast("mumbai", pollutant)
+    return result["latest_reading"], pd.DataFrame(result["stations"])
+
+
 def covered_city(lat: float, lon: float) -> str | None:
     """The city with live station forecasts that contains the point."""
     return next((c for c, (w, s, e, n) in CITY_BBOX.items() if w <= lon <= e and s <= lat <= n), None)

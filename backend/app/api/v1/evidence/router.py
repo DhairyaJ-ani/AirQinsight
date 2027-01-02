@@ -1,19 +1,22 @@
 """Everything needed to check the NO2 map from outside: scores, station pairs, and a map file with its error."""
 
+import datetime as dt
 import io
 import re
-from typing import Literal
+from typing import Annotated, Literal
 
 import numpy as np
 import rasterio
 import xarray as xr
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, HTTPException, Query, Response
+from pydantic import AfterValidator
 
-from app.services import map_picture, research_service, upload_data
+from app.services import drive_sections, map_picture, research_service, upload_data
 from ml_engine.report import accuracy, station_hours
 from ml_engine.service import _files_run_dir
 
 router = APIRouter()
+DriveDate = Annotated[str, Query(pattern="^[0-9]{4}-[0-9]{2}-[0-9]{2}$"), AfterValidator(lambda d: dt.date.fromisoformat(d).isoformat())]
 CITE = ("AirQ Insight ground-level NO2 map for Mumbai. Contains modified Copernicus Sentinel data (Sentinel-5P) and "
         "ERA5-Land; calibrated with CPCB readings through OpenAQ. See DATASET_CARD.md.")
 
@@ -31,6 +34,21 @@ def get_stations() -> list[dict]:
 @router.get("/readings", summary="What every Mumbai station measured on one day (24-hour average, ug/m3)", tags=["evidence"])
 def get_readings(date: str, pollutant: Literal["no2", "pm25"] = "no2") -> list[dict]:
     return station_hours.readings_of(date, pollutant)
+
+
+@router.get("/drive", summary="Road sections of our mobile unit's drive on one day, uncalibrated unless marked otherwise", tags=["evidence"])
+def get_drive(date: DriveDate) -> list[dict]:
+    return drive_sections.sections_of(date)
+
+
+@router.get("/drive/check", summary="A drive of our mobile unit against our map of that day", tags=["evidence"])
+def get_drive_check(date: DriveDate) -> dict:
+    return drive_sections.cross_check(date)
+
+
+@router.get("/drive/days", summary="The days on which our mobile unit drove", tags=["evidence"])
+def get_drive_days() -> list[str]:
+    return drive_sections.days()
 
 
 @router.get("/csv", summary="Every station day: CPCB value, map value, error, sources and model run", tags=["evidence"])

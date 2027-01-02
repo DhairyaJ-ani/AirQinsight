@@ -133,7 +133,7 @@ flowchart TB
 - **Entropy-Scaled Confidence:** Scales attribution certainty using prediction ensemble variance and local measurement density.
 - **Scientific Abstention Rule:** For secondary photochemical pollutants without precursor inventories (such as Ozone $O_3$), the engine explicitly abstains from attributing localized legal liability to prevent ungrounded enforcement actions.
 
-### 2.4 Autonomous Multi-Agent Swarm (LangGraph)
+### 2.4 Specialist Agents (LangGraph)
 Coordinates 8 specialist nodes in a cyclic directed graph:
 1. **Mission Controller (MC):** Dispatches user intent and aggregates responses.
 2. **Analysis Specialist:** Evaluates spatial distributions and identifies hotspot clusters.

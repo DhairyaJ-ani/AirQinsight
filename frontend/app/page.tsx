@@ -65,6 +65,7 @@ export default function HomePage() {
     cloudFilled: false,
     windVectors: false,
     pois: false,
+    drive: false,
   });
 
   // Selected pollutant state ('no2' | 'pm25' | 'pm10' | 'so2' | 'o3' | 'co')
@@ -164,7 +165,7 @@ export default function HomePage() {
 
   // Handle toggling of individual map layers
   const handleToggleLayer = (
-    layerKey: 'downscaled' | 'rawCoarse' | 'cloudFilled' | 'windVectors' | 'pois'
+    layerKey: 'downscaled' | 'rawCoarse' | 'cloudFilled' | 'windVectors' | 'pois' | 'drive'
   ) => {
     setActiveLayers((prev) => ({
       ...prev,

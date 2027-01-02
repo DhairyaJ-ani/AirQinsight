@@ -137,14 +137,34 @@ def _top(d, query: str, title: str) -> str:
     return title + "\n" + "\n".join(f"{i}. {name.split(',')[0]} ({name.rsplit(' - ')[-1]}): {v:.0f} µg/m³" for i, (name, v) in enumerate(g.items(), 1))
 
 
+def _span(m: re.Match, number: int, year: int) -> tuple[str, str]:
+    """First and last day of the month or the week of it that ``_MONTH`` found."""
+    days = monthrange(year, number)[1]
+    start = {"first": 1, "second": 8, "third": 15, "last": days - 6}.get((m["which"] or "").lower())
+    return str(date(year, number, start or 1)), str(date(year, number, start + 6 if start else days))
+
+
+def _number(m: re.Match) -> int:
+    return next(i for i, name in enumerate(_MONTHS, 1) if name.startswith(m["m"][:3].lower()))
+
+
+def _asked(text: str, latest: str) -> tuple[str, list[tuple[str, str]]]:
+    """(name, spans) of the months, or else the years, that a question names; ("", []) without one."""
+    found, years = [m for m in _MONTH.finditer(text) if m["y"] or _number(m) >= 11], re.findall(r"\b20\d\d\b", text)
+    if found:
+        return ", ".join(m[0].strip() for m in found), [_span(m, _number(m), int(m["y"] or (years or [latest[:4]])[-1])) for m in found]
+    return ", ".join(years), [(f"{y}-01-01", f"{y}-12-31") for y in years]
+
+
 def period(query: str, names: list[str], language: str, pollutant: str = "no2", day: str | None = None, often: bool = False) -> str | None:
     """A day, a month, a week of it, or the worst day: what the stations measured then, and which ones measured most.
     ``often``: the question asks on how many days the limit was exceeded."""
     t, text = _text(language), indic.to_english(query)
     found, rank = list(_MONTH.finditer(text)), bool(_RANK.search(text) or _RANK.search(query)) and not _NOW.search(query)
-    if len(found) > 1 or not (day or found or _WORST.search(text) or ((rank or often) and pollutant != "no2")):
+    year_only = re.search(r"\b20\d\d\b", text) if rank and not found and not day else None
+    if len(found) > 1 or not (day or found or year_only or _WORST.search(text) or ((rank or often) and pollutant != "no2")):
         return None  # two months are compared elsewhere
-    number = next(i for i, name in enumerate(_MONTHS, 1) if name.startswith(found[0]["m"][:3].lower())) if found else 0
+    number = _number(found[0]) if found else 0
     if found and not found[0]["y"] and number < 11:
         return None  # "may I ..."
     if pollutant not in ("no2", "pm25"):
@@ -154,14 +174,12 @@ def period(query: str, names: list[str], language: str, pollutant: str = "no2", 
     if day:
         first = last = day
     elif found:
-        m = found[0]
-        year = int(m["y"] or last[:4])
-        days = monthrange(year, number)[1]
-        start = {"first": 1, "second": 8, "third": 15, "last": days - 6}.get((m["which"] or "").lower())
-        first, last = str(date(year, number, start or 1)), str(date(year, number, start + 6 if start else days))
+        first, last = _span(found[0], number, int(found[0]["y"] or last[:4]))
+    elif year_only:
+        first, last = f"{year_only[0]}-01-01", f"{year_only[0]}-12-31"
     d = everything[everything["date"].between(first, last)]
     if d.empty:
-        return t["no_readings"].format(p=NAMES[pollutant], day=day, first=everything["date"].min(), last=everything["date"].max()) if day else t["no_month"].format(month=found[0][0].strip())
+        return t["no_readings"].format(p=NAMES[pollutant], day=day, first=everything["date"].min(), last=everything["date"].max()) if day else t["no_month"].format(month=found[0][0].strip() if found else year_only[0])
     d, place, note = _at(d, names, t)
     top_list = _top(d, query, t["ranked"] if not day else "\n") if place == "Mumbai" and (rank or day) else ""
     daily, top, over = d.groupby("date")["value"].mean(), d.loc[d["value"].idxmax()], int((d["value"] > limit).sum())
@@ -220,20 +238,26 @@ def two_pollutants(query: str, language: str) -> str | None:
         and re.search(r"\b(?:differen\w*|diffren\w*|worse|vs|versus|compare\w*|or)\b|फर्क|फ़र्क|अंतर|फरक", query, re.IGNORECASE) else None
 
 
-def verdict(names: list[str], language: str, pollutant: str = "no2") -> str:
-    """Which of several neighbourhoods the stations measured more in, in the latest season that all of them have."""
+def verdict(names: list[str], language: str, pollutant: str = "no2", query: str = "") -> str:
+    """Which of several neighbourhoods the stations measured more in: in the months or years the question names, else in the latest season that all of them have."""
     from ml_engine.report import accuracy
 
     t, means = _text(language), {}
     if pollutant not in ("no2", "pm25"):
         return t["no_history"].format(p=NAMES.get(pollutant, pollutant.upper()))
     readings = _readings(pollutant)
+    when, spans = _asked(indic.to_english(query), readings["date"].max())
+    if spans:
+        readings = readings[[any(a <= d <= b for a, b in spans) for d in readings["date"]]]
+        if readings.empty:
+            return t["no_month"].format(month=when)
     for name in names:
-        d = readings[readings["sensor_id"].isin({s["sensor_id"] for s in places.stations(name)})]
-        for year, rows in d.groupby(d["date"].str[:4]):
-            stations = [g["value"].mean() for _, g in rows.groupby("sensor_id") if len(g) >= accuracy.MIN_DAYS]
-            if stations:
-                means.setdefault(f"Nov-Dec {year}", {})[name] = sum(stations) / len(stations)
+        near = places.stations(name)  # nearest first: a mean with a second station further away can turn the result around
+        d = readings[readings["sensor_id"].isin({s["sensor_id"] for s in near})]
+        for year, rows in d.groupby(d["date"].str[:4]) if not spans else [("", d)]:
+            by = {i: g["value"].mean() for i, g in rows.groupby("sensor_id") if len(g) >= accuracy.MIN_DAYS}
+            if station := next((s for s in near if s["sensor_id"] in by), None):
+                means.setdefault(f"Nov-Dec {year}" if year else when, {})[name] = by[station["sensor_id"]]
     shared = [s for s in sorted(means) if len(means[s]) == len(names)]
     if not shared:
         return t["cannot"]

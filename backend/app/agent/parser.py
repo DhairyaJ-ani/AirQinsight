@@ -437,6 +437,7 @@ _WHY = re.compile(r"^\W*(?:(?:but|and|ok|so)\W+)*(?:why|how come|क्यों
 _COMPARE = re.compile(r"\b(?:compare\w*|versus|vs|than|better|worse|cleaner|dirtier)\b", re.IGNORECASE)
 _LIMIT_ASKED = re.compile(r"\b(?:above|over|exceed\w*|cross\w*|breach\w*|limits?)\b", re.IGNORECASE)
 _NOW = re.compile(r"\b(?:today|right now|currently|at the moment|at present|now)\b|अभी|इस समय|आत्ता|सध्या", re.IGNORECASE)
+_NOW_HERE = re.compile(_NOW.pattern + r"|\blive\b|आज", re.IGNORECASE)
 _ORDER = re.compile(r"\b(?:make|give|create|generate|prepare|download|build|need|want|get|print)\b", re.IGNORECASE)
 _DRONE_NEEDED = re.compile(r"\b(?:need\w*|requir\w*|should|where|deploy\w*|recon|survey|send|bhej\w*|uda\w*|chahiye|when)\b|कहाँ|ज़रूरत|जरूरत|गरज", re.IGNORECASE)
 NO_LIVE_NOW = {"en": "I have no live CPCB readings right now. For a stored day, ask *\"Mumbai on 23 Nov 2025\"*.",
@@ -537,6 +538,26 @@ _GRAP = re.compile(r"\bgrap\b|graded response|ग्रैप|ग्रॅप", 
 _MADE = re.compile(r"^(?!.*\bhow (?:high|low|much|many|bad|good|dirty|clean)\b).*\b(?:how|explain|kaise|what way)\b.{0,50}(?:\b(?:satellites?|downscal\w*|street.level|ground.level|250 ?m)\b.{0,50})?\b(?:map (?:is |was )?(?:made|built|created|calculated|work\w*)|maps (?:are )?(?:made|built|work)|from (?:a |the )?satellites?|downscal\w*)", re.IGNORECASE)
 
 
+_UNIT = re.compile(r"\b(?:mobile|own) (?:sensors?|unit|rig)\b|\bsensor (?:unit|drives?|survey|rig)\b|\b(?:drive|road) survey\b|\bsensors? on (?:a |the )?(?:bus\w*|cars?|vehicles?)\b"
+                   r"|मोबाइल सेंसर|मोबाईल सेन्सर|सेंसर ड्राइव|सेन्सर ड्राइव्ह", re.IGNORECASE)
+_NO_LIST = re.compile(r"\b(?:which|what|list|name|how many)\b.{0,20}\b(?:schools?|hospitals?|colleges?|anganwadis?)\b|(?:कौन|किन|किती|कितने|कोणत्या|कोणती).{0,15}(?:स्कूल|शाळा|अस्पताल|रुग्णालय)", re.IGNORECASE)
+_DID_BAN = re.compile(r"\b(?:did|has|have)\b.{0,40}\b(?:ban\w*|restrict\w*|odd.even|lockdown)\b.{0,80}\b(?:reduc\w*|lower\w*|help\w*|work\w*|improv\w*|cut|chang\w*)", re.IGNORECASE)
+_WHICH_CAUSE = re.compile(r"\bwhich (?:one )?of (?:those|these|the)\b.{0,20}\b(?:causes?|sources?|sites?|places?)\b.{0,20}\b(?:likel\w*|probabl\w*|main|biggest|strongest)|\bmost (?:likely|probable) (?:cause|source|site)\b", re.IGNORECASE)
+NOT_STORED = {
+    "schools": {
+        "en": "**I have no list of schools or hospitals**, so I cannot say which ones are exposed. What the stations and the satellite show near a place is below; a school close to it breathes similar air, but traffic at its gate can make a big difference.",
+        "hi": "**मेरे पास स्कूलों या अस्पतालों की सूची नहीं है**, इसलिए मैं नहीं बता सकता कि कौन से प्रभावित हैं। किसी जगह के पास स्टेशन और उपग्रह जो दिखाते हैं, वह नीचे है।",
+        "mr": "**माझ्याकडे शाळा किंवा रुग्णालयांची यादी नाही**, म्हणून कोणत्या प्रभावित आहेत ते सांगू शकत नाही. एखाद्या ठिकाणाजवळ स्टेशन आणि उपग्रह काय दाखवतात ते खाली आहे.",
+    },
+    "ban": {
+        "en": "**I cannot confirm that.** I have no record of such a ban, and my readings cover only November and December of 2025 and 2026, so I cannot compare before and after it. Weather alone also changes NO₂ from month to month.\n\n"
+              "I can estimate what a cut in traffic would change on a stored day: *\"What if traffic is cut by 20% in Mumbai on 23 Nov 2025?\"*",
+        "hi": "**मैं इसकी पुष्टि नहीं कर सकता।** मेरे पास ऐसे प्रतिबंध का कोई रिकॉर्ड नहीं है, और मेरी रीडिंग केवल 2025 और 2026 के नवंबर-दिसंबर की हैं, इसलिए पहले और बाद की तुलना नहीं हो सकती।",
+        "mr": "**मी याची खात्री देऊ शकत नाही.** माझ्याकडे अशा बंदीची नोंद नाही, आणि माझी रीडिंग फक्त 2025 आणि 2026 च्या नोव्हेंबर-डिसेंबरची आहेत, म्हणून आधी आणि नंतरची तुलना करता येत नाही.",
+    },
+}
+
+
 def _checked(query: str, parsed: dict[str, Any], named: list[str], state: AgentState) -> tuple[str, str] | None:
     """(intent, answer) for what the default analysis of a day would answer wrongly: see ``checks``."""
     from app.agent.specialists import _percent_per_sector
@@ -549,6 +570,10 @@ def _checked(query: str, parsed: dict[str, Any], named: list[str], state: AgentS
     asked = _without_details(query)
     if _GRAP.search(query) and not (drone or case):
         return "knowledge", _faq("faq:grap", parsed)
+    if _UNIT.search(query) and not drone:
+        return "knowledge", _faq("faq:unit", parsed)
+    if _DID_BAN.search(query) and not what_if:
+        return "knowledge", NOT_STORED["ban"][language]
     if _MADE.search(query) and not (city or day or case):
         return "knowledge", _faq("faq:method", parsed)
     no_air = not (_AIR.search(query) or _HEALTH.search(query) or _SAME_TASK.match(asked))
@@ -568,6 +593,8 @@ def _checked(query: str, parsed: dict[str, Any], named: list[str], state: AgentS
         return None
     if not named and not _HEALTH.search(query) and (unknown := _NOT_KNOWN.search(query)):
         return "knowledge", UNKNOWN_PLACE[language].format(place=unknown[0].title(), known=", ".join(places.PLACES))
+    if _NO_LIST.search(query) and not (drone or case):
+        return "knowledge", "\n\n".join([NOT_STORED["schools"][language], places.answer(named, language) if named else _faq("faq:exposed", parsed)])
     compared, often = len(named) == 2 and bool(_COMPARE.search(query)), bool(_HOW_OFTEN.search(query))
 
     def each(answer, *more) -> str | None:
@@ -575,6 +602,10 @@ def _checked(query: str, parsed: dict[str, Any], named: list[str], state: AgentS
         return "\n\n".join(dict.fromkeys(a for n in named or [None] if (a := answer(query, [n] if n else [], language, pollutant, *more)))) or None
 
     plain = not (drone or case or what_if or _FILES.search(query) or parsed["intent"] in ("forecast", "report"))
+    if named and plain and not often and day in (None, _today()) and _NOW_HERE.search(query) and pollutant in checks.LIMITS:
+        named_gas = pollutant != "no2" or re.search(r"\bno[2₂]\b|nitrogen|नाइट्रोजन|नायट्रोजन", query, re.IGNORECASE)
+        live = places.now(named, [pollutant] if named_gas else ["no2", "pm25"], language) or NO_LIVE_NOW[language]
+        return "knowledge", f"{live}\n\n{_faq('faq:personal', parsed)}" if _HEALTH.search(query) else live
     if plain and day and day < _today() and pollutant == "pm25" and len(_all_dates(query)) < 2 and (found := each(checks.period, day)):
         return "knowledge", found
     if day and day < _today() and parsed["intent"] != "forecast" and len(_all_dates(query)) < 2 and not _HOW_OFTEN.search(query) and (found := checks.missing_day(day, language)):
@@ -588,7 +619,7 @@ def _checked(query: str, parsed: dict[str, Any], named: list[str], state: AgentS
         return "knowledge", found
     pair = named if len(named) == 2 else state["last_places"] if not named and re.search(r"\b(?:two|both|which (?:one|of|is)|them)\b", query, re.IGNORECASE) else []
     if len(pair) == 2 and _COMPARE.search(query):
-        return "knowledge", checks.verdict(pair, language, pollutant) + (f"\n\n{places.answer(pair, language)}" if pollutant == "no2" else "")  # the rest is about NO2
+        return "knowledge", checks.verdict(pair, language, pollutant, query) + (f"\n\n{places.answer(pair, language)}" if pollutant == "no2" else "")  # the rest is about NO2
     if named and _HEALTH.search(query):
         return "knowledge", f"{_faq('faq:personal', parsed)}\n\n{places.answer(named, language)}"
     if named and _WHY_THERE.search(query) and not audience.asks_for_research(query, state.get("audience")):
@@ -637,7 +668,7 @@ async def parse_intent(state: AgentState) -> AgentState:
     if audience.wants_report(query) and parsed["intent"] in ("general_question", "analysis", "help"):
         parsed["intent"] = "report"
     drone = asks_for_drone(query)
-    if asks_where_first(query, parsed, named, state):
+    if asks_where_first(query, parsed, named, state) or (_WHICH_CAUSE.search(query) and state.get("intent") == "report" and state.get("location") in places.PLACES and not named):
         return _case(state, query, parsed, named)
     if checked := await asyncio.to_thread(_checked, query, parsed, named, state):
         intent, text = checked
@@ -698,7 +729,7 @@ async def parse_intent(state: AgentState) -> AgentState:
         elif label in ("analysis", "hotspot", "forecast", "downscale") or (label is None and _AIR.search(query)):  # the maps are older than now, the stations are not
             city = "Delhi" if parsed.get("location") == "Delhi" else "Mumbai" if in_mumbai else parsed["location"]
             live = await asyncio.to_thread(answer_text, "{no2_now}{pm25_now}", parsed["language"], city)
-            parsed["intent"], answer = "knowledge", live or NO_LIVE_NOW[parsed["language"]]
+            parsed["intent"], answer = "knowledge", live or (await asyncio.to_thread(places.city_now, parsed["language"]) if in_mumbai else None) or NO_LIVE_NOW[parsed["language"]]
     elif parsed["intent"] == "report" and _ORDER.search(query):
         pass  # "make a report" asks for one, not how reports are made
     elif named and _LASTING.search(query) and "observation_date" not in parsed and parsed["intent"] not in ("report", "forecast"):

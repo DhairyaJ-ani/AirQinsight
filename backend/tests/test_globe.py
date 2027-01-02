@@ -68,7 +68,8 @@ async def test_transboundary_flux_endpoint(auth_client):
     assert "Delhi's NO₂ today arrived from outside the city" in data["delhi_summary"]["headline"]
     assert "vectors" in data and len(data["vectors"]) >= 4
     assert "gateways" in data and len(data["gateways"]) >= 3
-    assert "legal_evidence_brief" in data
+    assert "Not an official document" in data["estimate_note"]
+    assert not any(word in response.text for word in ("OFFICIAL", "APPELLATE", "Statutory", "policy_mandate"))
 
 
 @pytest.mark.asyncio

@@ -203,7 +203,7 @@ async def analysis_agent(state: AgentState) -> AgentState:
         sources = h.get("sources", [])
         source_text = ", ".join(sources) if sources else "background"
         hotspot_explanations.append(
-            f"Hotspot #{h.get('rank', '?')} near **{h.get('near', '?')}**: "
+            f"High value {h.get('rank', '?')} on the map (not a proven hotspot), near **{h.get('near', '?')}**: "
             f"{h.get('value', 0):.0f} {units} ({h.get('band', 'unknown')} band). Sources: {source_text}."
         )
 

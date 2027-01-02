@@ -1,6 +1,6 @@
 # 🌍 AirQ Insight: Satellite-Based Air Quality Downscaling & Environmental Decision Support
 
-[![Tests](https://img.shields.io/badge/Tests-911%20Passed-brightgreen.svg)](SAMPLE_DATA_AND_TEST_CASES.md)
+[![Tests](https://img.shields.io/badge/Tests-1064%20Passed-brightgreen.svg)](SAMPLE_DATA_AND_TEST_CASES.md)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688.svg?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
 [![Next.js](https://img.shields.io/badge/Next.js-16.3-black.svg?logo=next.js&logoColor=white)](https://nextjs.org)
 [![React](https://img.shields.io/badge/React-19.0-61DAFB.svg?logo=react&logoColor=black)](https://react.dev)
@@ -25,7 +25,7 @@
   - [Backend Setup (FastAPI)](#backend-setup-fastapi)
   - [Frontend Setup (Next.js)](#frontend-setup-nextjs)
 - [6. Sample Data Catalog](#6-sample-data-catalog)
-- [7. Automated Testing Suite (978 Tests)](#7-automated-testing-suite-978-tests)
+- [7. Automated Testing Suite (1064 Tests)](#7-automated-testing-suite-1064-tests)
 - [8. API Reference](#8-api-reference)
 - [9. Regulatory & Scientific Grounding](#9-regulatory--scientific-grounding)
 - [10. Companion Documentation](#10-companion-documentation)
@@ -70,7 +70,7 @@ Satellite-borne spectrometers like **Sentinel-5P (TROPOMI)** provide daily globa
 │  3.9 km → 250 m      │  2D Advection-Diff   │  Game-theoretic drivers       │
 │  Mass conservation   │  ERA5 wind coupling  │  Entropy-scaled confidence    │
 ├──────────────────────┼──────────────────────┼───────────────────────────────┤
-│ 🧪 Multi-Pollutant   │ 🎮 What-If Simulator │ 🤖 Autonomous Swarm           │
+│ 🧪 Multi-Pollutant   │ 🎮 What-If Simulator │ 🤖 Specialist Agents          │
 │  NO₂, PM2.5, PM10,   │  Traffic/Industry    │  8 LangGraph specialist       │
 │  SO₂, O₃, CO         │  Counterfactuals     │  agents with mission cards    │
 ├──────────────────────┼──────────────────────┼───────────────────────────────┤
@@ -84,9 +84,9 @@ Satellite-borne spectrometers like **Sentinel-5P (TROPOMI)** provide daily globa
 - **Unified Multi-Pollutant Framework:** Complete support for 6 key pollutants ($\text{NO}_2$, $\text{PM}_{2.5}$, $\text{PM}_{10}$, $\text{SO}_2$, $\text{O}_3$, $\text{CO}$) while maintaining strict scientific separation between satellite column densities and breathing-level mass concentrations.
 - **Physical Plume Advection & Spatiotemporal Forecasting:** Physics engine solving the 2D Advection-Diffusion Equation with wind fields, predicting short-term plume dispersion over 30- to 120-minute lead horizons. An XGBoost + LightGBM ensemble forecasts NO₂ and PM2.5 up to 24 hours ahead at CPCB stations in Mumbai and Delhi from their live readings, with a ConvLSTM (NO₂, 6 hours) as backup. Plume Flow shows it as a live map, next to the live readings of PM10, SO₂, CO and O₃. Places within 2 km of a CPCB station are checked there; drones are planned only for the rest.
 - **Explainable AI (XAI) & Dynamic Attribution:** Employs SHAP TreeExplainers to decompose observed concentrations into feature-level drivers (road traffic density, boundary layer height, industrial proximity, wind stagnation) accompanied by entropy-grounded confidence scores.
-- **Interactive Policy "What-If" Counterfactual Simulator:** Digital twin workbench allowing municipal authorities to simulate hypothetical interventions (e.g., 30% odd-even traffic reduction, 50% industrial stack abatement, construction bans) and project local concentration decreases.
+- **Interactive Policy "What-If" Counterfactual Simulator:** Lets municipal authorities try out possible measures (e.g., 30% odd-even traffic reduction, 50% industrial stack abatement, construction bans) and project local concentration decreases.
 - **Autonomous Multi-Agent Taskforce (LangGraph):** Orchestrates 8 specialist agents (Analysis, XAI, Forecast, Simulator, Compliance, Drone, Report, and Ensemble) that autonomously triage environmental hazards and synthesize PDF compliance briefs.
-- **Precision Drone Flight Inspection:** Generates wind-compensated polygon-perimeter and crosshatch flight waypoints for tactical unmanned aerial vehicle (UAV) spot inspections.
+- **Precision Drone Flight Inspection:** Generates wind-compensated polygon-perimeter and crosshatch flight waypoints for drone inspections; the drone page is a simulation, nothing flies.
 - **3D Atmospheric Globe:** WebGL/Three.js-powered interactive globe visualizing transboundary atmospheric transport and global column densities.
 
 ---
@@ -202,7 +202,7 @@ AirQinsight/
 ├── ARCHITECTURE.md                # System architectural blueprint & subsystem portal
 ├── SYSTEM_ARCHITECTURE.md         # Comprehensive technical architecture specification (470+ lines)
 ├── REQUIREMENTS_FULFILMENT.md     # Requirements traceability matrix (46/54 verified)
-├── SAMPLE_DATA_AND_TEST_CASES.md  # Detailed catalog of sample datasets and 978 tests
+├── SAMPLE_DATA_AND_TEST_CASES.md  # Detailed catalog of sample datasets and 1064 tests
 │
 ├── backend/                       # Python FastAPI Backend & ML Engine
 │   ├── pyproject.toml             # Python build configuration and dependencies (uv)
@@ -214,21 +214,24 @@ AirQinsight/
 │   │   └── services/              # Business logic services (geospatial, report, auth...)
 │   ├── ml_engine/                 # AI/ML & Scientific Computing Engine
 │   │   ├── downscaling.py         # Multi-model spatial downscaler & backprojection
+│   │   ├── mobile/                # Checks a drive of the mobile unit and calibrates it beside a CPCB station
 │   │   ├── dispersion.py          # 2D Advection-Diffusion physics solver
 │   │   ├── forecasting/           # Physics forecaster (map), XGBoost + LightGBM and ConvLSTM (CPCB stations)
 │   │   ├── xai/                   # SHAP TreeExplainer, attribution & confidence scaling
 │   │   ├── simulator.py           # Counterfactual policy abatement engine
 │   │   ├── drone/                 # Autonomous UAV flight path planning
 │   │   ├── compliance.py          # CPCB NAAQS regulatory compliance auditor
-│   │   └── agent/                 # LangGraph multi-agent environmental swarm
+│   │   └── agent/                 # LangGraph specialist agents
 │   ├── data/                      # Georeferenced sample rasters & ground station CSVs
 │   │   ├── test_data/             # 111 daily real Sentinel-5P NO2 GeoTIFFs (Nov-Dec 2025; 2026/: 1 Nov-20 Dec 2026)
 │   │   ├── sentinel_test_samples/ # 8 weekly Sentinel-5P GeoTIFF samples for CI
 │   │   ├── sample_inputs/         # 14-day sample input pipeline batch
-│   │   ├── pollutant_samples/     # 305 daily GeoTIFFs (PM2.5, PM10, SO2, O3, CO)
+│   │   ├── pollutant_samples/     # 555 daily GeoTIFFs (PM2.5, PM10, SO2, O3, CO)
 │   │   ├── cpcb_stations.csv      # 550+ CPCB CAAQMS station coordinates across India
 │   │   └── cpcb_mumbai.csv        # Mumbai in-situ ground monitoring observations
-│   └── tests/                     # Comprehensive test suite (978 automated pytest tests)
+│   └── tests/                     # Comprehensive test suite (1064 automated pytest tests)
+│
+├── edge/                          # Mobile air-quality unit: Raspberry Pi logger, wiring and first drive survey
 │
 └── frontend/                      # Next.js 16 (React 19) Geospatial Web Application
     ├── package.json               # Frontend dependencies & scripts
@@ -365,9 +368,9 @@ AirQ Insight comes pre-packaged with genuine, verified satellite and atmospheric
 
 ---
 
-## 7. Automated Testing Suite (978 Tests)
+## 7. Automated Testing Suite (1064 Tests)
 
-The backend features an automated test suite containing **978 tests** that run in about two minutes.
+The backend features an automated test suite containing **1064 tests** that run in about two minutes.
 
 ### Running All Tests
 
@@ -439,6 +442,7 @@ three copies shut down during a run, and in another run stopped by force, no req
 | `GET` | `/api/v1/evidence/accuracy` | Public | How the map compares with CPCB stations |
 | `GET` | `/api/v1/evidence/csv` | Public | Every station day: CPCB value, map value, error, sources |
 | `GET` | `/api/v1/evidence/geotiff?date=` | Public | Ground-level NO₂ map with its typical error |
+| `GET` | `/api/v1/evidence/drive?date=` | Public | Road sections measured by our mobile unit, uncalibrated until it has passed beside a CPCB station |
 | `POST` | `/api/v1/trends/predict` | Authenticated | Spatiotemporal plume dispersion forecast (15–120 min) |
 | `POST` | `/api/v1/simulator/run` | Authenticated | Counterfactual policy simulation (traffic, industry, construction) |
 | `GET` | `/api/v1/drone/target` | Authenticated | Place without a CPCB station that a drone could check |
@@ -462,7 +466,7 @@ AirQ Insight adheres to the **Central Pollution Control Board (CPCB) National Am
 | **$\text{CO}$** | Surface Mass Concentration | 8 Hours | $2.0\,\text{mg/m}^3$ | $2.0\,\text{mg/m}^3$ |
 
 ### Physical Principles Enforced:
-1. **Mass Conservation:** Iterative backprojection guarantees that downscaled high-resolution concentrations integrate to the parent coarse satellite cell observation ($\pm 0.1\%$).
+1. **Mass Conservation:** Iterative backprojection makes the average of the fine cells equal the satellite cell they came from.
 2. **Column vs. Surface Distinction:** Satellite tropospheric vertical column densities ($\mu\text{mol/m}^2$) are never conflated with surface breathing mass concentrations ($\mu\text{g/m}^3$).
 3. **Attribution Abstention:** Where quantitative chemical precursor inventories are missing (such as secondary photochemical ozone), the platform explicitly abstains from attributing legal liability to individual local polluters.
 
@@ -472,8 +476,8 @@ AirQ Insight adheres to the **Central Pollution Control Board (CPCB) National Am
 
 - 📐 **[SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md):** 470+ lines of complete architectural specifications, mathematical formulations, and component designs.
 - 🗺️ **[ARCHITECTURE.md](ARCHITECTURE.md):** Architectural summary blueprint and navigation portal.
-- 📊 **[SAMPLE_DATA_AND_TEST_CASES.md](SAMPLE_DATA_AND_TEST_CASES.md):** Detailed guide to all sample data rasters, ground station datasets, and the 978 automated test cases.
-- ✅ **[REQUIREMENTS_FULFILMENT.md](REQUIREMENTS_FULFILMENT.md):** Comprehensive requirements audit (46 fulfilled, 7 partially fulfilled, 1 planned).
+- 📊 **[SAMPLE_DATA_AND_TEST_CASES.md](SAMPLE_DATA_AND_TEST_CASES.md):** Detailed guide to all sample data rasters, ground station datasets, and the 1064 automated test cases.
+- ✅ **[REQUIREMENTS_FULFILMENT.md](REQUIREMENTS_FULFILMENT.md):** Comprehensive requirements audit (46 fulfilled, 8 partially fulfilled).
 
 ---
 

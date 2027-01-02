@@ -8,7 +8,6 @@ import {
   Check,
   Copy,
   FileText,
-  Gavel,
   Globe,
   Info,
   MapPin,
@@ -35,7 +34,7 @@ const REGION_TABS = [
   { id: 'punjab', label: 'Punjab & Indus', icon: Globe },
   { id: 'igp_east', label: 'IGP Eastern', icon: Wind },
   { id: 'singrauli_korba', label: 'Singrauli–Korba', icon: Zap },
-  { id: 'legal', label: 'Legal Brief', icon: FileText },
+  { id: 'note', label: 'About this estimate', icon: FileText },
 ];
 
 export default function TransboundaryPanel({
@@ -51,7 +50,7 @@ export default function TransboundaryPanel({
   const summary = data?.summary || data?.delhi_summary;
   const gateways = data?.gateways || summary?.gateways || [];
   const corridors = summary?.corridors || [];
-  const brief = data?.legal_evidence_brief || '';
+  const brief = data?.estimate_note || '';
 
   const handleCopy = () => {
     if (!brief) return;
@@ -72,13 +71,13 @@ export default function TransboundaryPanel({
       // side sheet: full height on the right, 440 px wide (the page keeps the globe and controls beside it)
       className="absolute inset-x-2 top-2 bottom-2 sm:inset-x-auto sm:right-4 sm:top-4 sm:bottom-4 sm:w-[440px] z-40 flex flex-col rounded-2xl bg-core/95 border border-line-strong backdrop-blur-2xl shadow-2xl text-xs text-zinc-200 overflow-hidden animate-in fade-in slide-in-from-right-4 duration-300"
       role="region"
-      aria-label="CAQM Transboundary Atmospheric NO2 Flux Analysis"
+      aria-label="Cross-border NO₂ estimate"
     >
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-line bg-surface/90">
         <div className="flex items-center gap-2.5">
           <div className="p-2 rounded-xl bg-sky-500/15 border border-sky-500/30 text-sky-400">
-            <Gavel className="w-4 h-4" />
+            <Wind className="w-4 h-4" />
           </div>
           <div>
             <div className="flex items-center gap-2">
@@ -86,7 +85,7 @@ export default function TransboundaryPanel({
                 Transboundary Atmospheric Flux
               </span>
               <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-blue-500/20 text-blue-300 border border-blue-500/30">
-                CAQM / SPCB
+                Rough estimate
               </span>
             </div>
             <p className="text-[10px] text-zinc-400">
@@ -104,7 +103,7 @@ export default function TransboundaryPanel({
         </button>
       </div>
 
-      {/* 4 Airshed Region Switcher + Legal Tab */}
+      {/* Region switcher and the note about the estimate */}
       <div className="flex items-center border-b border-line bg-panel/80 px-2 py-1.5 gap-1 text-[11px] overflow-x-auto scrollbar-none">
         {REGION_TABS.map((tab) => {
           const Icon = tab.icon;
@@ -136,7 +135,7 @@ export default function TransboundaryPanel({
           </div>
         )}
 
-        {activeRegion !== 'legal' && summary && (
+        {activeRegion !== 'note' && summary && (
           <>
             {/* Primary Airshed Headline & Attribution Card */}
             <div className="p-3.5 rounded-xl bg-gradient-to-br from-sky-950/40 via-surface to-panel border border-sky-500/30 shadow-inner space-y-2.5">
@@ -324,9 +323,6 @@ export default function TransboundaryPanel({
                           <div className="text-[10px] text-zinc-400 line-clamp-1">
                             {c.key_landmarks}
                           </div>
-                          <div className="text-[9px] text-amber-300/80 mt-0.5 line-clamp-1">
-                            {c.policy_mandate}
-                          </div>
                         </td>
                         <td className="py-2.5 px-2 text-right font-mono font-semibold text-emerald-400">
                           {c.inflow_tonnes_day}
@@ -343,17 +339,17 @@ export default function TransboundaryPanel({
           </>
         )}
 
-        {/* Legal Evidence Brief Tab */}
-        {activeRegion === 'legal' && (
+        {/* What the estimate is and is not */}
+        {activeRegion === 'note' && (
           <div className="space-y-3">
             <div className="p-3.5 rounded-xl bg-surface border border-line space-y-2.5">
               <div className="flex items-center justify-between">
                 <div>
                   <span className="font-semibold text-zinc-100 text-xs">
-                    Legal Evidence Brief for CAQM & Appellate Courts (NGT)
+                    Cross-border NO₂ estimate
                   </span>
                   <p className="text-[10px] text-zinc-400">
-                    Statutory attribution statement for inter-state disputes and judicial hearings
+                    A rough estimate, not an official document
                   </p>
                 </div>
                 <button
@@ -362,17 +358,13 @@ export default function TransboundaryPanel({
                   className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-semibold flex items-center gap-1.5 text-[11px] cursor-pointer transition-colors shadow"
                 >
                   {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                  {copied ? 'Copied' : 'Copy Brief'}
+                  {copied ? 'Copied' : 'Copy'}
                 </button>
               </div>
               <pre className="p-3.5 rounded-lg bg-core border border-line font-mono text-[10px] text-zinc-200 whitespace-pre-wrap leading-relaxed overflow-x-auto max-h-96">
                 {brief}
               </pre>
             </div>
-            <p className="text-[10px] text-zinc-500 leading-normal">
-              Notice: Computed strictly via objective Sentinel-5P tropospheric density retrievals and NOAA GFS
-              meteorological vector field integrations, compliant with Supreme Court MC Mehta environmental evidence guidelines.
-            </p>
           </div>
         )}
       </div>

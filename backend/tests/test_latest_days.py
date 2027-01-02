@@ -123,15 +123,17 @@ def test_whole_days_of_station_readings_join_the_stored_ones(home, monkeypatch):
         latest_days.forget()
 
 
-def test_a_new_days_reading_reaches_the_case_file_and_the_research_start(home):
+def test_a_new_days_reading_reaches_the_case_file_and_the_research_start(home, monkeypatch):
     """They used to look only at the days compared with the map, and denied readings that the app had."""
     import io
     import zipfile
 
-    from app.services import case_service, research_service
+    from app.services import case_service, research_service, simulator_service
     from ml_engine.report import accuracy, station_hours
 
     day, empty = "2026-12-30", "2027-01-01"
+    find = simulator_service._find_run  # the map of the new day is not in git: an older one stands in for it
+    monkeypatch.setattr(simulator_service, "_find_run", lambda date, bbox: find("2026-12-19" if date == day else date, bbox))
     try:
         arr, t, _ = upload_data.read_day("2026-12-19")
         (home / "NO2").mkdir()

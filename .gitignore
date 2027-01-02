@@ -60,5 +60,17 @@ backend/data/latest/
 /RESEARCHER_TEST.md
 /SENSOR_AGENT_GUIDE.md
 
-# Raw drives of the mobile unit: tracks can show where people live
-backend/data/drives/
+# Raw drives of the mobile unit: tracks and photos can show where people live. Only the road sections may be shared.
+*_raw.csv
+backend/data/drives/*
+!backend/data/drives/*_sections.csv
+edge/**/data/
+edge/**/*.db*
+edge/**/*.csv
+edge/**/*.jpg
+edge/**/*.pem
+# The same files when they are copied to the wrong folder
+/drive-data/
+/backend/drive-data/
+*.pem
+airq*.db*

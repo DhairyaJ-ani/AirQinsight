@@ -73,6 +73,7 @@ interface SimulationImpactData {
   plume_displacement_km: number;
   plume_heading_deg: number;
   baseline_compliance: string;
+  stations_above?: string[]; // CPCB stations over the limit that day, "name value"
   simulated_compliance: string;
   compliance_improved: boolean;
   executive_summary: string;
@@ -254,6 +255,7 @@ export default function SimulatorPage() {
     executive_summary: '',
     policy_recommendation: '',
   });
+  const measuredAbove = impactData.stations_above?.length ? `${impactData.stations_above.length} STATION${impactData.stations_above.length > 1 ? 'S' : ''} ABOVE THAT DAY` : '';
 
   // SHAP drivers of the day's map at its hotspots; null when the map cannot be explained
   const [drivers, setDrivers] = useState<MapDrivers | null>(null);
@@ -745,7 +747,7 @@ export default function SimulatorPage() {
             <span className="w-2 h-2 rounded-full bg-blue-400 animate-pulse" />
             <h1 className="text-xs sm:text-sm font-bold tracking-wide uppercase text-fg flex items-center gap-2 font-mono">
               WHAT-IF POLICY SIMULATOR
-              <span className="hidden md:inline px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/30 text-[10px] font-sans font-semibold">
+              <span className="hidden min-[1500px]:inline whitespace-nowrap px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/30 text-[10px] font-sans font-semibold">
                 COMMAND CENTER MODE
               </span>
             </h1>
@@ -819,6 +821,8 @@ export default function SimulatorPage() {
           <button
             onClick={downloadReportPdf}
             disabled={isDownloadingPdf || !reportReady}
+            aria-label="Export Simulation Report"
+            title="Export Simulation Report"
             className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium flex items-center gap-1.5 shadow-sm shadow-blue-600/30 transition-all disabled:opacity-50"
           >
             {isDownloadingPdf ? (
@@ -826,7 +830,7 @@ export default function SimulatorPage() {
             ) : (
               <Download className="w-3.5 h-3.5" />
             )}
-            <span className="hidden sm:inline">Export Simulation Report</span>
+            <span className="hidden min-[1400px]:inline whitespace-nowrap">Export Simulation Report</span>
           </button>
         </div>
       </header>
@@ -1166,6 +1170,8 @@ export default function SimulatorPage() {
                   className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
                     noData
                       ? 'bg-zinc-500/20 text-zinc-300 border border-zinc-500/30'
+                      : impactData.simulated_compliance === 'COMPLIANT' && measuredAbove
+                      ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
                       : impactData.simulated_compliance === 'COMPLIANT'
                       ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
                       : impactData.simulated_compliance === 'CRITICAL'
@@ -1173,7 +1179,7 @@ export default function SimulatorPage() {
                       : 'bg-rose-500/20 text-rose-400 border border-rose-500/30'
                   }`}
                 >
-                  {noData === NOT_YET ? 'CALCULATING' : noData ? 'NO DATA' : impactData.simulated_compliance === 'COMPLIANT' ? 'MAP BELOW LIMIT' : impactData.simulated_compliance}
+                  {noData === NOT_YET ? 'CALCULATING' : noData ? 'NO DATA' : impactData.simulated_compliance === 'COMPLIANT' ? measuredAbove || 'MAP BELOW LIMIT' : impactData.simulated_compliance}
                 </span>
               </div>
 
@@ -1356,8 +1362,8 @@ export default function SimulatorPage() {
             />
             <KpiCard
               label="CPCB Compliance"
-              status={impactData.simulated_peak_no2 <= 80 ? 'ok' : 'bad'}
-              statusText={impactData.simulated_peak_no2 <= 80 ? 'MAP BELOW LIMIT' : 'EXCEEDANCE'}
+              status={impactData.simulated_peak_no2 > 80 ? 'bad' : measuredAbove ? 'warn' : 'ok'}
+              statusText={impactData.simulated_peak_no2 > 80 ? 'EXCEEDANCE' : measuredAbove || 'MAP BELOW LIMIT'}
             />
             <KpiCard
               label="WHO Guideline"
@@ -1390,7 +1396,11 @@ export default function SimulatorPage() {
             <div className="space-y-1.5 text-xs">
               <div className="flex items-center justify-between p-2 rounded bg-zinc-900/60 border border-zinc-800">
                 <span className="text-zinc-300">CPCB 24-Hour Standard (80 µg/m³)</span>
-                {impactData.simulated_peak_no2 <= 80 ? (
+                {impactData.simulated_peak_no2 <= 80 && measuredAbove ? (
+                  <span className="text-[10px] font-mono font-bold text-amber-400 flex items-center gap-1" title={impactData.stations_above?.join(', ')}>
+                    <AlertTriangle className="w-3 h-3" /> {measuredAbove}
+                  </span>
+                ) : impactData.simulated_peak_no2 <= 80 ? (
                   <span className="text-[10px] font-mono font-bold text-emerald-400 flex items-center gap-1">
                     <CheckCircle2 className="w-3 h-3" /> MAP BELOW LIMIT
                   </span>

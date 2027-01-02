@@ -17,9 +17,11 @@ from app.models.simulator import SimulatorRunRequest
 from app.services import upload_data
 from ml_engine import service
 from ml_engine.grid import GridSpec
+from ml_engine.report import station_check
 from ml_engine.report.analysis import people_per_cell
 from ml_engine.report.texts import SOURCE
 from ml_engine.simulator import ScenarioSimulator, SimulationScenario
+from ml_engine.simulator.impact import NAAQS_24H
 from ml_engine.xai.surface_shap import explain_hotspots, summary
 
 log = logging.getLogger("simulator.service")
@@ -151,6 +153,13 @@ def simulate(body: SimulatorRunRequest) -> dict[str, Any]:
     )
 
     result = impact.to_dict()
+    # The map reads too low on high days, so its "0 residents above the limit" must not stand alone
+    measured = station_check.measured(map_date, bounds)
+    above = [f"{name} {value:.0f}" for name, value in measured if value > NAAQS_24H]
+    result["stations_above"] = above
+    if above:
+        result["executive_summary"] += (f"\nBefore any change, {len(above)} of {len(measured)} CPCB station(s) measured more than the limit that day: "
+                                        f"{', '.join(above[:4])} µg/m³. The map reads too low on such days, so its count of residents misses people.")
     result["executive_summary"] = translate(result["executive_summary"], body.language)
     return {
         "status": "success",

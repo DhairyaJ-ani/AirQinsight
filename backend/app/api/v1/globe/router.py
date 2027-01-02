@@ -43,7 +43,7 @@ async def get_transboundary_flux(
     Returns:
     - Summary headline ("38% of Delhi's NO₂ today arrived from outside the city.")
     - Inflow, outflow, and net transport rates in metric tonnes/day
-    - Source jurisdiction breakdown table for CAQM, state boards, and courts
+    - Share of each border corridor (a rough estimate, not official evidence)
     - Vector arrows for 3D globe and 2D map visualization
     """
     return await globe_service.get_transboundary_flux(hours=hours, region=region)
