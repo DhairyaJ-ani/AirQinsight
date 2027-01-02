@@ -169,7 +169,7 @@ function SignUpForm() {
             <div className="mb-6 text-center sm:text-left">
               <h2 className="text-lg font-semibold text-fg tracking-tight">Create your account</h2>
               <p className="text-xs text-fg-muted mt-1">
-                Access high-resolution downscaling, wind advection, and source attribution.
+                Access ~250 m grid maps, wind advection, and source attribution.
               </p>
             </div>
 

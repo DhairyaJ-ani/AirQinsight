@@ -2,7 +2,7 @@
 
 *Version: 2.1.0*  
 *Audit Date: 2026-10-13*  
-*Audit Status: Verified against Repository Code, 1064 Automated Tests & Production Builds*  
+*Audit Status: Verified against Repository Code, 1074 Automated Tests & Production Builds*  
 *Companion Document: [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md)*
 
 ---
@@ -40,14 +40,14 @@ $$\text{Substantial Progress Rate} = \frac{\text{Fulfilled} + 0.5 \times \text{P
 This plain-English guide explains AirQ Insight's core capabilities for environmental regulators, municipal authorities, and policy stakeholders.
 
 ### 2.1 Satellite Air Quality Downscaling
-- **What it does:** Transforms fuzzy, coarse satellite images (~2.5 kilometers wide) into sharp, neighborhood-level pollution maps (~250 meters wide).
-- **Why it matters:** Standard satellite data is too blurry to identify whether pollution is coming from an industrial park, a highway corridor, or a residential neighborhood.
+- **What it does:** Turns satellite images with cells of about 3.9 km into maps with cells of about 250 m.
+- **Why it matters:** One satellite cell covers several neighbourhoods. The finer grid adds what is known about roads, land use and weather inside it.
 - **What information it needs:** Satellite atmospheric readings, road density, wind speed, elevation, and planetary boundary layer height.
-- **What result it produces:** High-resolution digital heatmaps showing localized air pollution hotspots.
+- **What result it produces:** Maps on a grid of about 250 m cells, with the highest places marked.
 - **What its limitations are:** Optical satellites cannot see through dense rainclouds or heavy fog.
 
 ### 2.2 Plume Flow & Physical Dispersion
-- **What it does:** Predicts how air pollution plumes drift, spread, and dilute across the city over the next 2 hours.
+- **What it does:** Predicts how air pollution plumes drift, spread, and dilute across the city over the next 24 hours.
 - **Why it matters:** Allows pollution control officers to anticipate where a smoke plume or industrial release will travel before it reaches schools or hospitals.
 - **What information it needs:** Current pollution distribution and wind speed/direction from ERA5 meteorological models.
 - **What result it produces:** An interactive animated timeline showing the path and concentration of the dispersing plume.
@@ -229,7 +229,7 @@ This plain-English guide explains AirQ Insight's core capabilities for environme
 - **Status:** **Fulfilled**
 - **One-line explanation:** Ensemble blending XGBoost, RF and LightGBM, with weights learned on separate days and iterative backprojection conservation.
 - **Detailed explanation:** `EnsembleDownscaler` blends gradient boosted trees and bagged forests to downscale 3.9 km satellite rasters to 250 m, executing iterative backprojection to conserve total atmospheric column mass.
-- **Technical implementation:** `backend/ml_engine/ensemble.py`, `backend/ml_engine/pipeline.py`
+- **Technical implementation:** `backend/ml_engine/downscaling/ensemble.py`, `backend/ml_engine/pipeline.py`
 - **Evidence:** `backend/tests/test_ensemble_xai_simulator.py::test_ensemble_downscaler_prediction` passing.
 - **Limitations:** Requires land-use and meteorological covariates; falls back to single XGBoost if ensemble is disabled.
 - **Verification method:** Run `uv run pytest tests/test_ensemble_xai_simulator.py -k test_ensemble`.
@@ -402,7 +402,7 @@ This plain-English guide explains AirQ Insight's core capabilities for environme
 
 #### `NFR-007`: Test Suite Coverage & Regression Prevention
 - **Status:** **Fulfilled**
-- **Evidence:** 1064 automated backend tests passing (in `backend/tests` and `backend/ml_engine`).
+- **Evidence:** 1074 automated backend tests passing (in `backend/tests` and `backend/ml_engine`).
 - **Verification:** `uv run pytest tests/ ml_engine/tests ml_engine/forecasting/tests -q` exited with 0.
 
 #### `NFR-008`: Modular Code Extensibility
@@ -445,7 +445,7 @@ This plain-English guide explains AirQ Insight's core capabilities for environme
 
 #### `SCI-004`: Mask-Aware Loss for Cloud Contamination
 - **Status:** **Fulfilled**
-- **Evidence:** `MaskAwareForecastLoss` in `backend/ml_engine/forecasting/losses.py` masks invalid pixels from gradient updates.
+- **Evidence:** The training loss in `backend/ml_engine/forecasting/station_convlstm.py` counts only places and hours with a reading; the tree models skip rows without one.
 
 #### `SCI-005`: Persistence Baseline Null Hypothesis Benchmarking
 - **Status:** **Fulfilled**
@@ -461,7 +461,7 @@ This plain-English guide explains AirQ Insight's core capabilities for environme
 
 #### `SCI-008`: Evidence Grounding & LLM Hallucination Prevention
 - **Status:** **Fulfilled**
-- **Evidence:** Pydantic `EvidenceBlock` schema strictly validates all facts before Report Agent generates natural language text.
+- **Evidence:** `backend/ml_engine/report/llm.py` checks every number in a generated text against the computed facts; a text with any other number is replaced by our own.
 
 #### `SCI-009`: Scientific Abstention on Unverified Claims
 - **Status:** **Fulfilled**
@@ -501,7 +501,7 @@ This plain-English guide explains AirQ Insight's core capabilities for environme
 
 #### `DOC-005`: Machine Learning Training Reproducibility
 - **Status:** **Fulfilled**
-- **Evidence:** Standalone training CLIs: `backend/ml_engine/training/train_pollutant.py`, `backend/ml_engine/forecasting/train_cli.py`.
+- **Evidence:** Standalone training CLIs: `backend/ml_engine/training/train_pollutant.py`, `backend/ml_engine/forecasting/station_trees.py` and `station_convlstm.py` (`train`).
 
 #### `DOC-006`: Frontend Developer Documentation & Setup Guides
 - **Status:** **Fulfilled**

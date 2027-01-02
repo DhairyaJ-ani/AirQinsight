@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 from functools import lru_cache
 
+from app.services import street_readings
 from ml_engine.report.texts import BAND, DRIVER, SOURCE
 
 _LANG = {"hi": 0, "mr": 1}
@@ -133,7 +134,7 @@ LINES: list[tuple[str, str, str]] = [
     ("Mean NO₂ rising from {a} to {b} µg/m³ over {h}h.", "{h} घंटे में औसत NO₂ {a} से {b} µg/m³ तक **बढ़ेगा**।", "{h} तासांत सरासरी NO₂ {a} वरून {b} µg/m³ पर्यंत **वाढेल**."),
     ("Mean NO₂ falling from {a} to {b} µg/m³ over {h}h.", "{h} घंटे में औसत NO₂ {a} से {b} µg/m³ तक **घटेगा**।", "{h} तासांत सरासरी NO₂ {a} वरून {b} µg/m³ पर्यंत **कमी होईल**."),
     ("Mean NO₂ stable around {a} µg/m³.", "औसत NO₂ {a} µg/m³ के आसपास **स्थिर** है।", "सरासरी NO₂ {a} µg/m³ च्या आसपास **स्थिर** आहे."),
-    ("{p} forecast ({m} on CPCB readings), {w}:", "{p} पूर्वानुमान (CPCB रीडिंग पर {m}), {w}:", "{p} अंदाज (CPCB नोंदींवर {m}), {w}:"),
+    ("{p} forecast from CPCB readings, {w}:", "CPCB रीडिंग से {p} का पूर्वानुमान, {w}:", "CPCB नोंदींवरून {p} चा अंदाज, {w}:"),
     ("There is no forecast for {p} yet, only CPCB readings, {w}:", "{p} का पूर्वानुमान अभी नहीं है, केवल CPCB रीडिंग, {w}:",
      "{p} चा अंदाज अजून नाही, फक्त CPCB नोंदी, {w}:"),
     ("This analysis is about NO₂: there are no {p} maps in the chat. For recent readings ask for a {q} forecast of Mumbai or Delhi.",
@@ -148,6 +149,11 @@ LINES: list[tuple[str, str, str]] = [
     ("Highest expected at {t}: {l}.", "{t} पर सबसे अधिक अनुमान: {l}।", "{t} वाजता सर्वाधिक अपेक्षित: {l}."),
     ("Typical error for one station {h} h after its reading: ±{e} µg/m³.", "रीडिंग के {h} घंटे बाद एक स्टेशन की सामान्य त्रुटि: ±{e} µg/m³।",
      "नोंदीनंतर {h} तासांनी एका केंद्राची सामान्य त्रुटी: ±{e} µg/m³."),
+    ("It also uses weather forecasts from [Open-Meteo](https://open-meteo.com/).", "इसमें [Open-Meteo](https://open-meteo.com/) के मौसम पूर्वानुमान भी इस्तेमाल हुए हैं।",
+     "यात [Open-Meteo](https://open-meteo.com/) चे हवामान अंदाजही वापरले आहेत."),
+    ("Typical error for the city average {h} h after the readings: ±{e} µg/m³ (±{g} if we took the usual level of that hour).",
+     "रीडिंग के {h} घंटे बाद शहर के औसत की सामान्य त्रुटि: ±{e} µg/m³ (उस घंटे का सामान्य स्तर मानने पर ±{g})।",
+     "नोंदीनंतर {h} तासांनी शहराच्या सरासरीची सामान्य त्रुटी: ±{e} µg/m³ (त्या तासाची नेहमीची पातळी मानल्यास ±{g})."),
     ("Note: this forecast ends on {t}, {h} hours after the latest CPCB reading. It covers only part of {d}.",
      "**ध्यान दें:** यह पूर्वानुमान {t} पर खत्म होता है, यानी आख़िरी CPCB रीडिंग के {h} घंटे बाद। इसमें {d} का केवल कुछ हिस्सा शामिल है।",
      "**टीप:** हा अंदाज {t} वाजता संपतो, म्हणजे शेवटच्या CPCB नोंदीनंतर {h} तासांनी. यात {d} चा फक्त काही भाग येतो."),
@@ -364,6 +370,9 @@ _MONTHS = {
     "Jan": ("जन", "जाने"), "Feb": ("फ़र", "फेब्रु"), "Mar": ("मार्च", "मार्च"), "Apr": ("अप्रैल", "एप्रिल"), "May": ("मई", "मे"), "Jun": ("जून", "जून"),
     "Jul": ("जुल", "जुलै"), "Aug": ("अग", "ऑग"), "Sep": ("सित", "सप्टें"), "Oct": ("अक्टू", "ऑक्टो"), "Nov": ("नव", "नोव्हें"), "Dec": ("दिस", "डिसें"),
 }
+
+
+LINES += zip(*(street_readings.TEXT[language] for language in ("en", "hi", "mr")))
 
 
 @lru_cache(maxsize=1)

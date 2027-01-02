@@ -66,15 +66,6 @@ class PollutantConfig:
     # ── Description ───────────────────────────────────────────────────────
     description: str = ""
 
-    @property
-    def naaqs_exceeded_label(self) -> str:
-        return f"{self.display_name} NAAQS Exceeded"
-
-    @property
-    def approaching_label(self) -> str:
-        return f"{self.display_name} Approaching NAAQS"
-
-
 # ─────────────────────────────────────────────────────────────────────────────
 # Pollutant registry
 # ─────────────────────────────────────────────────────────────────────────────
@@ -203,7 +194,7 @@ _O3 = PollutantConfig(
     min_valid=0.0,
     max_valid=500.0,
     naaqs_annual=None,
-    naaqs_24h=180.0,               # India NAAQS 8-hour
+    naaqs_24h=100.0,               # India NAAQS 8-hour
     diffusivity_m2_s=40.0,
     chemical_lifetime_h=None,      # Photo-stationary, complex chemistry
     deposition_velocity_ms=0.005,

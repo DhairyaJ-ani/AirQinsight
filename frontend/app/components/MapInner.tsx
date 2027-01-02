@@ -67,6 +67,9 @@ interface StationReading {
   lat: number;
   lon: number;
   value: number;
+  /** Street readings that someone uploaded for this spot, with the number of hours they cover. */
+  uploaded?: boolean;
+  hours?: number;
 }
 
 /** A road section of our mobile unit's drive, from GET /api/v1/evidence/drive. */
@@ -447,21 +450,21 @@ export default function MapInner({
       .then((res) => (res.ok ? res.json() : []))
       .then((readings: StationReading[]) => {
         if (abort.signal.aborted) return;
-        setNoReadings(readings.length === 0);
+        setNoReadings(!readings.some((r) => !r.uploaded));
         markers = readings.map((r) => {
           const marker = new google.maps.Marker({
             position: { lat: r.lat, lng: r.lon },
             map: mapInstance,
             zIndex: 1000,
-            title: `${r.station} CPCB station measured ${r.value} µg/m³ that day (India's limit ${limits[0]}, WHO ${limits[1]})`,
+            title: r.uploaded ? `${r.station}: uploaded readings, ${r.value} µg/m³ on average over ${r.hours} h` : `${r.station} CPCB station measured ${r.value} µg/m³ that day (India's limit ${limits[0]}, WHO ${limits[1]})`,
             label: { text: String(r.value), color: '#090d16', fontSize: '11px', fontWeight: '700' },
             icon: {
               path: google.maps.SymbolPath.CIRCLE,
               scale: 13,
-              fillColor: r.value > limits[0] ? '#f87171' : r.value > limits[1] ? '#fbbf24' : '#34d399',
+              fillColor: (r.hours ?? 24) < 12 ? '#d4d4d8' : r.value > limits[0] ? '#f87171' : r.value > limits[1] ? '#fbbf24' : '#34d399',
               fillOpacity: 1,
-              strokeColor: '#ffffff',
-              strokeWeight: 2,
+              strokeColor: r.uploaded ? '#2563eb' : '#ffffff',
+              strokeWeight: r.uploaded ? 3 : 2,
             },
           });
           marker.addListener('click', () => onMapClickRef.current([r.lat, r.lon]));

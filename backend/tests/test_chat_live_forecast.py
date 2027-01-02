@@ -42,7 +42,7 @@ def test_city_average_or_nearest_station_and_only_future_hours():
 @pytest.mark.asyncio
 async def test_forecast_question_needs_no_date_and_claims_no_compliance():
     out = await run_agent("Forecast air quality in Mumbai for 6 hours", "live-1")
-    assert "NO₂ forecast (XGBoost" in out["response"]
+    assert "NO₂ forecast from CPCB" in out["response"]
     assert "WITHIN LIMITS" not in out["response"] and "NOT ASSESSED" in out["response"]
     assert next(c for c in out["mission_cards"] if c["type"] == "forecast")["trend"] == "rising"
     assert next(c for c in out["mission_cards"] if c["type"] == "drone")["weather_ok"] is None  # never checked
@@ -52,7 +52,7 @@ async def test_forecast_question_needs_no_date_and_claims_no_compliance():
 async def test_past_day_and_other_cities_get_no_live_forecast(live):
     with patch("app.agent.tools.TOOL_MAP", {}):
         past = await run_agent("Forecast Mumbai on 2025-11-20", "live-2")
-    assert "NO₂ forecast (XGBoost" not in past["response"]
+    assert "NO₂ forecast from CPCB" not in past["response"]
     assert "observation date" in (await run_agent("Forecast Pune", "live-3"))["response"]
     live.assert_not_called()
 
@@ -71,7 +71,7 @@ async def test_today_and_follow_up_skip_the_slow_map_run():
         with patch("app.agent.tools.TOOL_MAP", {}):
             await run_agent("Forecast Mumbai on 2025-11-20", "live-6")
         after = await run_agent("Forecast Mumbai", "live-6")
-    assert "NO₂ forecast (XGBoost" in today["response"] and "NO₂ forecast (XGBoost" in after["response"]
+    assert "NO₂ forecast from CPCB" in today["response"] and "NO₂ forecast from CPCB" in after["response"]
     map_run.assert_not_called()
 
 

@@ -436,6 +436,17 @@ def _measured_that_day(state: AgentState) -> list[tuple[str, float]]:
     return measured(state.get("observation_date", "")[:10], (west, south, east, north))
 
 
+def _street_that_day(state: AgentState) -> str:
+    """Street readings that were uploaded for the asked area and day; they never decide the official status."""
+    from app.services import street_readings
+
+    try:
+        west, south, east, north = (float(v) for v in state["bbox"].split(","))
+    except (KeyError, AttributeError, ValueError):
+        return ""
+    return street_readings.text(state.get("observation_date", "")[:10], (west, south, east, north), between="\n")
+
+
 async def compliance_agent(state: AgentState) -> AgentState:
     """Classify the situation against CPCB & WHO guidelines and recommend actions.
 
@@ -510,7 +521,7 @@ async def compliance_agent(state: AgentState) -> AgentState:
         who_status = "EXCEEDED" if above_who or severity in ("elevated", "critical", "hazardous") else "NOT CONFIRMED"
 
     # Live question: each station's own average of the last 24 hours against the limits
-    day_line, over = None, []
+    day_line, over, street = None, [], ""
     if day and pollutant in DAY_LIMITS:
         means = [s["mean"] for s in day["stations"]]
         over_cpcb, over_who = (sum(m > limit for m in means) for limit in (pol_naaqs_24h, pol_who_24h))
@@ -539,6 +550,7 @@ async def compliance_agent(state: AgentState) -> AgentState:
                         "Places without a station may differ.")
         else:
             day_line = "No CPCB station reading for this area and day, so the map alone cannot confirm the limits."
+        street = _street_that_day(state)
 
     # Exceedance percentage from analysis data
     current = ar.get("data", {}).get("current", {}) if isinstance(ar, dict) else {}
@@ -606,6 +618,8 @@ async def compliance_agent(state: AgentState) -> AgentState:
     ]
     if day_line:
         summary_parts.append(day_line)
+    if street:
+        summary_parts.append(street)
     if measurement_type_warning:
         summary_parts.insert(0, f"⚠️ {measurement_type_warning}")
     if exceedance_pct is not None:

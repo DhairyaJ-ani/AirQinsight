@@ -22,6 +22,7 @@ from app.agent.translations import translate, translate_card
 from app.services import latest_days
 from app.services.case_service import brief as case_brief
 from app.services.reports_service import sources_brief
+from app.services import street_readings
 from app.services.station_forecast_service import NAMES
 from ml_engine.report.station_check import measured
 
@@ -316,6 +317,8 @@ async def mission_controller(state: AgentState) -> AgentState:
             response_parts.append(f"**Measured above the CPCB limit of 80 µg/m³:** {', '.join(high)}\n")
         elif found:
             response_parts.append(f"**Highest measured value:** {found[0][0]} {found[0][1]:.0f} µg/m³ (CPCB limit 80)\n")
+        if street := await asyncio.to_thread(street_readings.text, state["observation_date"][:10], (west, south, east, north), "en", "\n"):
+            response_parts.append(f"{street}\n")
         response_parts.append("**How to read it:** the colours are our model's estimate and the circles are measurements. Where they differ, trust the circles.\n")
     asked = detect_pollutant(state.get("user_query", ""))
     if asked != state.get("pollutant", "no2"):

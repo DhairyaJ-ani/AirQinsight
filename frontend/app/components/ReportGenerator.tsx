@@ -1105,7 +1105,7 @@ The analysis runs automatically with your first question.`,
             <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-400 shrink-0" />
             <span>
               {busy === 'analysis'
-                ? 'Computing area analysis from high-resolution satellite grid...'
+                ? 'Computing area analysis from the satellite grid...'
                 : 'Assembling multilingual PDF report with visualizations...'}
             </span>
           </div>
@@ -1338,8 +1338,8 @@ The analysis runs automatically with your first question.`,
               </div>
               <div className="text-zinc-100 font-semibold text-sm">Ready to Generate Area Intelligence</div>
               <p className="text-[11px] text-zinc-400 max-w-md mx-auto leading-relaxed">
-                Click <strong className="text-blue-300 font-medium">Analyse Area</strong> above to compute high-resolution
-                NO₂ measurements, CPCB 80 µg/m³ & WHO 25 µg/m³ compliance, hotspot attribution, and population exposure.
+                Click <strong className="text-blue-300 font-medium">Analyse Area</strong> above to compute
+                NO₂ estimates on a ~250 m grid, CPCB 80 µg/m³ & WHO 25 µg/m³ compliance, hotspot attribution, and population exposure.
               </p>
               <button
                 type="button"

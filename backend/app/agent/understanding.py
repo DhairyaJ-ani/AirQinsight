@@ -241,7 +241,7 @@ ANSWERS: dict[str, str] = {
     ),
     "faq:papers": (
         "**Data sources**\n- Satellite NO₂: Copernicus Sentinel-5P TROPOMI, product `COPERNICUS/S5P/OFFL/L3_NO2` (Google Earth Engine).\n"
-        "- Station readings: CPCB and state boards, through OpenAQ.\n- Weather: ERA5-Land (ECMWF / Copernicus).\n- Other pollutants: CAMS, through Open-Meteo.\n\n"
+        "- Station readings: CPCB and state boards, through OpenAQ.\n- Weather: ERA5-Land (ECMWF / Copernicus).\n- Other pollutants: CAMS, through Open-Meteo.\n- Weather forecasts for Delhi's PM2.5 forecast: Open-Meteo (DWD ICON).\n\n"
         "**This tool itself has no published paper.** Sources, licences and how to cite it are in `DATASET_CARD.md`."
     ),
     "faq:grap": (

@@ -231,144 +231,23 @@ class TestMetrics:
 
 
 # ---------------------------------------------------------------------------
-# 5. Dataset
-# ---------------------------------------------------------------------------
-
-class TestDataset:
-    def test_sample_shapes(self):
-        from ml_engine.forecasting.dataset import build_sample, DYNAMIC_CHANNELS, STATIC_CHANNELS
-        import xarray as xr
-
-        H, W = 32, 32
-        seq_len = 4
-        out_h = 4
-        patch = 16
-        total = seq_len + out_h
-
-        # Build minimal xr.Dataset frames
-        def _frame():
-            coords = {"y": np.arange(H, dtype=float), "x": np.arange(W, dtype=float)}
-            data = {
-                "no2":       (["y", "x"], np.random.rand(H, W).astype(np.float32) * 50),
-                "co":        (["y", "x"], np.random.rand(H, W).astype(np.float32)),
-                "wind_u":    (["y", "x"], np.random.rand(H, W).astype(np.float32) * 5),
-                "wind_v":    (["y", "x"], np.random.rand(H, W).astype(np.float32) * 5),
-                "temp":      (["y", "x"], np.random.rand(H, W).astype(np.float32) * 30),
-                "pressure":  (["y", "x"], np.random.rand(H, W).astype(np.float32) * 100 + 900),
-                "humidity":  (["y", "x"], np.random.rand(H, W).astype(np.float32) * 10),
-                "blh":       (["y", "x"], np.random.rand(H, W).astype(np.float32) * 1000),
-            }
-            return xr.Dataset(data, coords=coords)
-
-        def _static():
-            coords = {"y": np.arange(H, dtype=float), "x": np.arange(W, dtype=float)}
-            data = {
-                "dem":         (["y", "x"], np.random.rand(H, W).astype(np.float32) * 500),
-                "slope":       (["y", "x"], np.random.rand(H, W).astype(np.float32) * 10),
-                "road_density":(["y", "x"], np.random.rand(H, W).astype(np.float32)),
-                "built_up":    (["y", "x"], np.random.rand(H, W).astype(np.float32)),
-                "night_lights":(["y", "x"], np.random.rand(H, W).astype(np.float32)),
-                "population":  (["y", "x"], np.random.rand(H, W).astype(np.float32) * 1000),
-                "power_plants":(["y", "x"], np.zeros((H, W), np.float32)),
-            }
-            return xr.Dataset(data, coords=coords)
-
-        frames = [_frame() for _ in range(total)]
-        static = _static()
-        result = build_sample(frames, static, 0, 0, patch, seq_len, out_h)
-        assert result is not None
-        dyn, sta, tgt = result
-        assert dyn.shape == (seq_len, len(DYNAMIC_CHANNELS), patch, patch)
-        assert sta.shape == (len(STATIC_CHANNELS), patch, patch)
-        assert tgt.shape == (out_h, patch, patch)
-
-    def test_dataset_save_load(self, tmp_path):
-        from ml_engine.forecasting.dataset import ForecastDataset
-        N, T, C, C_s, H, W, out_h = 5, 4, 10, 7, 16, 16, 4
-        dyn = np.random.rand(N, T, C, H, W).astype(np.float32)
-        sta = np.random.rand(N, C_s, H, W).astype(np.float32)
-        tgt = np.random.rand(N, out_h, H, W).astype(np.float32)
-        ds = ForecastDataset(dyn, sta, tgt)
-        ds.save(tmp_path, "test")
-        ds2 = ForecastDataset.from_cache(tmp_path, "test")
-        np.testing.assert_array_equal(ds2.dynamic, dyn)
-        assert len(ds2) == N
-
-
-# ---------------------------------------------------------------------------
-# 6. Losses (requires torch)
-# ---------------------------------------------------------------------------
-
-class TestLosses:
-    def test_mse_loss_positive(self):
-        pytest.importorskip("torch")
-        import torch
-        from ml_engine.forecasting.losses import mse_loss
-        p = torch.rand(2, 4, 8, 8)
-        t = torch.rand(2, 4, 8, 8)
-        assert float(mse_loss(p, t)) >= 0.0
-
-    def test_gradient_loss_zero_for_constant(self):
-        pytest.importorskip("torch")
-        import torch
-        from ml_engine.forecasting.losses import gradient_loss
-        p = torch.ones(2, 4, 8, 8)
-        t = torch.ones(2, 4, 8, 8)
-        assert float(gradient_loss(p, t)) < 1e-6
-
-    def test_mass_conservation_loss_zero(self):
-        pytest.importorskip("torch")
-        import torch
-        from ml_engine.forecasting.losses import mass_conservation_loss
-        a = torch.rand(2, 4, 8, 8)
-        assert float(mass_conservation_loss(a, a)) < 1e-6
-
-    def test_combined_loss_returns_dict(self):
-        pytest.importorskip("torch")
-        import torch
-        from ml_engine.forecasting.losses import ForecastLoss
-        criterion = ForecastLoss()
-        p = torch.rand(2, 4, 8, 8)
-        t = torch.rand(2, 4, 8, 8)
-        losses = criterion(p, t)
-        assert "total" in losses
-        assert float(losses["total"]) > 0.0
-
-
-# ---------------------------------------------------------------------------
 # 7. ConvLSTM model (requires torch)
 # ---------------------------------------------------------------------------
 
 class TestConvLSTM:
     def test_forward_shape(self):
         pytest.importorskip("torch")
-        import torch
-        from ml_engine.forecasting.config import ForecastConfig
+        from types import SimpleNamespace
+
         from ml_engine.forecasting.convlstm import ConvLSTMResidualModel
+        from ml_engine.forecasting.station_convlstm import NET
 
-        cfg = ForecastConfig()
-        cfg.convlstm.use_unet_encoder = False  # faster
-        cfg.convlstm.hidden_channels = 8
-        cfg.convlstm.num_layers = 1
-        model = ConvLSTMResidualModel(cfg.convlstm)
-
-        T, C, C_s, H, W = 4, 10, 7, 16, 16
-        dyn = np.random.rand(T, C, H, W).astype(np.float32)
-        sta = np.random.rand(C_s, H, W).astype(np.float32)
-        out = model.predict(dyn, sta)
-        assert out.shape == (cfg.convlstm.output_horizons, H, W)
-        assert not np.any(np.isnan(out))
-
-    def test_parameter_count(self):
-        pytest.importorskip("torch")
-        from ml_engine.forecasting.config import ForecastConfig
-        from ml_engine.forecasting.convlstm import ConvLSTMResidualModel
-
-        cfg = ForecastConfig()
-        model = ConvLSTMResidualModel(cfg.convlstm)
-        n = model.count_parameters()
-        assert n > 0
-        print(f"  ConvLSTM params: {n:,}")
+        cfg = SimpleNamespace(**{**vars(NET), "use_unet_encoder": False, "hidden_channels": 8, "num_layers": 1})  # faster
+        model = ConvLSTMResidualModel(cfg)
+        dyn = np.random.rand(cfg.seq_len, cfg.dynamic_channels, 16, 16).astype(np.float32)
+        out = model.predict(dyn, np.random.rand(cfg.static_channels, 16, 16).astype(np.float32))
+        assert out.shape == (cfg.output_horizons, 16, 16) and not np.isnan(out).any()
+        assert model.count_parameters() > 0
 
 
 # ---------------------------------------------------------------------------
@@ -382,12 +261,11 @@ class TestInferencePipeline:
 
         H, W, y, x = small_grid
         u, v = constant_wind
-        cfg = ForecastConfig.physics_only()
+        cfg = ForecastConfig()
 
         result = run_inference(
             c0=gaussian_field,
             wind_sequence=[(u, v)],
-            dynamic_history=None,
             static_feat=None,
             y=y, x=x,
             cfg=cfg,
@@ -396,37 +274,13 @@ class TestInferencePipeline:
         assert result.no2_hybrid.shape == (4, H, W)
         assert float(result.no2_hybrid.min()) >= 0.0
 
-    def test_residual_is_zero_without_checkpoint(self, small_grid, gaussian_field, constant_wind):
-        """With no checkpoint, residual should be zeros (fallback)."""
-        from ml_engine.forecasting.inference import run_inference
-        from ml_engine.forecasting.config import ForecastConfig
-
-        H, W, y, x = small_grid
-        u, v = constant_wind
-        cfg = ForecastConfig()
-        cfg.use_ai_residual = True
-
-        result = run_inference(
-            c0=gaussian_field,
-            wind_sequence=[(u, v)],
-            dynamic_history=np.zeros((4, 10, H, W), dtype=np.float32),
-            static_feat=np.zeros((7, H, W), dtype=np.float32),
-            y=y, x=x,
-            cfg=cfg,
-            checkpoint_path=None,  # no trained model
-        )
-        # Hybrid == physics when residual is zero or fallback
-        np.testing.assert_allclose(
-            result.no2_hybrid, result.no2_physics, rtol=1e-4, atol=1e-4
-        )
-
     def test_confidence_in_valid_range(self, small_grid, gaussian_field, constant_wind):
         from ml_engine.forecasting.inference import run_inference
         from ml_engine.forecasting.config import ForecastConfig
 
         H, W, y, x = small_grid
         u, v = constant_wind
-        result = run_inference(gaussian_field, [(u, v)], None, None, y, x, ForecastConfig.physics_only())
+        result = run_inference(gaussian_field, [(u, v)], None, y, x, ForecastConfig())
         assert result.confidence.min() >= 0.0
         assert result.confidence.max() <= 1.0
 
@@ -443,7 +297,7 @@ class TestOutputGeneration:
 
         H, W, y, x = small_grid
         u, v = constant_wind
-        result = run_inference(gaussian_field, [(u, v)], None, None, y, x, ForecastConfig.physics_only())
+        result = run_inference(gaussian_field, [(u, v)], None, y, x, ForecastConfig())
         paths = export_geotiff(result, tmp_path)
         assert len(paths) == 4
         for p in paths:
@@ -456,7 +310,7 @@ class TestOutputGeneration:
 
         H, W, y, x = small_grid
         u, v = constant_wind
-        result = run_inference(gaussian_field, [(u, v)], None, None, y, x, ForecastConfig.physics_only())
+        result = run_inference(gaussian_field, [(u, v)], None, y, x, ForecastConfig())
         path = export_netcdf(result, tmp_path)
         assert Path(path).exists()
         import xarray as xr
@@ -470,7 +324,7 @@ class TestOutputGeneration:
 
         H, W, y, x = small_grid
         u, v = constant_wind
-        result = run_inference(gaussian_field, [(u, v)], None, None, y, x, ForecastConfig.physics_only())
+        result = run_inference(gaussian_field, [(u, v)], None, y, x, ForecastConfig())
         path = export_wind_geojson(result, tmp_path, stride=4)
         assert Path(path).exists()
         gj = json.loads(Path(path).read_text())
@@ -485,7 +339,7 @@ class TestOutputGeneration:
 
         H, W, y, x = small_grid
         u, v = constant_wind
-        result = run_inference(gaussian_field, [(u, v)], None, None, y, x, ForecastConfig.physics_only())
+        result = run_inference(gaussian_field, [(u, v)], None, y, x, ForecastConfig())
         ds = result.to_xarray()
         for var in ["no2_physics", "no2_hybrid", "confidence", "mass_error"]:
             assert var in ds
@@ -504,22 +358,6 @@ class TestForecastEngine:
         engine = ForecastEngine()
         result = engine.predict(gaussian_field, u, v, y, x)
         assert result.horizons_min == [30, 60, 90, 120]
-
-    def test_convlstm_is_off_by_default_even_with_history(self, small_grid, gaussian_field, constant_wind, tmp_path, monkeypatch):
-        from ml_engine.forecasting import inference
-        from ml_engine.forecasting.engine import ForecastEngine
-
-        monkeypatch.setattr(inference, "ConvLSTMResidualModel", lambda *a, **k: pytest.fail("ConvLSTM was loaded"))
-        checkpoint = tmp_path / "model.pt"
-        checkpoint.touch()
-        H, W, y, x = small_grid
-        u, v = constant_wind
-        result = ForecastEngine(checkpoint_path=checkpoint).predict(
-            gaussian_field, u, v, y, x,
-            dynamic_history=np.zeros((4, 10, H, W), dtype=np.float32),
-            static_feat=np.zeros((7, H, W), dtype=np.float32),
-        )
-        assert not result.no2_residual.any()
 
     def test_predict_and_export(self, small_grid, gaussian_field, constant_wind, tmp_path):
         from ml_engine.forecasting.engine import ForecastEngine
@@ -597,39 +435,4 @@ class TestExtendedPhysics:
         assert ds["no2_forecast"].shape == (4, H, W)
         assert float(ds["no2_forecast"].values[-1, H // 2, W // 2]) > 0.0
 
-
-# ---------------------------------------------------------------------------
-# 12. Synthetic Atmospheric Sequence Generator & Dual Loader Tests
-# ---------------------------------------------------------------------------
-
-class TestSyntheticAndDualLoader:
-    @pytest.mark.parametrize("scenario", [
-        "shifting_wind",
-        "rotating_vortex",
-        "plume_merging",
-        "plume_splitting",
-        "mountain_deflection",
-        "urban_hotspot",
-    ])
-    def test_synthetic_scenarios(self, scenario):
-        from ml_engine.forecasting.datasets.synthetic import SyntheticAtmosphericGenerator
-
-        gen = SyntheticAtmosphericGenerator(seed=42)
-        dyn, sta, tgt, meta = gen.generate_sample(h=32, w=32, seq_len=4, output_horizons=4, scenario=scenario)
-
-        assert dyn.shape == (4, 10, 32, 32)
-        assert sta.shape == (7, 32, 32)
-        assert tgt.shape == (4, 32, 32)
-        assert meta["scenario"] == scenario
-        assert not np.isnan(dyn).any()
-        assert not np.isnan(tgt).any()
-
-    def test_dual_dataset_loader_synthetic_mode(self):
-        from ml_engine.forecasting.datasets.loader import load_dataset
-
-        train_ds, val_ds = load_dataset(mode="synthetic", num_samples=8, h=24, w=24)
-        assert len(train_ds) > 0
-        assert len(val_ds) > 0
-        sample = train_ds[0]
-        assert sample["dynamic"].shape[1:] == (10, 24, 24)
 

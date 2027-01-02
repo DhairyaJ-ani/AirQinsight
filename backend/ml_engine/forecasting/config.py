@@ -137,164 +137,6 @@ class PhysicsConfig:
 
 
 # ---------------------------------------------------------------------------
-# ConvLSTM residual model
-# ---------------------------------------------------------------------------
-
-@dataclass
-class ConvLSTMConfig:
-    """Architecture of the ConvLSTM residual correction network."""
-
-    # Sequence length fed to the network (number of 30-min frames before t0).
-    seq_len: int = 4  # t-90, t-60, t-30, t0
-
-    # Spatial patch size (pixels) around each cell (must be odd).
-    patch_size: int = 64
-
-    # ConvLSTM hidden channels.
-    hidden_channels: int = 64
-
-    # Number of ConvLSTM layers.
-    num_layers: int = 3
-
-    # Kernel size for ConvLSTM cell convolutions.
-    kernel_size: int = 3
-
-    # Whether to add a U-Net encoder before the ConvLSTM.
-    use_unet_encoder: bool = True
-
-    # U-Net encoder depths (out_channels at each scale).
-    unet_channels: tuple[int, ...] = (32, 64, 128)
-
-    # Dropout rate applied after each ConvLSTM layer.
-    dropout: float = 0.1
-
-    # Number of dynamic input channels per frame.
-    # [NO₂, prev_NO₂, CO, wind_u, wind_v, wind_speed, temp, pressure, humidity, BLH]
-    dynamic_channels: int = 10
-
-    # Number of static input channels (stacked once).
-    # [DEM, slope, road_density, built_up, night_lights, population, power_plants]
-    static_channels: int = 7
-
-    # Output channels: residual correction for each of the 4 horizons.
-    output_horizons: int = 4
-
-
-# ---------------------------------------------------------------------------
-# Training
-# ---------------------------------------------------------------------------
-
-@dataclass
-class TrainerConfig:
-    """Training loop hyper-parameters."""
-
-    # Batch size (number of spatial patches per gradient step).
-    batch_size: int = 8
-
-    # Maximum epochs before stopping.
-    max_epochs: int = 100
-
-    # Learning rate for AdamW.
-    learning_rate: float = 3e-4
-
-    # Weight decay.
-    weight_decay: float = 1e-4
-
-    # Gradient clipping max norm.
-    grad_clip: float = 1.0
-
-    # Early-stopping patience (epochs without improvement on validation loss).
-    patience: int = 10
-
-    # Whether to use mixed precision (torch.cuda.amp).
-    use_amp: bool = True
-
-    # Checkpoint directory.
-    checkpoint_dir: Path = Path("models/forecasting")
-
-    # How often to save a checkpoint (epochs).
-    save_every: int = 5
-
-    # Random seed for reproducibility.
-    seed: int = 42
-
-    # Train / validation split (fraction of sequences used for validation).
-    val_fraction: float = 0.15
-
-    # Device configuration ("auto", "mps", "cuda", "cpu").
-    # On Apple Silicon Macs, "auto" resolves to "mps" with fallback to "cpu".
-    device: str = "auto"
-
-    # TensorBoard logging directory and toggle.
-    log_dir: Path = Path("runs/forecasting")
-    use_tensorboard: bool = True
-
-    # Loss weights.
-    loss_mse_weight: float = 1.0
-    loss_gradient_weight: float = 0.3
-    loss_mass_weight: float = 0.2
-
-
-# ---------------------------------------------------------------------------
-# Data / dataset
-# ---------------------------------------------------------------------------
-
-@dataclass
-class DatasetConfig:
-    """Settings for the global historical data downloader and caching system."""
-
-    # Root for all cached HDF5 / NetCDF tiles.
-    cache_dir: Path = Path("cache/forecasting")
-
-    # Training period.
-    train_start: str = "2019-01-01"
-    train_end: str = "2024-12-31"
-
-    # Test period (no leakage — entirely after training).
-    test_start: str = "2025-01-01"
-    test_end: str = "2025-12-31"
-
-    # Sentinel-5P product type for downloads.
-    s5p_product: str = "OFFL"
-
-    # ERA5 variables to download.
-    era5_variables: tuple[str, ...] = (
-        "u_component_of_wind",
-        "v_component_of_wind",
-        "surface_pressure",
-        "2m_temperature",
-        "2m_dewpoint_temperature",
-        "specific_humidity",
-        "sensible_heat_flux",
-        "latent_heat_flux",
-    )
-
-    # GEOS-CF variable.
-    geoscf_variable: str = "ZPBL"
-
-    # Spatial resolution for training tiles (degrees).
-    tile_res_deg: float = 0.0025
-
-    # Number of tiles to generate per city per month.
-    tiles_per_city_month: int = 10
-
-    # Cities to include in the global training set.
-    # Extend this list to add new regions without changing the pipeline.
-    global_cities: tuple[str, ...] = (
-        # India (already have CPCB ground truth)
-        "Mumbai", "Delhi", "Kolkata", "Chennai", "Bangalore",
-        "Pune", "Hyderabad", "Ahmedabad", "Jaipur", "Lucknow",
-        # International (plug-in ground truth later)
-        "Beijing", "Shanghai", "Seoul", "Tokyo",
-        "London", "Paris", "Berlin", "Rome",
-        "New York", "Los Angeles", "Chicago",
-        "São Paulo", "Mexico City",
-        "Cairo", "Lagos",
-        "Sydney", "Melbourne",
-    )
-
-
-# ---------------------------------------------------------------------------
 # Output
 # ---------------------------------------------------------------------------
 
@@ -336,17 +178,10 @@ class ForecastConfig:
     """Master configuration object for the spatiotemporal forecasting engine."""
 
     physics: PhysicsConfig = field(default_factory=PhysicsConfig)
-    convlstm: ConvLSTMConfig = field(default_factory=ConvLSTMConfig)
-    trainer: TrainerConfig = field(default_factory=TrainerConfig)
-    dataset: DatasetConfig = field(default_factory=DatasetConfig)
     output: OutputConfig = field(default_factory=OutputConfig)
 
     # Earth Engine project (overridden by EE_PROJECT env var at runtime).
     ee_project: str | None = None
-
-    # Adds the ConvLSTM output on top of physics. Off: it scored worse than physics alone against
-    # CPCB stations (see README section 1.7).
-    use_ai_residual: bool = False
 
     # If True, log detailed step-by-step timing.
     verbose: bool = False
@@ -355,10 +190,3 @@ class ForecastConfig:
     def for_pollutant(cls, key: str, **physics_overrides) -> "ForecastConfig":
         """Forecast config whose physics solver uses ``key``'s own parameters."""
         return cls(physics=PhysicsConfig.for_pollutant(key, **physics_overrides))
-
-    @classmethod
-    def physics_only(cls) -> "ForecastConfig":
-        """Convenience constructor: physics solver only, no AI residual."""
-        cfg = cls()
-        cfg.use_ai_residual = False
-        return cfg

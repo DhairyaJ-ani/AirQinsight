@@ -123,12 +123,10 @@ def test_live_streams_refuse_another_site(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_downloads_and_drone_position_need_a_login(client, auth_client):
-    assert (await auth_client.post("/api/v1/pollutants/openaq/fetch", json={})).status_code == 403  # admin only
     from app.main import app
 
     app.dependency_overrides.clear()
-    for method, path in (("POST", "/api/v1/pollutants/openaq/fetch"), ("GET", "/api/v1/pollutants/openaq/mumbai/live"),
-                         ("GET", "/api/v1/drone/telemetry"), ("POST", "/api/v1/drone/calibrate_acc")):
+    for method, path in (("GET", "/api/v1/drone/telemetry"), ("POST", "/api/v1/drone/calibrate_acc")):
         assert (await client.request(method, path, json={})).status_code == 401
 
 
@@ -138,7 +136,7 @@ async def test_model_files_are_not_served(client):
 
 
 OPERATOR_ONLY = [("POST", "/api/v1/drone/calibrate_acc"), ("POST", "/api/v1/drone/calibrate_mag"), ("GET", "/api/v1/drone/telemetry"), ("POST", "/api/v1/drone/haze"),
-                 ("GET", "/api/v1/pollutants/openaq/mumbai/live"), ("POST", "/api/v1/pollutants/openaq/fetch"), ("POST", "/api/v1/downscale/process")]
+                 ("POST", "/api/v1/downscale/process")]
 
 
 @pytest.mark.asyncio
@@ -162,7 +160,6 @@ async def test_the_owner_at_this_computer_counts_as_operator_only_in_demo_mode(c
     assert await upload() == 401
     monkeypatch.setattr(settings, "LOCAL_DEMO_MODE", True)
     assert await upload() == 200
-    assert (await client.post("/api/v1/pollutants/openaq/fetch", json={})).status_code == 403  # never without an admin
 
 
 def test_only_tokens_signed_by_us_are_accepted(monkeypatch):

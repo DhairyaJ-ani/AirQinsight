@@ -266,7 +266,7 @@ export default function Sidebar({
                           ~250 m GRID
                         </span>
                       </div>
-                      <div className="text-[10px] text-zinc-400 truncate">XGBoost + Random Forest + LightGBM, NO₂</div>
+                      <div className="text-[10px] text-zinc-400 truncate">Estimated NO₂ near the ground</div>
                     </div>
                   </div>
                   <div className="relative inline-flex items-center cursor-pointer shrink-0 ml-2">

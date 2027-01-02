@@ -97,7 +97,7 @@ export default function SourceContributions({ lat, lon, date, pollutant, sources
   const checks = new Map((data?.sites ?? []).map((x) => [x.id, x]));
   const cell = data?.cell;
   const station = data?.limit?.station;
-  const atStation = !!station && station.km <= 0.3; // AT_STATION_KM in site_evidence.py: measured, so no estimate
+  const atStation = !!station && station.km <= 0.3; // AT_STATION_KM in site_evidence.py: measured (station or uploaded), so no estimate
 
   const limitBox = data?.limit && (
     <div className="p-2.5 rounded bg-surface border border-line text-[11px]">

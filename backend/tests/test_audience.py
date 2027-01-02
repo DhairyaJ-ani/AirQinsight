@@ -134,7 +134,7 @@ def test_the_note_names_the_office_of_the_station(monkeypatch, language, bmc, lo
     def page_one(*found):
         monkeypatch.setattr(audience, "_stations", lambda _facts: [{"station": n, "value": v, "over": v > 80, "twice": False} for n, v in found])
         monkeypatch.setattr(audience, "_map", lambda *_: [])
-        facts = {"area": {"name": "Mumbai"}, "date": "2026-12-19", "hotspots": [], "drone_lines": ["x"]}
+        facts = {"area": {"name": "Mumbai", "bbox": (72.8, 18.9, 73.0, 19.3)}, "date": "2026-12-19", "hotspots": [], "drone_lines": ["x"]}
         monkeypatch.setattr(audience.tx, "method_text", lambda *_: "")
         story = audience.officer_story(facts, language, pdf._styles("Helvetica", "Helvetica-Bold", False), 480)
         story = story[:next(i for i, f in enumerate(story) if isinstance(f, PageBreak))]

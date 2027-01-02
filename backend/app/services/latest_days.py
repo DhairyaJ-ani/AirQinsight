@@ -428,7 +428,7 @@ def forget() -> None:
     from ml_engine.report import station_check, station_hours
 
     for cached in (site_evidence._days, site_evidence._mixing_height, upload_data._stored_day, simulator_service._load_surface_map, upload_data.plume_day, upload_data.hourly_wind,
-                   flight_service.simulator_targets, map_picture.map_png, station_check._stored, station_hours._store, station_hours._pair,
+                   flight_service.simulator_targets, map_picture._draw, station_check._stored, station_hours._store, station_hours._pair,
                    station_hours.pm25_days, station_hours.seasons):
         cached.cache_clear()
 

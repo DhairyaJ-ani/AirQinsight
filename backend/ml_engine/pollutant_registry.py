@@ -606,7 +606,7 @@ _O3_ENTRY = RegistryEntry(
             regulator="CPCB",
             pollutant="o3",
             averaging_period="8h",
-            concentration_limit=180.0,
+            concentration_limit=100.0,
             unit="µg/m³",
             measurement_type_required="surface_concentration",
             notes=(
@@ -645,34 +645,6 @@ def get_registry_entry(key: str) -> RegistryEntry:
             f"Unknown pollutant '{key}'. Supported: {list(POLLUTANT_REGISTRY)}"
         )
     return entry
-
-
-def get_model_capability(pollutant: str, model_type: str) -> ModelCapability:
-    """Return the model capability level for a pollutant + model type combination."""
-    try:
-        entry = get_registry_entry(pollutant)
-        m = entry.get_model(model_type)
-        return m.capability if m else "unsupported"
-    except KeyError:
-        return "unsupported"
-
-
-def assert_surface_measurement(pollutant: str, measurement_type: str) -> None:
-    """Raise ValueError if measurement_type is not surface_concentration.
-
-    Used by compliance agent to block column data from being compared to NAAQS.
-    """
-    if measurement_type != "surface_concentration":
-        raise ValueError(
-            f"Compliance check for {pollutant.upper()} requires surface_concentration data. "
-            f"Received measurement_type='{measurement_type}'. "
-            "Satellite column or model-derived fields cannot be directly compared to NAAQS thresholds."
-        )
-
-
-def list_registry() -> list[dict]:
-    """Serializable summary of all registry entries."""
-    return [entry.to_dict() for entry in POLLUTANT_REGISTRY.values()]
 
 
 def list_registry_entries() -> list[RegistryEntry]:

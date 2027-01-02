@@ -78,7 +78,7 @@ async def test_no_drone_where_a_station_can_check(language):
 
 @pytest.mark.parametrize("language", ["hi", "mr"])
 def test_station_forecast_lines_leave_no_english(language):
-    for line in ("PM2.5 forecast (XGBoost + LightGBM on CPCB readings), average of 17 CPCB stations in Mumbai:",
+    for line in ("PM2.5 forecast from CPCB readings, average of 17 CPCB stations in Mumbai:",
                  "• 30 Dec 21:00: 71 µg/m³ (latest reading, 12 h old)"):
         out = translate(line, language)
         assert not any(word in out for word in ("forecast", "average", "stations", "latest", "old")), out

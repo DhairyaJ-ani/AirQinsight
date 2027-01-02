@@ -6,6 +6,7 @@
 | PM2.5, PM10, SO₂, O₃, CO | CAMS global analysis through Open-Meteo, resampled, not downscaled | same | CAMS and Open-Meteo terms |
 | Station readings | CPCB and state boards through OpenAQ, daily means of at least 12 hours | same | OpenAQ and the station owner's terms |
 | Weather | ERA5-Land; mixing height from NASA GEOS-CF, **estimated from October 2026 on** because that source has no data | same | Copernicus and NASA terms |
+| Weather forecasts (Delhi PM2.5 station forecast only) | [Open-Meteo](https://open-meteo.com/), DWD ICON model | since February 2025 | CC BY 4.0, free for non-commercial use |
 | Ground-level NO₂ map, ~250 m cells | This project's model | same | see below |
 
 The satellite itself measures areas of about 5.5 × 3.5 km below its track, larger towards the edges (7 × 3.5 km before 6 August 2019), once a day around 13:30.

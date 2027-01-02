@@ -1,41 +1,21 @@
-"""Tests for the new enhancements across Downscaling, Forecasting, XAI, and Reporting.
+"""Tests for the new enhancements across Downscaling and Forecasting.
 
 Covers:
 - Downscaling temporal and spatial splitting & weight calibration
 - Mask-aware forecast loss & persistence baseline
-- Explainable AI perturbation sensitivity & data quality indicators
-- Report evidence schema validation and audience prompt generation
 """
 
 import numpy as np
 import pandas as pd
 import pytest
 import torch
-import torch.nn as nn
 
 from ml_engine.downscaling.ensemble import (
     calibrate_ensemble_weights_on_val,
     spatial_split,
     temporal_split,
 )
-from ml_engine.forecasting.losses import MaskAwareForecastLoss
 from ml_engine.forecasting.metrics import PersistenceBaseline
-from ml_engine.report.analysis import (
-    build_audience_narrative_prompts,
-    build_evidence_bundle,
-)
-from ml_engine.report.evidence_schema import (
-    AudienceType,
-    EvalMetricsEvidence,
-    HotspotEvidence,
-    ReportEvidence,
-    ValidationStatus,
-    validate_evidence,
-)
-from ml_engine.xai.shap_service import (
-    compute_data_quality,
-    explain_forecast_perturbation,
-)
 
 
 def test_temporal_split():
@@ -76,24 +56,6 @@ def test_calibrate_ensemble_weights():
     assert weights["xgboost"] >= weights["random_forest"]
 
 
-def test_mask_aware_forecast_loss():
-    """Verify MaskAwareForecastLoss ignores cloud-masked / NaN pixels."""
-    loss_fn = MaskAwareForecastLoss()
-    pred = torch.ones((2, 4, 16, 16), requires_grad=True)
-    target = torch.ones((2, 4, 16, 16))
-
-    # Mask half the pixels as invalid
-    mask = torch.ones((2, 4, 16, 16), dtype=torch.bool)
-    mask[:, :, :, :8] = False  # Left half invalid
-
-    # Intentionally corrupt target in invalid region
-    target[:, :, :, :8] = 999.0
-
-    res = loss_fn(pred, target, valid_mask=mask)
-    assert res["mse"].item() == pytest.approx(0.0, abs=1e-5)
-    assert res["valid_fraction"] == 0.5
-
-
 def test_persistence_baseline():
     """Verify PersistenceBaseline calculates skill accurately across horizons."""
     baseline = PersistenceBaseline(horizon_mins=[30, 60])
@@ -103,94 +65,6 @@ def test_persistence_baseline():
     res = baseline.evaluate(initial, targets)
     assert res.per_horizon[0]["mae"] == pytest.approx(0.0, abs=1e-4)
     assert res.per_horizon[1]["mae"] == pytest.approx(10.0, abs=1e-4)
-
-
-def test_forecast_perturbation_xai():
-    """Verify input perturbation sensitivity analysis on ConvLSTM proxy model."""
-    class SimpleConvModel(nn.Module):
-        def __init__(self):
-            super().__init__()
-            self.weight = nn.Parameter(torch.tensor([3.0, 1.0, 0.5, 0.1, 0.1, 0.1]))
-
-        def forward(self, x):
-            # x shape (B, T, C, H, W)
-            weights = self.weight.view(1, 1, 6, 1, 1)
-            return (x * weights).sum(dim=(1, 2))  # (B, H, W)
-
-    model = SimpleConvModel()
-    dummy_input = torch.randn(1, 4, 6, 8, 8)
-    channels = ["s5p_no2", "u_wind", "v_wind", "blh", "t2m", "prev_no2"]
-
-    res = explain_forecast_perturbation(model, dummy_input, channel_names=channels)
-    assert res["method"].startswith("Input Perturbation")
-    assert res["ranked_channels"][0] == "s5p_no2"
-    assert "caveats" in res
-
-
-def test_data_quality_indicator():
-    """Verify OOD and cloud-mask flags are accurately reported."""
-    feats = np.array([10.0, 0.5])
-    names = ["wind", "density"]
-    stats = {"wind": (2.0, 1.0), "density": (0.5, 0.1)}  # wind is > 3 sigma OOD
-
-    indicator = compute_data_quality(feats, names, training_stats=stats, cloud_fraction=0.35)
-    assert indicator.n_ood_features == 1
-    assert "wind" in indicator.ood_feature_names
-    assert indicator.quality_level == "degraded"
-
-
-def test_report_evidence_validation():
-    """Verify evidence validation rejects unsupported claims."""
-    eval_bad = EvalMetricsEvidence(
-        spatial_r2=0.95,
-        n_validation_samples=0,  # 0 samples claiming 0.95 R²!
-        is_synthetic_baseline=False,
-    )
-    evidence_bad = ReportEvidence(
-        location_label="Delhi",
-        observation_period="2026-10-12",
-        data_sources=["S5P"],
-        spatial_resolution_km=1.0,
-        model_version="v1",
-        validation_status=ValidationStatus.CALIBRATED,
-        evaluation_metrics=eval_bad,
-    )
-    is_valid, errors = validate_evidence(evidence_bad)
-    assert not is_valid
-    assert any("0 reported validation samples" in e for e in errors)
-
-
-def test_mask_aware_forecast_loss_edge_cases():
-    """Verify MaskAwareForecastLoss gracefully handles all-invalid masks, NaNs, and autograd."""
-    loss_fn = MaskAwareForecastLoss()
-    pred = torch.randn((2, 4, 16, 16), requires_grad=True)
-
-    # 1. Target contains NaNs and Infs, mask is all False (all-invalid)
-    target_nan = torch.full((2, 4, 16, 16), float("nan"))
-    all_invalid_mask = torch.zeros((2, 4, 16, 16), dtype=torch.bool)
-
-    losses = loss_fn(pred, target_nan, valid_mask=all_invalid_mask)
-    assert not torch.isnan(losses["total"])
-    assert not torch.isinf(losses["total"])
-    assert losses["total"].item() == pytest.approx(0.0)
-
-    # Verify gradients can backprop without generating NaN or breaking the graph
-    losses["total"].backward()
-    assert pred.grad is not None
-    assert not torch.isnan(pred.grad).any()
-
-    # 2. Target has isolated finite islands surrounded by NaNs
-    pred.grad.zero_()
-    target_mixed = torch.full((2, 4, 16, 16), float("nan"))
-    target_mixed[:, :, 4:12, 4:12] = 25.0
-    partial_mask = torch.isfinite(target_mixed)
-
-    losses_mixed = loss_fn(pred, target_mixed, valid_mask=partial_mask)
-    assert not torch.isnan(losses_mixed["total"])
-    assert losses_mixed["total"].item() > 0.0
-
-    losses_mixed["total"].backward()
-    assert not torch.isnan(pred.grad).any()
 
 
 def test_calibrate_ensemble_weights_degenerate_cases():
@@ -220,5 +94,3 @@ def test_calibrate_ensemble_weights_degenerate_cases():
     y_all_nan = np.full(5, float("nan"))
     weights_fallback = calibrate_ensemble_weights_on_val(y_all_nan, preds_nan)
     assert pytest.approx(sum(weights_fallback.values()), 0.01) == 1.0
-
-

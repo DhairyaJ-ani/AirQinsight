@@ -162,7 +162,7 @@ class TestInferenceWiring:
         y, x = grid
         c0 = np.full((H, W), C0, dtype=np.float32)
         wind = [(np.zeros((H, W), np.float32), np.zeros((H, W), np.float32))]
-        return run_inference(c0, wind, None, None, y, x, cfg=cfg, **kw)
+        return run_inference(c0, wind, None, y, x, cfg=cfg, **kw)
 
     def test_so2_forecast_uses_so2_physics(self, grid):
         from ml_engine.forecasting.config import ForecastConfig

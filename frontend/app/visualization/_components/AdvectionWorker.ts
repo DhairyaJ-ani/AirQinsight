@@ -63,7 +63,7 @@ if (typeof self !== 'undefined') {
   self.onmessage = (event: MessageEvent<AdvectMessage>) => {
     if (event.data?.type !== 'ADVECT') return;
     const no2 = advect(event.data);
-    (self as unknown as DedicatedWorkerGlobalScope).postMessage({ type: 'ADVECT_RESULT', no2 } as AdvectResultMessage, [
+    (self as unknown as Worker).postMessage({ type: 'ADVECT_RESULT', no2 } as AdvectResultMessage, [
       no2.buffer,
     ]);
   };

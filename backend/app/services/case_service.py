@@ -350,7 +350,7 @@ def brief(name: str, date: str, language: str = "en") -> dict:
     language = language if language in TEXT else "en"
     t, area = TEXT[language], places.area(name)
     lat, lon, box = area["lat"], area["lon"], tuple(float(v) for v in area["bbox"].split(","))
-    that_day = places.day_lines(name, date, language) if places.stations(name) else []
+    that_day = places.day_lines(name, date, language) if places.stations(name) else places.street_lines(name, date, language)
     measured = [*that_day, *places.station_lines(name, language)]
     if any((stored_day_mean(s["sensor_id"], date) or 0) > accuracy.LIMIT for s in places.stations(name)):
         measured.insert(len(that_day), t["over"])

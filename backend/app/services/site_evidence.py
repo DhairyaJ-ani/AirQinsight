@@ -166,6 +166,27 @@ AT_STATION_KM = 0.3  # about one cell of the 250 m map: the station measures thi
 
 
 def limit_check(lat: float, lon: float, date: str, estimate: float | None) -> dict:
+    """``_station_check``, but readings that were uploaded for this very spot and day come before a station further away and
+    before the map. Below ``MIN_HOURS`` hours they are shown, but the 24-hour limit stays with the station."""
+    from app.services import street_readings
+
+    official = _station_check(lat, lon, date, estimate)
+    if official["station"] and official["station"]["km"] <= AT_STATION_KM:
+        return official
+    spots = [(_apart(lat, lon, s["lat"], s["lon"])[0], s) for s in street_readings.readings_of(date)]
+    km, spot = min(spots, key=lambda s: s[0], default=(math.inf, None))
+    if km > AT_STATION_KM:
+        return official
+    station = {"name": spot["station"], "km": round(km, 1), "value": spot["value"], "hours": spot["by_hour"], "estimated": [], "days": [], "uploaded": True}
+    said = f"Uploaded readings at this spot: {spot['value']} µg/m³ on average over {spot['hours']} hour{'' if spot['hours'] == 1 else 's'} that day. "
+    if street_readings.whole_day(spot):
+        return {"status": "over" if spot["value"] > 80 else "within", "station": station,
+                "text": said + "India's 24-hour limit is 80. They are not from an official station."}
+    return {"status": official["status"], "station": station,
+            "text": said + "That is too short for the 24-hour limit. " + _station_check(lat, lon, date, None)["text"]}
+
+
+def _station_check(lat: float, lon: float, date: str, estimate: float | None) -> dict:
     """Was India's 24-hour NO2 limit kept at a point that day? {"status": over | within | unconfirmed, "text",
     "station": the deciding station's {"name", "km", "value", "hours", "days"} or None}.
     Only a CPCB station within ``VERIFY_KM`` decides: the map misses high readings, so it never clears a place."""

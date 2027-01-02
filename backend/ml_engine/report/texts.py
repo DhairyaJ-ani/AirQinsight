@@ -768,17 +768,22 @@ def _measured(facts: dict) -> tuple[list[tuple[str, float]], list[tuple[str, flo
 
 
 def measured_text(facts: dict, lang: str) -> str:
+    from app.services import street_readings
+
+    street = street_readings.text(facts["date"], facts["area"]["bbox"], lang)
     found, over = _measured(facts)
     if not found:
-        return ""
+        return street
     names = ", ".join(f"{n} {v:.0f}" for n, v in (over[:4] or found[:1]))
-    return MEASURED[lang]["over" if over else "none_over"].format(a=len(over), n=len(found), ug=UG, names=names)
+    return f"{MEASURED[lang]['over' if over else 'none_over'].format(a=len(over), n=len(found), ug=UG, names=names)} {street}".strip()
 
 
 def shown_status(facts: dict) -> str:
-    """The map's status, but never "normal" on a day when a station in the area was above the limit."""
+    """The map's status, but never "normal" on a day when a station or uploaded street readings in the area were above the limit."""
+    from app.services import street_readings
+
     status = facts["current"]["status"]
-    return "elevated" if status == "normal" and _measured(facts)[1] else status
+    return "elevated" if status == "normal" and (_measured(facts)[1] or street_readings.over(facts["date"], facts["area"]["bbox"])) else status
 
 
 def status_text(facts: dict, lang: str) -> str:

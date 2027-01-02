@@ -1,17 +1,7 @@
-"""Inference module for the hybrid physics + AI forecasting engine.
+"""Runs the physics forecast of a map and exports it.
 
-Integrates:
 1. ImprovedPhysicsSolver  – 30-min frames from advection-diffusion-decay.
-2. ConvLSTMResidualModel  – learned correction on top of physics.
-3. Output export          – GeoTIFF / NetCDF / GeoJSON / confidence maps.
-
-Entry points
-------------
-run_inference(c0, wind_sequence, dynamic_history, static_feat, cfg)
-    → ForecastResult (numpy + xarray, no torch dependency at call site)
-
-Both CPU (no torch) and GPU (torch + CUDA) are supported.  If torch is
-unavailable, only the physics component runs.
+2. Output export          – GeoTIFF / NetCDF / GeoJSON / confidence maps.
 """
 
 from __future__ import annotations
@@ -28,7 +18,6 @@ import xarray as xr
 
 from .config import ForecastConfig
 from .physics import ImprovedPhysicsSolver
-from .convlstm import ConvLSTMResidualModel
 from .metrics import ForecastMetrics
 
 log = logging.getLogger(__name__)
@@ -46,8 +35,7 @@ class ForecastResult:
     ----------
     horizons_min  : list of forecast horizons in minutes, e.g. [30, 60, 90, 120]
     no2_physics   : (horizons, H, W) float32 – physics-only prediction
-    no2_residual  : (horizons, H, W) float32 – AI correction (zeros if no torch)
-    no2_hybrid    : (horizons, H, W) float32 – physics + residual (clipped ≥0)
+    no2_hybrid    : (horizons, H, W) float32 – the physics forecast, never below 0
     confidence    : (horizons, H, W) float32 – per-pixel confidence 0–1
     mass_error    : list[float] – relative mass conservation error per horizon
     wind_u        : (H, W) float32 – last used ERA5 U wind
@@ -57,7 +45,6 @@ class ForecastResult:
     """
     horizons_min: list[int]
     no2_physics:  np.ndarray
-    no2_residual: np.ndarray
     no2_hybrid:   np.ndarray
     confidence:   np.ndarray
     mass_error:   list[float]
@@ -86,7 +73,6 @@ class ForecastResult:
         ds = xr.Dataset(
             {
                 "no2_physics":  xr.DataArray(self.no2_physics,  coords=coords, dims=dims, attrs={"units": "ug m-3"}),
-                "no2_residual": xr.DataArray(self.no2_residual, coords=coords, dims=dims, attrs={"units": "ug m-3"}),
                 "no2_hybrid":   xr.DataArray(self.no2_hybrid,   coords=coords, dims=dims, attrs={"units": "ug m-3"}),
                 "confidence":   xr.DataArray(self.confidence,   coords=coords, dims=dims, attrs={"units": "0-1"}),
                 "mass_error":   xr.DataArray(
@@ -147,29 +133,23 @@ def _compute_confidence(
 def run_inference(
     c0: np.ndarray,
     wind_sequence: list[tuple[np.ndarray, np.ndarray]],
-    dynamic_history: np.ndarray | None,
     static_feat: np.ndarray | None,
     y: np.ndarray,
     x: np.ndarray,
     cfg: ForecastConfig | None = None,
-    checkpoint_path: str | Path | None = None,
     preserve_mass: bool = True,
     base_skill: float = 0.63,
     mixing_height_m: float | np.ndarray | None = None,
 ) -> ForecastResult:
-    """Run the full hybrid physics + AI forecasting pipeline.
+    """Run the physics forecast.
 
     Parameters
     ----------
     c0              : (H, W) initial surface NO₂ field (µg m⁻³).
     wind_sequence   : list of (u, v) arrays, one per ERA5 hour.
-    dynamic_history : (seq_len, dynamic_channels, H, W) feature sequence ending
-                      at t0.  Pass None to skip AI correction.
-    static_feat     : (static_channels, H, W) static features.
-                      Pass None to skip AI correction.
+    static_feat     : (static_channels, H, W) terrain and sources, or None.
     y, x            : latitude / longitude coordinate arrays.
     cfg             : ForecastConfig (defaults to ForecastConfig() if None).
-    checkpoint_path : path to ConvLSTM checkpoint (.pt file).
     preserve_mass   : enforce mass conservation at each 30-min export.
     base_skill      : baseline temporal correlation for confidence map.
     mixing_height_m : boundary-layer height (m), scalar or (H, W); sets the
@@ -222,38 +202,11 @@ def run_inference(
     horizons_min   = physics_ds["horizon_min"].values.tolist()
 
     # ------------------------------------------------------------------ #
-    # 2. AI residual (optional)
-    # ------------------------------------------------------------------ #
-    residual = np.zeros_like(physics_frames)
-
-    if (
-        cfg.use_ai_residual
-        and dynamic_history is not None
-        and static_feat is not None
-        and checkpoint_path is not None
-        and Path(checkpoint_path).exists()
-    ):
-        try:
-            model = ConvLSTMResidualModel(cfg.convlstm, checkpoint_path=checkpoint_path)
-            raw_residual = model.predict(dynamic_history, static_feat)  # (output_horizons, H, W)
-            # Align horizons (model may predict fewer than physics solver)
-            n_h = min(raw_residual.shape[0], len(horizons_min))
-            residual[:n_h] = raw_residual[:n_h]
-            log.info("AI residual applied from %s (%d horizons)", checkpoint_path, n_h)
-        except Exception as exc:
-            log.warning("AI residual skipped (%s) – using physics only", exc)
-
-    # ------------------------------------------------------------------ #
-    # 3. Hybrid output
-    # ------------------------------------------------------------------ #
-    hybrid = np.clip(physics_frames + residual, 0.0, None).astype(np.float32)
-
-    # ------------------------------------------------------------------ #
-    # 4. Confidence maps
+    # 2. Confidence maps
     # ------------------------------------------------------------------ #
     conf_1d = _compute_confidence(mass_errors, horizons_min, base_skill=base_skill)
     # Broadcast to spatial dims
-    conf = np.broadcast_to(conf_1d[:, None, None], hybrid.shape).copy().astype(np.float32)
+    conf = np.broadcast_to(conf_1d[:, None, None], physics_frames.shape).copy().astype(np.float32)
 
     # Last wind used (first element of wind_sequence = overpass hour)
     u0, v0 = wind_sequence[0]
@@ -261,8 +214,7 @@ def run_inference(
     return ForecastResult(
         horizons_min=[int(h) for h in horizons_min],
         no2_physics=physics_frames.astype(np.float32),
-        no2_residual=residual.astype(np.float32),
-        no2_hybrid=hybrid,
+        no2_hybrid=np.clip(physics_frames, 0.0, None).astype(np.float32),
         confidence=conf,
         mass_error=mass_errors,
         wind_u=u0.astype(np.float32),
@@ -273,8 +225,6 @@ def run_inference(
             "physics_emission_mode": cfg.physics.emission_mode,
             "pollutant": cfg.physics.pollutant,
             "physics_mass_policy": cfg.physics.mass_policy,
-            "use_ai_residual": cfg.use_ai_residual,
-            "checkpoint": str(checkpoint_path) if checkpoint_path else None,
         },
     )
 

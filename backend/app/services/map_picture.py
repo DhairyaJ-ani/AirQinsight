@@ -8,7 +8,7 @@ import io
 import numpy as np
 import xarray as xr
 
-from app.services import upload_data
+from app.services import street_readings, upload_data
 from ml_engine.report import accuracy, station_check
 from ml_engine.service import _files_run_dir
 
@@ -16,8 +16,12 @@ MAP_TOP = 100  # ug/m3 at the end of the colour scale; the limit is 80
 AROUND_DEG = 0.06  # shown on each side of a neighbourhood
 
 
-@functools.lru_cache(maxsize=32)
 def map_png(date: str, lat: float | None, lon: float | None) -> bytes | None:
+    return _draw(date, lat, lon, tuple((s["lon"], s["lat"], s["value"]) for s in street_readings.readings_of(date)))
+
+
+@functools.lru_cache(maxsize=32)
+def _draw(date: str, lat: float | None, lon: float | None, street: tuple) -> bytes | None:
     from matplotlib.figure import Figure
 
     day = upload_data._run_day("no2_surface_fine.nc", date, *_fine_axes(date)) if date in upload_data.available_dates() else None
@@ -32,10 +36,12 @@ def map_png(date: str, lat: float | None, lon: float | None) -> bytes | None:
     s = station_check.stations()
     s = s.assign(value=[station_check.stored_day_mean(int(i), date) for i in s["sensor_id"]]).dropna(subset="value")
     ax.scatter(s["lon"], s["lat"], c=s["value"].astype(float), s=90, edgecolors="white", linewidths=1.5, **colours)
-    for r in s.itertuples():
-        ax.annotate(f"{r.value:.0f}", (r.lon, r.lat), xytext=(7, 5), textcoords="offset points", fontsize=8, color="white",
-                    fontweight="bold" if r.value > accuracy.LIMIT else "normal", clip_on=True,
-                    bbox={"boxstyle": "round,pad=0.15", "fc": "#b91c1c" if r.value > accuracy.LIMIT else "#000000aa", "ec": "none"})
+    if street:
+        ax.scatter(*zip(*((x, y) for x, y, _ in street)), c=[v for *_, v in street], marker="s", s=80, edgecolors="white", linewidths=1.5, **colours)
+    for lon_, lat_, value in [*zip(s["lon"], s["lat"], s["value"]), *street]:
+        ax.annotate(f"{value:.0f}", (lon_, lat_), xytext=(7, 5), textcoords="offset points", fontsize=8, color="white",
+                    fontweight="bold" if value > accuracy.LIMIT else "normal", clip_on=True,
+                    bbox={"boxstyle": "round,pad=0.15", "fc": "#b91c1c" if value > accuracy.LIMIT else "#000000aa", "ec": "none"})
     if lat is not None and lon is not None:
         ax.set_xlim(max(x.min(), lon - AROUND_DEG), min(x.max(), lon + AROUND_DEG))
         ax.set_ylim(max(y.min(), lat - AROUND_DEG), min(y.max(), lat + AROUND_DEG))
@@ -43,7 +49,7 @@ def map_png(date: str, lat: float | None, lon: float | None) -> bytes | None:
         ax.set_xlim(x.min(), x.max())
         ax.set_ylim(y.min(), y.max())
     ax.set_aspect(1 / np.cos(np.radians(y.mean())))
-    ax.set_title(f"Ground-level NO₂, {date}\nColours: our model's estimate. Circles: measured at CPCB stations.", fontsize=9)
+    ax.set_title(f"Ground-level NO₂, {date}\nColours: our model's estimate. Circles: measured at CPCB stations.{' Squares: uploaded street readings.' if street else ''}", fontsize=9)
     ax.set_xlabel("Longitude", fontsize=8)
     ax.set_ylabel("Latitude", fontsize=8)
     ax.tick_params(labelsize=7)

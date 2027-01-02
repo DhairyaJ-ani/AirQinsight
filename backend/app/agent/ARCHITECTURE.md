@@ -53,7 +53,7 @@ User Query
 - **Evidence:** `"analysis_agent: mean=85.3, severity=critical"`
 
 ### 2. Forecast Agent (`specialists.py::forecast_agent`)
-- **Wraps:** forecasting engine (ConvLSTM + dispersion)
+- **Wraps:** station forecast at CPCB stations (live readings) and the map's physics forecast
 - **Produces:** `ForecastResult` — movement summary, trend direction, alert texts
 - **Evidence:** `"forecast_agent: wind=3.2 m/s from 270°, trend=rising"`
 
@@ -151,4 +151,4 @@ All existing modules are **reused without duplication**:
 - `flightplan.py` — drone flight planning (wrapped by Drone Agent)
 - `haze.py` — DCP haze estimation (wrapped by Drone Agent)
 - `pdf.py` — PDF report generation (wrapped by Report Agent)
-- `forecasting/` — ConvLSTM engine (wrapped by Forecast Agent)
+- `forecasting/` — physics forecast and station forecast (wrapped by Forecast Agent)

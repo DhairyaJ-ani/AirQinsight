@@ -34,6 +34,12 @@ def _stations(facts: dict) -> list[dict]:
             for name, value in station_check.measured(facts["date"], facts["area"]["bbox"])]
 
 
+def _street(facts: dict, lang: str = "en") -> str:
+    from app.services import street_readings
+
+    return street_readings.text(facts["date"], facts["area"]["bbox"], lang)
+
+
 def _p(text: str, style) -> Paragraph:
     from .pdf import _fmt_markup
     return Paragraph(_fmt_markup(text).replace("NOₓ", "NO<sub>x</sub>"), style)  # the serif font has no ₓ
@@ -227,6 +233,8 @@ def researcher_story(facts: dict, st: dict, page_w: float) -> list:
         story += [sub("Station Measurements"), _p(f"Of the CPCB stations in or within {station_check.VERIFY_KM:.0f} km of the area, {len(found)} reported that day.", st["body"]),
                   *table(f"Daily mean NO2 at CPCB stations, {day}", [["Station", f"NO2 ({ug})", f"Above {NAAQS_24H:.0f}"],
                          *([escape(s["station"]), f"{s['value']:.0f}", "yes" if s["over"] else "no"] for s in found)], [0.56, 0.24, 0.2])]
+    if street := _street(facts):
+        story.append(_p(escape(street), st["body"]))
     if trend and not lines:
         story += [sub("Change over the Period"), _p(" ".join(tx.trend_texts(facts, "en")), st["body"]),
                   KeepTogether([Spacer(1, 5), trend_chart(trend, page_w, 120), figure(f"Daily area mean NO2 ({ug}): observed (blue), weather-adjusted (green), national limit (red, dashed).")])]
@@ -362,6 +370,8 @@ def officer_story(facts: dict, lang: str, st: dict, page_w: float) -> list:
         facts_text = f"{lead(say('over_case' if facts.get('focus') == 'case' else 'over', over))} {say('twice', twice) if twice else say('once')}"
     else:
         facts_text = lead(say("none_one" if len(found) == 1 else "none", found[:1])) if found else say("no_station")
+    if street := _street(facts, lang):
+        facts_text += f" {escape(street)}"
     in_mumbai = all(station_check.city(s["station"]) == "Mumbai" for s in over)  # the BMC has no say in Navi Mumbai or Thane
     points = [say("seen"), facts_text, say("rule"), *([n["powers"]] if over else []), n["limits"], n["ask" if over else "ask_none"]]
     blank = "_" * 22

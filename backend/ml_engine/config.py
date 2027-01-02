@@ -91,10 +91,6 @@ class PipelineConfig:
     dispersion: DispersionConfig = field(default_factory=DispersionConfig)
     validation: ValidationConfig = field(default_factory=ValidationConfig)
 
-    @property
-    def fine_res_deg(self) -> float:
-        return self.coarse_res_deg / self.refine_factor
-
     def to_dict(self) -> dict:
         d = asdict(self)
         d["output_dir"] = str(self.output_dir)

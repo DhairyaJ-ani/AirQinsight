@@ -10,14 +10,6 @@ export interface RegulatoryScale {
   healthAdvisory: string;
 }
 
-export interface MapLayerConfig {
-  id: string;
-  name: string;
-  description: string;
-  enabled: boolean;
-  opacity: number;
-}
-
 export interface POISource {
   id: string;
   name: string;
@@ -26,18 +18,6 @@ export interface POISource {
   emissionFactor: number; // 0.0 - 1.0
   distanceKm?: number;
   details: string;
-}
-
-export interface GridCell {
-  id: string;
-  bounds: [[number, number], [number, number]]; // [[south, west], [north, east]]
-  center: [number, number];
-  rawCoarseNO2: number; // µg/m³
-  downscaledNO2: number; // high-res µg/m³
-  cloudCoverPercent: number; // 0 - 100%
-  interpolated: boolean;
-  windSpeedMs: number;
-  windDirectionDeg: number;
 }
 
 export interface WindVector {

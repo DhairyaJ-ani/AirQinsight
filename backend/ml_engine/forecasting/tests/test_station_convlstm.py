@@ -63,9 +63,34 @@ def test_stations_fetched_together_keep_their_own_readings(monkeypatch):
 
     def fetch(client, sensor_id, start, end):
         time.sleep(0.02 * (3 - sensor_id))  # the first station answers last
-        return pd.DataFrame({"date": ["2026-12-30 10:00"], "no2": [10.0 * sensor_id]})
+        return pd.Series(10.0 * sensor_id, index=pd.date_range("2026-12-30 10:15", "2026-12-30 11:00", freq="15min"))
 
     monkeypatch.setattr(openaq, "_load_key", lambda: "test")
-    monkeypatch.setattr(openaq, "_fetch_hours_range", fetch)
+    monkeypatch.setattr(openaq, "fetch_quarter_hours", fetch)
     recent = fetch_recent([1, 2, 3], pd.Timestamp("2026-12-30 12:00"))
     assert recent.loc["2026-12-30 11:00"].to_dict() == {1: 10.0, 2: 20.0, 3: 30.0}
+
+
+def test_an_hour_needs_three_quarters_and_must_be_over():
+    import pandas as pd
+
+    from ml_engine.forecasting.station_convlstm import hourly_means
+
+    times = pd.date_range("2026-12-30 10:15", "2026-12-30 13:00", freq="15min")
+    values = pd.DataFrame({1: [1, 2, 3, 6, 9, 9, None, None, 5, 5, 5, None], 2: [1, None, 3, 5, 4, 4, 4, 4, None, None, None, 8]}, index=times, dtype=float)
+    hours = hourly_means(values)
+    assert hours[1].dropna().to_dict() == {pd.Timestamp("2026-12-30 11:00"): 3.0}  # 12:00 has two quarters, 13:00 is still running
+    assert hours[2].dropna().to_dict() == {pd.Timestamp("2026-12-30 11:00"): 3.0, pd.Timestamp("2026-12-30 12:00"): 4.0}
+
+
+def test_quarter_hours_are_read_page_by_page_and_an_hourly_mean_fills_its_quarters(monkeypatch):
+    from ml_engine.ingestion import openaq
+
+    def row(first, last, value):
+        return {"value": value, "period": {"datetimeFrom": {"local": f"2026-12-30T{first}:00+05:30"}, "datetimeTo": {"local": f"2026-12-30T{last}:00+05:30"}}}
+
+    pages = {1: [row("10:00", "10:15", 7), row("10:15", "10:30", None)], 2: [row("11:00", "12:00", 20)]}
+    monkeypatch.setattr(openaq, "PAGE", 2)
+    client = type("Client", (), {"get": lambda self, path, params: {"results": pages[params["page"]]}})()
+    got = openaq.fetch_quarter_hours(client, 1, "2026-12-30", "2026-12-31")
+    assert {t.strftime("%H:%M"): v for t, v in got.items()} == {"10:15": 7, "11:15": 20, "11:30": 20, "11:45": 20, "12:00": 20}

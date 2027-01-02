@@ -1,4 +1,12 @@
+import json
 import os
+import subprocess
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+
 import pytest
 from unittest.mock import MagicMock, patch
 
@@ -148,27 +156,93 @@ async def test_station_forecast_errors_are_clear(auth_client, monkeypatch, tmp_p
     assert "boom" not in response.text
 
 
-def test_convlstm_takes_over_when_the_best_model_fails(monkeypatch, tmp_path):
+def _answer(hours_old: float, model: str = "ConvLSTM") -> str:
+    latest = datetime.now(ZoneInfo("Asia/Kolkata")).replace(tzinfo=None) - timedelta(hours=hours_old)
+    return json.dumps({"model": model, "latest_reading": latest.isoformat(), "stations": []})
+
+
+@pytest.fixture
+def live_service(monkeypatch, tmp_path):
     from app.services import station_forecast_service as service
 
+    monkeypatch.setattr(service, "LIVE_DIR", tmp_path)
+    monkeypatch.setattr(service, "_failed", {})
+    return service
+
+
+def _store(service, hours_old: float, key: str = "mumbai_no2") -> None:
+    """A last good answer that is due for a refresh."""
+    path = service.LIVE_DIR / f"{key}.json"
+    path.write_text(_answer(hours_old, "stored"))
+    os.utime(path, (0, 0))
+
+
+def test_convlstm_takes_over_when_the_best_model_fails(monkeypatch, live_service):
     used = []
 
     def run(command, **_):
         used.append(command[2].rsplit(".", 1)[1])
-        return MagicMock(returncode=int(used[-1] == "station_trees"), stderr="", stdout='{"model": "ConvLSTM"}')
+        return MagicMock(returncode=int(used[-1] == "station_trees"), stderr="", stdout=_answer(15))
 
-    monkeypatch.setattr(service, "LIVE_DIR", tmp_path)
-    monkeypatch.setattr(service, "_failed", {})
-    monkeypatch.setattr(service.subprocess, "run", run)
-    assert service._city_forecast("mumbai") == {"model": "ConvLSTM"}
+    monkeypatch.setattr(live_service.subprocess, "run", run)
+    assert live_service._city_forecast("mumbai")["model"] == "ConvLSTM"
     assert used == ["station_trees", "station_convlstm"]
-    service._city_forecast("mumbai")
+    live_service._city_forecast("mumbai")
     assert len(used) == 2  # answered from the stored copy
 
-    os.utime(tmp_path / "mumbai_no2.json", (0, 0))
-    monkeypatch.setattr(service.subprocess, "run", lambda *_, **__: used.append("down") or MagicMock(returncode=1, stderr=""))
-    assert service._city_forecast("mumbai") == {"model": "ConvLSTM"}  # feed down: the older readings
-    assert service._city_forecast("mumbai") and used[2:] == ["down", "down"]  # and no new attempt at once
+    os.utime(live_service.LIVE_DIR / "mumbai_no2.json", (0, 0))
+    monkeypatch.setattr(live_service.subprocess, "run", lambda *_, **__: used.append("down") or MagicMock(returncode=1, stderr=""))
+    assert "stored_example" not in live_service._city_forecast("mumbai")  # feed down: the older readings, with their time
+    assert live_service._city_forecast("mumbai") and used[2:] == ["down", "down"]  # and no new attempt at once
+
+
+def test_usable_answer_comes_at_once_with_one_refresh_and_other_cities_do_not_wait(monkeypatch, live_service):
+    release, runs = threading.Event(), []
+
+    def run(command, **_):
+        runs.append(command[5])
+        if command[5] == "delhi":
+            assert release.wait(10)
+        return MagicMock(returncode=0, stdout=_answer(2, "new"))
+
+    monkeypatch.setattr(live_service.subprocess, "run", run)
+    _store(live_service, 5, "delhi_no2")
+    assert [live_service._city_forecast("delhi")["model"] for _ in range(5)] == ["stored"] * 5
+    assert live_service._city_forecast("mumbai")["model"] == "new"  # Delhi's refresh still runs
+    release.set()
+    with live_service._locks["delhi", "no2"]:  # the refresh has ended
+        assert live_service._city_forecast("delhi")["model"] == "new"
+    assert sorted(runs) == ["delhi", "mumbai"]
+
+
+def test_requests_that_waited_together_share_one_failed_attempt(monkeypatch, live_service):
+    runs = []
+
+    def run(*_, **__):
+        runs.append(1)
+        time.sleep(0.3)
+        raise subprocess.TimeoutExpired("predict", 180)
+
+    monkeypatch.setattr(live_service.subprocess, "run", run)
+    with ThreadPoolExecutor(4) as pool:
+        errors = [f.exception() for f in [pool.submit(live_service._city_forecast, "mumbai") for _ in range(4)]]
+    assert all(isinstance(e, RuntimeError) for e in errors) and len(runs) == 1
+
+
+def test_old_readings_are_a_stored_example_and_never_live(monkeypatch, live_service):
+    monkeypatch.setattr(live_service.subprocess, "run", lambda *_, **__: MagicMock(returncode=1, stderr="feed down"))
+    _store(live_service, 60)
+    assert live_service._city_forecast("mumbai")["stored_example"] is True
+    with pytest.raises(RuntimeError):
+        live_service.live_stations()  # "the air right now" in the chat
+
+    station = {"name": "S", "lat": 19.0, "lon": 72.8, "value": 30.0, "recent": [30.0] * 24, "horizons": []}
+    old = {"model": "M", "units": "µg/m³", "accuracy": {}, "latest_reading": "2026-12-30T21:00:00", "stations": [station] * 3}
+    for stored in (True, False):
+        with patch.object(live_service, "_city_forecast", return_value={**old, "stored_example": stored}):
+            assert live_service.nearest_station_forecast(19.0, 72.8)["stored_example"] is stored
+            assert live_service.live_map("mumbai")["stored_example"] is stored
+            assert (live_service.last_day((72.8, 18.9, 72.9, 19.0)) is None) is stored
 
 
 @pytest.mark.asyncio

@@ -4,3 +4,4 @@
 node_modules
 .next
 data/drives/*_raw.csv
+data/street/

@@ -72,27 +72,6 @@ class SimulationScenario:
             "preset_id": self.preset_id,
         }
 
-    @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> SimulationScenario:
-        return cls(
-            name=data.get("name", "Custom Scenario"),
-            description=data.get("description", ""),
-            wind_speed_factor=float(data.get("wind_speed_factor", 1.0)),
-            wind_direction_delta_deg=float(data.get("wind_direction_delta_deg", 0.0)),
-            temperature_delta_c=float(data.get("temperature_delta_c", 0.0)),
-            humidity_pct=float(data.get("humidity_pct", 65.0)),
-            rainfall_mm_h=float(data.get("rainfall_mm_h", 0.0)),
-            blh_factor=float(data.get("blh_factor", 1.0)),
-            traffic_emission_factor=float(data.get("traffic_emission_factor", 1.0)),
-            industrial_emission_factor=float(data.get("industrial_emission_factor", 1.0)),
-            power_plant_emission_factor=float(data.get("power_plant_emission_factor", 1.0)),
-            construction_emission_factor=float(data.get("construction_emission_factor", 1.0)),
-            background_emission_factor=float(data.get("background_emission_factor", 1.0)),
-            node_overrides=dict(data.get("node_overrides", {})),
-            preset_id=data.get("preset_id"),
-        )
-
-
 # Standard curated policy scenarios
 PRESET_SCENARIOS = {
     "traffic_curfew": SimulationScenario(

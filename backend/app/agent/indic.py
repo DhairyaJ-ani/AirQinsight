@@ -162,7 +162,7 @@ ANSWERS: dict[str, dict[str, str]] = {
             "**नक्शे पर कितना भरोसा करें**\n{accuracy}\n\nयह दिनों की तुलना के लिए ठीक है। मोहल्लों की तुलना या किसी इलाके को सुरक्षित कहने के लिए इस पर भरोसा **न करें**; CPCB स्टेशन देखें या मौके पर मापें। सभी आँकड़े: `/accuracy`."
         ),
         "faq:papers": (
-            "**डेटा के स्रोत**\n- उपग्रह NO₂: Copernicus Sentinel-5P (`COPERNICUS/S5P/OFFL/L3_NO2`)\n- स्टेशन रीडिंग: CPCB, OpenAQ के ज़रिए\n- मौसम: ERA5-Land\n- दूसरे प्रदूषक: CAMS\n\n**इस टूल पर कोई प्रकाशित शोधपत्र नहीं है।** विवरण: `DATASET_CARD.md`."
+            "**डेटा के स्रोत**\n- उपग्रह NO₂: Copernicus Sentinel-5P (`COPERNICUS/S5P/OFFL/L3_NO2`)\n- स्टेशन रीडिंग: CPCB, OpenAQ के ज़रिए\n- मौसम: ERA5-Land\n- दूसरे प्रदूषक: CAMS\n- दिल्ली के PM2.5 पूर्वानुमान के लिए मौसम: Open-Meteo\n\n**इस टूल पर कोई प्रकाशित शोधपत्र नहीं है।** विवरण: `DATASET_CARD.md`."
         ),
         "faq:csv": (
             "**CSV** के लिए `/accuracy` खोलें और *Download evidence* दबाएँ। हर दिन का नक्शा (GeoTIFF) और बाकी API `/docs` पर हैं।"
@@ -272,7 +272,7 @@ ANSWERS: dict[str, dict[str, str]] = {
             "**नकाशावर किती विश्वास ठेवावा**\n{accuracy}\n\nदिवसांची तुलना करण्यासाठी तो उपयोगी आहे. परिसरांची तुलना करण्यासाठी किंवा एखादा भाग सुरक्षित म्हणण्यासाठी त्यावर विश्वास ठेवू **नका**; CPCB स्टेशन पहा किंवा प्रत्यक्ष मोजा. सर्व आकडे: `/accuracy`."
         ),
         "faq:papers": (
-            "**डेटाचे स्रोत**\n- उपग्रह NO₂: Copernicus Sentinel-5P (`COPERNICUS/S5P/OFFL/L3_NO2`)\n- स्टेशन रीडिंग: CPCB, OpenAQ द्वारे\n- हवामान: ERA5-Land\n- इतर प्रदूषक: CAMS\n\n**या साधनावर प्रकाशित शोधनिबंध नाही.** तपशील: `DATASET_CARD.md`."
+            "**डेटाचे स्रोत**\n- उपग्रह NO₂: Copernicus Sentinel-5P (`COPERNICUS/S5P/OFFL/L3_NO2`)\n- स्टेशन रीडिंग: CPCB, OpenAQ द्वारे\n- हवामान: ERA5-Land\n- इतर प्रदूषक: CAMS\n- दिल्लीच्या PM2.5 अंदाजासाठी हवामान: Open-Meteo\n\n**या साधनावर प्रकाशित शोधनिबंध नाही.** तपशील: `DATASET_CARD.md`."
         ),
         "faq:csv": (
             "**CSV** साठी `/accuracy` उघडा आणि *Download evidence* दाबा. दररोजचा नकाशा (GeoTIFF) आणि इतर API `/docs` वर आहेत."

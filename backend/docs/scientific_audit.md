@@ -48,8 +48,6 @@ ConvLSTM residual forecasting previously suffered from:
 
 ### 4.2 Solution Implemented
 1. **Entropy-Grounded Attribution Confidence:** Computes the information entropy of absolute feature attributions, scaling confidence inversely with entropy (concentrated, salient features yield higher confidence).
-2. **Data Quality Indicators (`DataQualityIndicator`):** Evaluates input vectors for $>3\sigma$ deviations from training distributions and reports cloud contamination fractions and imputed channel counts.
-3. **ConvLSTM Input Perturbation Sensitivity (`explain_forecast_perturbation`):** Implemented forward-difference input perturbation analysis evaluating channel sensitivities across forecast lead times with explicit scientific caveats.
 
 ---
 

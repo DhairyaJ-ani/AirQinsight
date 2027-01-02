@@ -121,6 +121,21 @@ def fetch_sensor_hours(client: OpenAQClient, sensor_id: int, start: str, end: st
     return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame(columns=["date", "no2"])
 
 
+def fetch_quarter_hours(client: OpenAQClient, sensor_id: int, start: str, end: str) -> pd.Series:
+    """Values as the station sent them, by local quarter of an hour ending, from the day ``start`` up to the day ``end``."""
+    found, page = {}, 1
+    while True:
+        res = client.get(f"/sensors/{sensor_id}/measurements", {"datetime_from": f"{start}T00:00:00+05:30", "datetime_to": f"{end}T00:00:00+05:30",
+                                                                 "limit": PAGE, "page": page})["results"]
+        for r in res:
+            first, last = (pd.Timestamp(r["period"][k]["local"][:16]) for k in ("datetimeFrom", "datetimeTo"))
+            if r.get("value") is not None:  # a station that sends hourly means fills its four quarters
+                found |= dict.fromkeys(pd.date_range(max(first + pd.Timedelta(minutes=15), last - pd.Timedelta(minutes=45)), last, freq="15min").round("15min"), float(r["value"]))
+        if len(res) < PAGE:
+            return pd.Series(found, dtype=float, index=pd.DatetimeIndex(found)).sort_index()
+        page += 1
+
+
 def _fetch_hours_range(client: OpenAQClient, sensor_id: int, start: str, end: str) -> pd.DataFrame:
     rows, page = [], 1
     while True:

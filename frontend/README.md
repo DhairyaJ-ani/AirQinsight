@@ -9,7 +9,7 @@ The interactive geospatial web application for **AirQ Insight**, built with Next
 ## 🚀 Key Modules & Pages
 
 - **`/` (Geospatial Map):** Interactive national and regional air quality canvas with real-time layer controls and pollutant selection.
-- **`/visualization` (Plume Flow & Point Forecasting):** High-resolution raster inspection, interactive timeline scrubber, dynamic color legends, and coordinate-specific point forecasting.
+- **`/visualization` (Plume Flow & Point Forecasting):** Raster inspection (~250 m cells for NO₂), interactive timeline scrubber, dynamic color legends, and coordinate-specific point forecasting.
 - **`/simulator` (What-If Policy Simulator):** Digital twin counterfactual scenario simulator for testing emissions abatement policies (traffic reduction, industrial limits, construction halts).
 - **`/drone` (Drone Flight Planning Portal):** Autonomous mission control generating wind-compensated UAV inspection flight waypoints over detected hotspots.
 - **`/chatbot` (AI Multi-Agent Assistant):** Natural language environmental intelligence interface rendering dynamic **Mission Cards** powered by LangGraph.

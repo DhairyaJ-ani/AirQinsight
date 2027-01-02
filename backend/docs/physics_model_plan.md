@@ -47,8 +47,7 @@ Centroid position and total mass are correct in every case. A hard-edged hotspot
 
 **Phase B — Attach to the main model: done as opt-in, deliberately not the default**
 - `service.forecast_point(..., solver="legacy" | "improved")`. Legacy stays the default. The response gains a `solver` key (backward compatible). Tests: `tests/test_forecast_point_solver.py`. ✔
-- The spatial forecast (`trends_service._run_spatial_forecast`) already uses `ForecastEngine` / `ImprovedPhysicsSolver` with NO₂ defaults. ✔ (unchanged)
-- Not wired, on purpose: the annual `/pollutants/{city}/ensemble/{pollutant}` endpoint takes a caller-supplied `physics_estimate`. It blends annual tabular values, so a 1–2 h transport result does not belong in it, and its LightGBM members were trained on the corrupted NAMP CSV.
+- The point forecast (`upload_data.point_forecast`) already uses `ForecastEngine` / `ImprovedPhysicsSolver` with NO₂ defaults. ✔ (unchanged)
 - Not done: What-If Simulator scenario controls mapped onto solver inputs.
 
 **Phase C — Validation: done for NO₂/PM₂.₅ in Delhi; result is negative for the deployed path** (see `physics_hindcast_report.md`)

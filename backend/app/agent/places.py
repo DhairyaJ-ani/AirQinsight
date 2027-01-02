@@ -143,7 +143,15 @@ def day_lines(name: str, date: str, language: str = "en") -> list[str]:
 
     t = TEXT.get(language, TEXT["en"])
     day = [(s, stored_day_mean(s["sensor_id"], date)) for s in stations(name)]
-    return [t["day"].format(**s, value=value) for s, value in day if value is not None] or [t["no_day"]]
+    return ([t["day"].format(**s, value=value) for s, value in day if value is not None] or [t["no_day"]]) + street_lines(name, date, language)
+
+
+def street_lines(name: str, date: str, language: str = "en") -> list[str]:
+    """Street readings that were uploaded for the neighbourhood and day."""
+    from app.services import street_readings
+
+    said = street_readings.text(date, tuple(map(float, area(name)["bbox"].split(","))), language)
+    return [f"- {said}"] if said else []
 
 
 def answer(names: list[str], language: str = "en") -> str:

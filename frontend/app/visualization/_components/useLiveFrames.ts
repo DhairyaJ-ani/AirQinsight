@@ -15,6 +15,9 @@ export interface LiveMap {
   key: string;
   latest_reading: string;
   model: string;
+  /** The live feed has nothing usable: these are the last stored readings, not current ones. */
+  stored_example?: boolean;
+  accuracy?: { weather?: string };
   bbox: [number, number, number, number];
   stations: { name: string; lat: number; lon: number }[];
   frames: { time: string; forecast: boolean; values: number[]; stations: (number | null)[] }[];

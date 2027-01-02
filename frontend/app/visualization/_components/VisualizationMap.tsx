@@ -26,6 +26,7 @@ import ColorScale from './ColorScale';
 
 import { useGeoTiffLoader, type Frame } from './useGeoTiffLoader';
 import { useAnimationEngine } from './useAnimationEngine';
+import { WeatherCredit } from '../../components/LiveStationCheck';
 import { useLiveFrames, warningEnd, type LiveCity } from './useLiveFrames';
 import { DEFAULT_BBOX, USE_STUB_DATA, generateSyntheticTimestamps } from './stubs';
 
@@ -541,11 +542,12 @@ export default function VisualizationMap() {
                   <>
                     <p className="text-[11px] leading-relaxed">
                       Hourly <strong className="text-amber-200">ground-level readings ({activePolDef.units})</strong> of the CPCB stations (dots), spread between them.
-                      {live && live.frames.some((f) => f.forecast) && ` The next 24 hours are forecast by ${live.model}.`}
+                      {live && live.frames.some((f) => f.forecast) && ' The next 24 hours are a forecast.'}
                     </p>
                     <p className="text-[11px] text-zinc-400 leading-relaxed">
                       Between stations the map is a rough estimate (typical NO₂ error 19–28 µg/m³). Readings reach us 2 to 10 hours late.
                     </p>
+                    {live?.accuracy?.weather && <WeatherCredit />}
                   </>
                 ) : (
                   <>
@@ -658,6 +660,12 @@ export default function VisualizationMap() {
         <div role="alert" className="absolute top-1/2 left-1/2 -translate-x-1/2 z-30 bg-panel/95 border border-line rounded-xl px-4 py-3 text-xs text-fg shadow-2xl">
           {satellite.error}
         </div>
+      )}
+
+      {live?.stored_example && (
+        <p role="status" className="pointer-events-none absolute top-20 left-1/2 -translate-x-1/2 z-30 bg-panel/95 border border-amber-500/40 rounded-xl px-4 py-2 text-xs text-amber-300 shadow-2xl">
+          Stored example, not live: CPCB readings and forecast of {indianTime(Date.parse(`${live.latest_reading}+05:30`))}.
+        </p>
       )}
 
       {liveCity && !live && (

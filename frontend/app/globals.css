@@ -188,14 +188,6 @@ body {
   color: var(--color-fg) !important;
 }
 
-/* Fallback / Legacy Leaflet Styles */
-.leaflet-container {
-  height: 100%;
-  width: 100%;
-  background: var(--color-core) !important;
-  font-family: inherit !important;
-}
-
 /* Instrument panel utility classes */
 .instrument-panel {
   background: color-mix(in srgb, var(--color-panel) 94%, transparent);

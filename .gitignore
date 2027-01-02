@@ -50,6 +50,7 @@ dist/
 build/
 
 backend/data/latest/
+backend/data/street/
 
 # Team notes, kept on this computer only
 /.claude/

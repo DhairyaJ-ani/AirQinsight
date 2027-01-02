@@ -10,7 +10,7 @@
 
 This document provides a comprehensive inventory and operational guide for:
 1. **Sample Datasets:** All georeferenced raster files (GeoTIFFs), ground-station sensor networks (CPCB/NAMP/OpenAQ), and manifests packaged in the repository.
-2. **Automated Test Suite:** Complete documentation for all **1064 automated test cases** , including execution commands, test designs, and assertions.
+2. **Automated Test Suite:** Complete documentation for all **1074 automated test cases** , including execution commands, test designs, and assertions.
 3. **End-to-End Test Scenarios:** Step-by-step user and API testing workflows covering satellite downscaling, physical plume dispersion, Explainable AI (SHAP), policy simulation, drone waypoint synthesis, and compliance PDF generation.
 
 ---
@@ -89,7 +89,7 @@ Designed for fast CI and regression testing without reading all 61 heavy files:
 
 ## 4. Test Suite Architecture & Summary
 
-The backend test suite is constructed using **`pytest`** and **`pytest-asyncio`**, executing over **1064 automated test cases** verifying all API endpoints, scientific solvers, machine learning regressors, and multi-agent graphs.
+The backend test suite is constructed using **`pytest`** and **`pytest-asyncio`**, executing over **1074 automated test cases** verifying all API endpoints, scientific solvers, machine learning regressors, and multi-agent graphs.
 
 ### 4.1 Test Suite Breakdown Table
 
@@ -110,11 +110,11 @@ The first test files and what they check. Newer files are not listed here, so th
 | [`test_point_and_upload_report.py`](backend/tests/test_point_and_upload_report.py) | 3 | Querying point values & forecasting on custom uploaded GeoTIFFs, upload PDF reports | Uploaded rasters instantly queryable; out-of-bounds clicks return clear 400 bad request |
 | [`test_pois.py`](backend/tests/test_pois.py) | 4 | Points of interest (POIs), industrial stack coordinates, transport corridors | Spatial intersection filters; excessive bounding area requests safely rejected |
 | [`test_pollutant_samples.py`](backend/tests/test_pollutant_samples.py) | 22 | Physical properties of the CAMS GeoTIFFs, manifest integrity, Float32 format, NaN masks | Valid float ranges; zero synthetic values; CRS strictly EPSG:4326 |
-| [`test_pollutants_v2.py`](backend/tests/test_pollutants_v2.py) | 13 | Multi-pollutant registry, NAAQS regulatory compliance engine, NAMP ground model prediction | Indian NAAQS 24-hr standards audited ($60\,\mu\text{g/m}^3$ for $\text{PM}_{2.5}$, $100\,\mu\text{g/m}^3$ for $\text{PM}_{10}$); exceedances trigger alerts |
+| [`test_pollutants_v2.py`](backend/tests/test_pollutants_v2.py) | 13 | Multi-pollutant registry, NAAQS limits, list of pollutants | Indian NAAQS 24-hr standards audited ($60\,\mu\text{g/m}^3$ for $\text{PM}_{2.5}$, $100\,\mu\text{g/m}^3$ for $\text{PM}_{10}$); exceedances trigger alerts |
 | [`test_reports.py`](backend/tests/test_reports.py) | 13 | PDF regulatory compliance generation, multi-language rendering, bounding box overrides | PDF binary format valid (`%PDF-1.4`); CPCB citation and NAAQS tables embedded |
 | [`test_sentinel_samples.py`](backend/tests/test_sentinel_samples.py) | 5 | 8-day Sentinel-5P sample integrity, clear vs cloudy verification, byte match with full archive | 8 test GeoTIFFs identical to master archive; cloudy pixels are strictly NaN |
 | [`test_trends.py`](backend/tests/test_trends.py) | 5 | Temporal trend predictions, 24-hour lead forecast horizons, invalid parameters | Returns 24-step hourly forecast series; negative hours rejected with 422 validation error |
-| **Total Test Suite** | **1064** | **Full System Regression & Scientific Verification** | **100% Pass Rate Across All 1064 Tests** |
+| **Total Test Suite** | **1074** | **Full System Regression & Scientific Verification** | **100% Pass Rate Across All 1074 Tests** |
 
 ---
 
@@ -128,7 +128,7 @@ uv sync
 ```
 
 ### 5.2 Running the Full Test Suite
-Execute all 1064 tests from the `backend/` directory:
+Execute all 1074 tests from the `backend/` directory:
 ```bash
 cd backend
 uv run pytest -v
@@ -250,7 +250,7 @@ This section provides actionable API test cases and sample curl commands with ex
 
 ---
 
-### Test Case 4: High-Resolution Downscaled GeoTIFF Download
+### Test Case 4: Downscaled GeoTIFF Download (~250 m cells)
 - **Endpoint:** `GET /api/v1/historical/no2_61day_2025/no2/2025-11-19/geotiff`
 - **Goal:** Download a clear-day downscaled raster and verify its geospatial binary headers.
 - **Request:**

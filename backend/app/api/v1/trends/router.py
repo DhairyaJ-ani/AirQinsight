@@ -9,7 +9,6 @@ from app.core.config import get_supabase
 from app.dependencies import get_current_user
 from app.models.trends import (
     TrendsResponse,
-    ForecastResponse,
 )
 from app.services import trends_service
 
@@ -17,10 +16,6 @@ router = APIRouter()
 
 Pollutant = Literal["no2", "pm25", "pm10", "so2", "o3", "co"]
 _ALLOWED_HOURS = {3, 6, 12, 24}
-_ALLOWED_INTERVALS = {30, 60, 90, 120}
-
-
-
 @router.get(
     "/predict",
     response_model=TrendsResponse,
@@ -49,52 +44,6 @@ async def get_predictions(
     supabase = get_supabase()
     user_id = str(current_user["id"])
     return await trends_service.get_predictions(supabase, user_id, lat, lon, hours)
-
-
-@router.get(
-    "/forecast",
-    response_model=ForecastResponse,
-    summary="30-minute spatiotemporal NO₂ forecast for a bounding box",
-    tags=["trends"],
-)
-async def get_spatial_forecast(
-    bbox: str,
-    timestamp: str | None = None,
-    interval: int = 30,
-    current_user: dict = Depends(get_current_user),
-) -> ForecastResponse:
-    """
-    Return multi-horizon NO₂ forecast rasters for a bounding box.
-
-    - **bbox**: Comma-separated `west,south,east,north` in degrees (EPSG:4326).
-                Example: `72.77,18.88,73.12,19.32`
-    - **timestamp**: ISO-8601 date string (default: yesterday's downscaled map).
-    - **interval**: Export interval in minutes — must be 30, 60, 90, or 120.
-
-    Returns GeoTIFF URLs for each forecast horizon (t+30, t+60, …), plus wind
-    vectors as GeoJSON and a full NetCDF for research download.
-    """
-    if interval not in _ALLOWED_INTERVALS:
-        raise HTTPException(
-            status_code=422,
-            detail=f"'interval' must be one of {sorted(_ALLOWED_INTERVALS)}, got {interval}",
-        )
-    try:
-        parts = [float(v) for v in bbox.split(",")]
-        if len(parts) != 4:
-            raise ValueError
-        bbox_tuple = tuple(parts)
-    except (ValueError, AttributeError):
-        raise HTTPException(
-            status_code=422,
-            detail="'bbox' must be 'west,south,east,north' (four comma-separated floats)",
-        )
-
-    supabase = get_supabase()
-    user_id = str(current_user["id"])
-    return await trends_service.get_spatial_forecast(
-        supabase, user_id, bbox_tuple, timestamp, interval
-    )
 
 
 @router.get(

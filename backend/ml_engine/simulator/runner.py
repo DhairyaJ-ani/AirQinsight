@@ -12,14 +12,13 @@ from __future__ import annotations
 import logging
 import math
 import zlib
-from typing import Any, Sequence
 
 import numpy as np
 from scipy import ndimage
 
-from ..forecasting.config import ForecastConfig, PhysicsConfig
+from ..forecasting.config import PhysicsConfig
 from .impact import ImpactComparison, compute_impact
-from .scenarios import PRESET_SCENARIOS, SECTOR_SHARES, SimulationScenario
+from .scenarios import SECTOR_SHARES, SimulationScenario
 
 log = logging.getLogger(__name__)
 
@@ -202,23 +201,3 @@ class ScenarioSimulator:
         )
 
         return c_base, c_sim, impact
-
-    def run_preset(
-        self,
-        preset_id: str,
-        c0: np.ndarray,
-        wind_u: np.ndarray,
-        wind_v: np.ndarray,
-        hours: int = 4,
-        population_grid: np.ndarray | None = None,
-    ) -> tuple[np.ndarray, np.ndarray, ImpactComparison]:
-        """Convenience helper to run a named policy intervention."""
-        scenario = PRESET_SCENARIOS.get(preset_id, SimulationScenario())
-        return self.run_scenario(
-            c0=c0,
-            wind_u=wind_u,
-            wind_v=wind_v,
-            scenario=scenario,
-            hours=hours,
-            population_grid=population_grid,
-        )

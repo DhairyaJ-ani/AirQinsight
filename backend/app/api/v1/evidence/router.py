@@ -8,10 +8,11 @@ from typing import Annotated, Literal
 import numpy as np
 import rasterio
 import xarray as xr
-from fastapi import APIRouter, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
 from pydantic import AfterValidator
 
-from app.services import drive_sections, map_picture, research_service, upload_data
+from app.dependencies import require_operator
+from app.services import drive_sections, map_picture, research_service, street_readings, upload_data
 from ml_engine.report import accuracy, station_hours
 from ml_engine.service import _files_run_dir
 
@@ -31,9 +32,25 @@ def get_stations() -> list[dict]:
     return accuracy.record().to_dict("records")
 
 
-@router.get("/readings", summary="What every Mumbai station measured on one day (24-hour average, ug/m3)", tags=["evidence"])
+@router.get("/readings", summary="What every Mumbai station measured on one day (24-hour average, ug/m3), and the uploaded street readings of it", tags=["evidence"])
 def get_readings(date: str, pollutant: Literal["no2", "pm25"] = "no2") -> list[dict]:
-    return station_hours.readings_of(date, pollutant)
+    return station_hours.readings_of(date, pollutant) + (street_readings.readings_of(date) if pollutant == "no2" and date in upload_data.available_dates() else [])
+
+
+@router.post("/street", summary="Upload street NO2 readings of a day we have a map of (CSV: time, lat, lon, no2, name)", tags=["evidence"])
+def add_street(file: UploadFile = File(...), current_user: dict = Depends(require_operator)) -> dict:
+    content = file.file.read(street_readings.MAX_BYTES + 1)
+    if len(content) > street_readings.MAX_BYTES:
+        raise HTTPException(status_code=413, detail="The file is larger than 5 MB.")
+    try:
+        return street_readings.save(content)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.delete("/street", summary="Remove the uploaded street readings of one day", tags=["evidence"])
+def remove_street(date: DriveDate, current_user: dict = Depends(require_operator)) -> dict:
+    return {"removed": street_readings.remove(date)}
 
 
 @router.get("/drive", summary="Road sections of our mobile unit's drive on one day, uncalibrated unless marked otherwise", tags=["evidence"])

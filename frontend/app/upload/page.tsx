@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Sidebar from '../components/Sidebar';
 import FileUploader from '../components/FileUploader';
+import StreetReadings from '../components/StreetReadings';
 import UploadQueue, { sendForProcessing } from '../components/UploadQueue';
 import HistoricalDatasetSelector from '../components/HistoricalDatasetSelector';
 import { ShieldCheck, Zap, Sparkles, FolderArchive, Database, UploadCloud } from 'lucide-react';
@@ -107,7 +108,7 @@ export default function UploadPage() {
               Satellite Scene Ingestion & Historical Datasets
             </h1>
             <p className="text-xs text-zinc-400 mt-1 max-w-2xl leading-relaxed">
-              Explore validated Sentinel-5P historical time-series datasets or ingest custom scenes. The pipeline handles cloud void imputation, multi-pollutant metadata verification, and high-resolution spatial downscaling.
+              Explore validated Sentinel-5P historical time-series datasets or ingest custom scenes. The pipeline handles cloud void imputation, multi-pollutant metadata verification, and downscaling to a grid of ~250 m cells.
             </p>
           </div>
 
@@ -186,6 +187,8 @@ export default function UploadPage() {
                 </p>
               </div>
             </div>
+
+            <StreetReadings />
 
             {/* File / Folder Dropzone */}
             <FileUploader

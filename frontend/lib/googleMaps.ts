@@ -2,7 +2,6 @@ import type { Theme } from './theme';
 
 export const STORAGE_KEY_MAPS_KEY = 'aeroscale_google_maps_key';
 export const STORAGE_KEY_MAPS_POOL = 'aeroscale_google_maps_pool';
-export const STORAGE_KEY_AUTO_CYCLE = 'aeroscale_google_maps_autocycle';
 /** Sent when no Google map can be drawn: no key, or every key refused. */
 export const MAPS_UNAVAILABLE = 'airq:maps_unavailable';
 export const STORAGE_KEY_FAILED_KEYS = 'aeroscale_failed_maps_keys';
@@ -107,35 +106,12 @@ export function getKeyPool(): string[] {
   }
 }
 
-export function setKeyPool(keys: string[]) {
-  if (typeof window === 'undefined') return;
-  const cleaned = keys.map((k) => k.trim()).filter((k) => k.length > 0);
-  localStorage.setItem(STORAGE_KEY_MAPS_POOL, JSON.stringify(cleaned));
-  window.dispatchEvent(new CustomEvent('aeroscale:maps_pool_updated', { detail: { pool: cleaned } }));
-}
-
 export function setActiveKey(key: string) {
   if (typeof window === 'undefined') return;
   const trimmed = key.trim();
   localStorage.setItem(STORAGE_KEY_MAPS_KEY, trimmed);
   window.dispatchEvent(new CustomEvent('aeroscale:maps_key_changed', { detail: { key: trimmed } }));
 }
-
-export function cycleToNextKey(): { nextKey: string | null; index: number; total: number } {
-  if (typeof window === 'undefined') return { nextKey: null, index: -1, total: 0 };
-  const pool = getKeyPool();
-  if (pool.length === 0) return { nextKey: null, index: -1, total: 0 };
-
-  const current = getActiveGoogleMapsApiKey();
-  const currentIndex = pool.findIndex((k) => k === current);
-  const nextIndex = (currentIndex + 1) % pool.length;
-  const nextKey = pool[nextIndex];
-
-  setActiveKey(nextKey);
-  return { nextKey, index: nextIndex, total: pool.length };
-}
-
-export const GOOGLE_MAPS_API_KEY = getActiveGoogleMapsApiKey();
 
 let googleMapsPromise: Promise<any> | null = null;
 

@@ -132,6 +132,16 @@ class StationForecaster:
 
 
 # ---------------------------------------------------------------------------------------------------- training
+STUCK_H, STUCK_SPREAD = 48, 1.5  # real air moves more than this (ug/m3, 10th to 90th percentile) within two days, even in the monsoon
+
+
+def without_stuck(readings: pd.DataFrame) -> pd.DataFrame:
+    """The readings without those of a sensor that hardly moved for two days: it repeats a value, it does not measure the air."""
+    window = readings.rolling(STUCK_H, min_periods=STUCK_H // 2)
+    flat = (window.quantile(0.9) - window.quantile(0.1)) < STUCK_SPREAD  # at the last hour of such a window
+    return readings.mask(flat[::-1].rolling(STUCK_H, min_periods=1).max()[::-1].astype(bool))
+
+
 def load_history(city_dir: Path, pollutant: str = "no2", highest: float = 500) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Hourly readings (local hour ending x sensor) and the stations; sensors that look faulty in training are dropped."""
     folder, listed = ("openaq", "live_sensors.csv") if pollutant == "no2" else (f"openaq_{pollutant}", f"openaq_{pollutant}/sensors.csv")
@@ -149,7 +159,9 @@ def load_history(city_dir: Path, pollutant: str = "no2", highest: float = 500) -
     train = readings[readings.index < TRAIN_UNTIL]
     daily = train.resample("D").mean()
     ok = (daily.corrwith(daily.median(axis=1)) >= 0.3) & ((train.diff() == 0).mean() < 0.25)
-    readings = readings.loc[:, ok]
+    clean = without_stuck(readings)
+    ok &= clean[clean.index < TRAIN_UNTIL].count() >= train.count() / 2
+    readings, train = clean.loc[:, ok], clean[clean.index < TRAIN_UNTIL]
     stations = sensors.loc[readings.columns, ["name", "lat", "lon"]].assign(mean=train.loc[:, ok].mean())
     return readings, stations
 
@@ -228,31 +240,46 @@ def train(city: str) -> None:
 
 
 # ---------------------------------------------------------------------------------------------------- live
-def fetch_recent(sensor_ids, now: pd.Timestamp, highest: float = 500, days: int = 2) -> pd.DataFrame:
-    """Readings of the last ``days`` days: local hour ending x sensor."""
+QUARTER = pd.Timedelta(minutes=15)
+
+
+def fetch_quarters(sensor_ids, now: pd.Timestamp, highest: float = 500, days: int = 2) -> pd.DataFrame:
+    """Readings of the last ``days`` days: local quarter of an hour ending x sensor. OpenAQ's own hourly means arrive 1 to 2 hours later."""
     from concurrent.futures import ThreadPoolExecutor
 
-    from ..ingestion.openaq import OpenAQClient, _fetch_hours_range
+    from ..ingestion.openaq import OpenAQClient, fetch_quarter_hours
 
-    client, series = OpenAQClient(parallel=8), {}
-    since, until = str((now - pd.Timedelta(days=days)).date()), str(now.date())
+    client = OpenAQClient(parallel=8)
+    since, until = str((now - pd.Timedelta(days=days)).date()), str((now + pd.Timedelta(days=1)).date())
     with ThreadPoolExecutor(client.parallel) as pool:  # one by one, Delhi's 50 stations take 25 s
-        fetched = list(pool.map(lambda sid: _fetch_hours_range(client, int(sid), since, until), sensor_ids))
-    for sid, rows in zip(sensor_ids, fetched):
-        rows = rows[(rows["no2"] > 0) & (rows["no2"] <= highest)]
-        series[sid] = pd.Series(rows["no2"].to_numpy(float), index=pd.to_datetime(rows["date"]) + pd.Timedelta(hours=1)).groupby(level=0).first()
-    return pd.DataFrame(series, columns=list(sensor_ids))
+        fetched = list(pool.map(lambda sid: fetch_quarter_hours(client, int(sid), since, until), sensor_ids))
+    rows = pd.DataFrame({sid: v[(v > 0) & (v <= highest)] for sid, v in zip(sensor_ids, fetched)}, columns=list(sensor_ids))
+    return rows.asfreq(QUARTER) if len(rows) else rows
 
 
-def forecast(model: StationForecaster, info: dict, readings: pd.DataFrame) -> dict:
-    """Forecast from the latest hour with enough stations. Raises LookupError when there is none."""
+def hourly_means(quarters: pd.DataFrame) -> pd.DataFrame:
+    """Local hour ending x sensor. As at OpenAQ an hour needs three of its four quarters; one that is still running does not count."""
+    if not len(quarters):
+        return quarters
+    by_hour = quarters.groupby(quarters.index.ceil("h"))
+    hours = by_hour.mean().where(by_hour.count() >= 3)
+    return hours.apply(lambda s: s.where(s.index <= (quarters[s.name].last_valid_index() or s.index[0])))
+
+
+def fetch_recent(sensor_ids, now: pd.Timestamp, highest: float = 500, days: int = 2) -> pd.DataFrame:
+    """Readings of the last ``days`` days: local hour ending x sensor."""
+    return hourly_means(fetch_quarters(sensor_ids, now, highest, days))
+
+
+def forecast(model: StationForecaster, info: dict, readings: pd.DataFrame, **more) -> dict:
+    """Forecast from the latest hour with enough stations; ``more`` goes to ``model.predict``. Raises LookupError when there is none."""
     enough = readings.index[readings.notna().sum(axis=1) >= MIN_STATIONS]
     if not len(enough):
         raise LookupError("No hour with enough live CPCB readings.")
     issued = enough.max()
     window = readings.reindex(pd.date_range(issued - pd.Timedelta(hours=getattr(model, "history_h", HISTORY_H) - 1), issued, freq="h"))
     values = window[model.stations.index].to_numpy(np.float32)
-    pred = model.predict(values, window.index.hour.to_numpy(), np.array([len(values) - 1]))[0]
+    pred = model.predict(values, window.index.hour.to_numpy(), np.array([len(values) - 1]), **{k: f(window.index) for k, f in more.items()})[0]
     spread = info.get("spread")
 
     def value(k: int, j: int) -> dict:
@@ -280,7 +307,7 @@ def main() -> None:
         return train(args.city)
     model, info = StationForecaster.load(MODEL_DIR / f"station_convlstm_{args.city}.pt")
     now = pd.Timestamp.now(tz="Asia/Kolkata").tz_localize(None)
-    print(json.dumps(forecast(model, info, fetch_recent(model.stations.index, now))))
+    print(json.dumps(forecast(model, info, without_stuck(fetch_recent(model.stations.index, now, days=3)))))
 
 
 if __name__ == "__main__":
