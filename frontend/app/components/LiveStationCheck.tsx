@@ -14,7 +14,17 @@ interface StationForecast {
   /** Hours since that reading, when it was loaded. */
   age: number;
   within_2km: boolean;
-  station: { name: string; value: number; distance_km: number; horizons: { hours: number; valid_at: string; value: number }[] };
+  station: {
+    name: string;
+    value: number;
+    distance_km: number;
+    horizons: { hours: number; valid_at: string; value: number }[];
+    /** Average of each coming 24 hours, Mumbai only; empty when too few of the last 24 hours were measured. */
+    days?: { day: number; to: string; value: number; low: number; high: number }[];
+    day_readings?: number;
+  };
+  /** ``rmse``: typical error of each day on unseen months. */
+  days_accuracy?: { rmse: number[]; needs: number };
 }
 
 const clock = (iso: string) =>
@@ -28,10 +38,9 @@ const LIMITS: Record<string, { cpcb: number; who: number }> = {
 };
 
 /** One hour's reading in plain words. The limits are for a whole day, so it says "if it stays like this". */
-function meaning(value: number, pollutant: string) {
+function meaning(value: number, pollutant: string, rest = 'if it stays like this for 24 hours.') {
   const limit = LIMITS[pollutant];
   if (!limit) return null;
-  const rest = 'if it stays like this for 24 hours.';
   if (value > limit.cpcb) return { word: 'High', color: 'text-red-400', text: `Above India's limit (${limit.cpcb}) ${rest}` };
   if (value > limit.who) return { word: 'Medium', color: 'text-amber-300', text: `Within India's limit (${limit.cpcb}) but above the WHO guideline (${limit.who}) ${rest}` };
   return { word: 'Low', color: 'text-emerald-400', text: `Within India's limit (${limit.cpcb}) and the WHO guideline (${limit.who}) ${rest}` };
@@ -63,6 +72,7 @@ export default function LiveStationCheck({ lat, lon, pollutant, name }: { lat: n
 
   const now = result?.key === key ? result : null;
   const ahead = now && 'station' in now ? now.station.horizons.filter((h) => new Date(h.valid_at) > new Date()).slice(0, 4) : [];
+  const days = now && 'station' in now ? now.station.days?.filter((d) => new Date(d.to) > new Date()) : undefined;
   const age = now && 'station' in now ? now.age : null;
   const plain = now && 'station' in now ? meaning(now.station.value, pollutant) : null;
   return (
@@ -104,6 +114,35 @@ export default function LiveStationCheck({ lat, lon, pollutant, name }: { lat: n
             </div>
           )}
           {ahead.length > 0 && <p className="text-[10px] text-zinc-400">Forecast by {now.model} from this station&apos;s readings.</p>}
+          {days && days.length > 0 && now.days_accuracy && (
+            <div className="space-y-1.5 border-t border-line pt-2">
+              <p className="text-[11px] font-semibold text-zinc-200">Expected daily average</p>
+              <div className="flex gap-2 text-center">
+                {days.map((d) => {
+                  const level = meaning(d.value, pollutant, 'on average.');
+                  return (
+                    <div key={d.day} className="flex-1 rounded bg-raised py-1.5" title={level?.text}>
+                      <div className="text-[10px] text-zinc-300">{d.day === 1 ? 'Next 24 h' : `Day ${d.day}`}</div>
+                      <div className="text-base font-bold font-mono text-fg">{Math.round(d.value)}</div>
+                      {level && <div className={`text-[10px] font-semibold ${level.color}`}>{level.word}</div>}
+                      <div className="text-[9px] text-zinc-400">likely {Math.round(d.low)} to {Math.round(d.high)}</div>
+                      <div className="text-[9px] text-zinc-400 font-mono">until {clock(d.to)}</div>
+                    </div>
+                  );
+                })}
+              </div>
+              <p className="text-[10px] text-zinc-400">
+                Our own forecast in µg/m³, counted from the latest reading. Typical error on unseen months:{' '}
+                {days.map((d) => `±${Math.round(now.days_accuracy!.rmse[d.day - 1])}`).join(', ')}.
+              </p>
+            </div>
+          )}
+          {now.days_accuracy && now.station.days?.length === 0 && (
+            <p className="text-[11px] text-zinc-400 border-t border-line pt-2">
+              No daily forecast yet: it needs {now.days_accuracy.needs} hourly readings from the last 24 hours, and this station sent{' '}
+              {now.station.day_readings}.
+            </p>
+          )}
           <p className="text-[11px] text-zinc-300 leading-snug">
             {now.within_2km
               ? `A CPCB station already measures the area around ${name}, so drones are more useful elsewhere. An exact spot can still differ by about 20 µg/m³.`

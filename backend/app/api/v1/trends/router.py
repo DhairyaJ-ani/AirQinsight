@@ -187,7 +187,8 @@ async def get_station_forecast(
 ) -> dict:
     """
     NO2 or PM2.5 (µg/m³) at the nearest working CPCB station 1 to 24 hours after its latest reading (`valid_at`;
-    readings arrive 2 to 10 hours late). Other pollutants: the readings only. `accuracy` holds the errors measured on days the model never saw.
+    readings arrive 2 to 10 hours late). In Mumbai `days` adds the average of each coming 24 hours: three for NO2, one for
+    PM2.5, none when the station sent fewer than `days_accuracy.needs` readings in the last 24 hours (`day_readings`). Other pollutants: the readings only. `accuracy` holds the errors measured on days the model never saw.
     The value is for the station, not for the exact point: see `distance_km`.
     """
     import asyncio

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 import warnings
 from pathlib import Path
 
@@ -102,7 +103,7 @@ def save(model: StationTrees, info: dict, path: Path) -> None:
     joblib.dump({"stations": model.stations, "hourly": model.hourly, "weekly": model.weekly, "boosters": pairs, "info": info}, path, compress=3)
 
 
-def load(path: Path) -> tuple[StationTrees, dict]:
+def load(path: Path, kind: type[StationTrees] = StationTrees) -> tuple[StationTrees, dict]:
     import lightgbm as lgb
     import xgboost as xgb
 
@@ -111,7 +112,7 @@ def load(path: Path) -> tuple[StationTrees, dict]:
         booster = xgb.XGBRegressor()
         booster.load_model(bytearray(raw))
         pairs.append((booster, lgb.Booster(model_str=text)))
-    return StationTrees(saved["stations"], pairs, saved["hourly"], saved["weekly"]), saved["info"]
+    return kind(saved["stations"], pairs, saved["hourly"], saved["weekly"]), saved["info"]
 
 
 HIGHEST = {"no2": 500, "pm25": 984, "pm10": 984, "so2": 500, "o3": 500, "co": 20000}  # ug/m3; 985 is what a stuck CPCB dust monitor sends
@@ -252,8 +253,15 @@ def main() -> None:
         print(json.dumps(forecast(model, {"model": "CPCB readings"}, readings)))
         return
     model, info = load(path)
-    days = model.history_h // 24 + 2
-    print(json.dumps(forecast(model, info, fetch_recent(model.stations.index, now, HIGHEST[args.pollutant], days))))
+    readings = fetch_recent(model.stations.index, now, HIGHEST[args.pollutant], WEEK_H // 24 + 2)
+    result = forecast(model, info, readings)
+    try:
+        from .station_days import add_days
+
+        result = add_days(result, readings, args.city, args.pollutant)
+    except Exception as exc:  # the hours ahead are still good
+        print(f"No forecast of the coming days: {exc!r}", file=sys.stderr)
+    print(json.dumps(result))
 
 
 if __name__ == "__main__":
