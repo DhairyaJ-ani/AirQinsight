@@ -25,7 +25,7 @@
   - [Backend Setup (FastAPI)](#backend-setup-fastapi)
   - [Frontend Setup (Next.js)](#frontend-setup-nextjs)
 - [6. Sample Data Catalog](#6-sample-data-catalog)
-- [7. Automated Testing Suite (911 Tests)](#7-automated-testing-suite-911-tests)
+- [7. Automated Testing Suite (978 Tests)](#7-automated-testing-suite-978-tests)
 - [8. API Reference](#8-api-reference)
 - [9. Regulatory & Scientific Grounding](#9-regulatory--scientific-grounding)
 - [10. Companion Documentation](#10-companion-documentation)
@@ -202,7 +202,7 @@ AirQinsight/
 ├── ARCHITECTURE.md                # System architectural blueprint & subsystem portal
 ├── SYSTEM_ARCHITECTURE.md         # Comprehensive technical architecture specification (470+ lines)
 ├── REQUIREMENTS_FULFILMENT.md     # Requirements traceability matrix (46/54 verified)
-├── SAMPLE_DATA_AND_TEST_CASES.md  # Detailed catalog of sample datasets and 911 tests
+├── SAMPLE_DATA_AND_TEST_CASES.md  # Detailed catalog of sample datasets and 978 tests
 │
 ├── backend/                       # Python FastAPI Backend & ML Engine
 │   ├── pyproject.toml             # Python build configuration and dependencies (uv)
@@ -228,7 +228,7 @@ AirQinsight/
 │   │   ├── pollutant_samples/     # 305 daily GeoTIFFs (PM2.5, PM10, SO2, O3, CO)
 │   │   ├── cpcb_stations.csv      # 550+ CPCB CAAQMS station coordinates across India
 │   │   └── cpcb_mumbai.csv        # Mumbai in-situ ground monitoring observations
-│   └── tests/                     # Comprehensive test suite (911 automated pytest tests)
+│   └── tests/                     # Comprehensive test suite (978 automated pytest tests)
 │
 └── frontend/                      # Next.js 16 (React 19) Geospatial Web Application
     ├── package.json               # Frontend dependencies & scripts
@@ -365,9 +365,9 @@ AirQ Insight comes pre-packaged with genuine, verified satellite and atmospheric
 
 ---
 
-## 7. Automated Testing Suite (911 Tests)
+## 7. Automated Testing Suite (978 Tests)
 
-The backend features an automated test suite containing **911 tests** that run in about two minutes.
+The backend features an automated test suite containing **978 tests** that run in about two minutes.
 
 ### Running All Tests
 
@@ -408,10 +408,23 @@ It starts a small Kubernetes cluster on your computer: nginx in front, three cop
 Any copy can answer any question, because chats are in Redis (`REDIS_URL`), not in one copy's memory. It is a demo, not public hosting: there is no sign-in.
 
 ```bash
-cd backend && uv run python scripts/simulate_users.py --users 30 --site http://localhost:8080 --api http://localhost:8080
+deploy/users.sh    # 30 simulated users (k6) and 2 real browsers; the first run downloads the k6 image, about 360 MB
 ```
 
-Scripts act as an officer, a researcher, a city planner, a resident and a journalist, go through the pages and check the answers. They test the software, not its use for people.
+Scripts act as an officer, a researcher, a city planner, a resident and a journalist. They open 9 pages, send the requests those pages send, and check
+every answer; the browsers also render the pages and ask the chat a question. They test the software, not its use for people.
+
+Measured on one Mac, 2 January 2027, second run of each, 894 requests, none wrong:
+
+| | 1 copy | 3 copies |
+|---|---|---|
+| backend answers per second | 20.5 | 30.5 |
+| typical answer | 0.25 s | 0.02 s |
+| slowest answer | 4.3 s | 2.6 s |
+
+The first run after a start is slower: 15.7 answers per second with 3 copies, the slowest 7 s. All users ask about the same day, which is then
+in memory: the first what-if on a day nobody has opened yet takes longer, up to 14 s when 30 users open ten such days at once. On the version before the last speed-up, with one of
+three copies shut down during a run, and in another run stopped by force, no request failed; the slowest answers took 18 and 16 s.
 
 ---
 
@@ -459,7 +472,7 @@ AirQ Insight adheres to the **Central Pollution Control Board (CPCB) National Am
 
 - 📐 **[SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md):** 470+ lines of complete architectural specifications, mathematical formulations, and component designs.
 - 🗺️ **[ARCHITECTURE.md](ARCHITECTURE.md):** Architectural summary blueprint and navigation portal.
-- 📊 **[SAMPLE_DATA_AND_TEST_CASES.md](SAMPLE_DATA_AND_TEST_CASES.md):** Detailed guide to all sample data rasters, ground station datasets, and the 911 automated test cases.
+- 📊 **[SAMPLE_DATA_AND_TEST_CASES.md](SAMPLE_DATA_AND_TEST_CASES.md):** Detailed guide to all sample data rasters, ground station datasets, and the 978 automated test cases.
 - ✅ **[REQUIREMENTS_FULFILMENT.md](REQUIREMENTS_FULFILMENT.md):** Comprehensive requirements audit (46 fulfilled, 7 partially fulfilled, 1 planned).
 
 ---

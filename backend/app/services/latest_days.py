@@ -424,10 +424,10 @@ def _started() -> None:
 
 def forget() -> None:
     """Drops what the app keeps in memory about the stored days."""
-    from app.services import flight_service, map_picture, site_evidence, upload_data
+    from app.services import flight_service, map_picture, simulator_service, site_evidence, upload_data
     from ml_engine.report import station_check, station_hours
 
-    for cached in (site_evidence._days, site_evidence._mixing_height, upload_data.plume_day, upload_data.hourly_wind,
+    for cached in (site_evidence._days, site_evidence._mixing_height, upload_data._stored_day, simulator_service._load_surface_map, upload_data.plume_day, upload_data.hourly_wind,
                    flight_service.simulator_targets, map_picture.map_png, station_check._stored, station_hours._store, station_hours._pair,
                    station_hours.pm25_days, station_hours.seasons):
         cached.cache_clear()
@@ -435,6 +435,7 @@ def forget() -> None:
 
 def warm() -> None:
     """Works out what the pages ask first on the day they open on, so that the first visitor does not wait for it."""
+    from app.agent import rewrite
     from app.services import site_evidence, upload_data
 
     if day := upload_data.default_date():
@@ -443,6 +444,10 @@ def warm() -> None:
         site_evidence.limit_check(lat, lon, day, None)
         site_evidence.cell_drivers(lat, lon, day)
         upload_data.point_forecast(lat, lon, day)
+    rewrite.spelling("")  # loads the chat's language model; after the maps, as both at once can crash a Mac (two OpenMP libraries)
+
+
+LOW_PRIORITY = [] if os.name == "nt" else ["nice", "-n", "10"]  # Windows has a flag for it instead, see watch()
 
 
 def watch() -> None:
@@ -457,7 +462,7 @@ def watch() -> None:
                 warm()
             if (child is None or child.poll() is not None) and due():
                 with open(_log_file(), "ab") as out:  # a process of its own at low priority: the pages stay quick
-                    child = subprocess.Popen([sys.executable, "-m", "app.services.latest_days"], cwd=BACKEND, stdout=out, stderr=out,
+                    child = subprocess.Popen([*LOW_PRIORITY, sys.executable, "-m", "app.services.latest_days"], cwd=BACKEND, stdout=out, stderr=out,
                                              creationflags=getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0))
         except Exception:
             log.exception("The check for new satellite days failed")

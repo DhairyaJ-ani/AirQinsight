@@ -193,7 +193,7 @@ ANSWERS: dict[str, str] = {
     ),
     "faq:about": (
         "**AirQ Insight turns satellite maps and station readings into evidence that a person can act on.**\n\n"
-        "**The problem:** most places have no air monitor. Of the 25 Mumbai neighbourhoods I know, 9 have no CPCB station within 2 km. An officer still has to decide where to look first.\n\n"
+        "**The problem:** most places have no air monitor. Of the 25 Mumbai neighbourhoods I know, 9 have no CPCB station with usable NO₂ readings within 2 km. An officer still has to decide where to look first.\n\n"
         "**What is different:** other tools mostly show how bad the air is. I put together a case file for one place and day: what was measured, which sites to check, what speaks against them, "
         "what a cut would change, and a note that an officer can sign. I also say when I do not know.\n\n"
         "**UN goals:** [11.6](https://sdgs.un.org/goals/goal11), cleaner air in cities, and [3.9](https://sdgs.un.org/goals/goal3), fewer illnesses and deaths from polluted air.\n\n"

@@ -11,11 +11,12 @@ from datetime import datetime, timedelta
 from urllib.parse import quote
 
 import numpy as np
+import pandas as pd
 
 from app.agent import places
 from app.agent.parser import CITY_BBOXES
 from app.services import case_service, site_evidence, upload_data
-from ml_engine.report import accuracy, station_hours
+from ml_engine.report import accuracy, station_check, station_hours
 from ml_engine.report import references as ref
 
 MIN_OTHERS = 5  # other stations needed to speak of the whole city
@@ -25,9 +26,22 @@ ESTIMATED_FROM = "2026-10-01"  # NASA GEOS-CF has no mixing height from here on,
 DEWEATHER = "weather normalisation"
 
 
+def _measured(date: str) -> pd.DataFrame:
+    """``accuracy.pairs()``; for a day after them, their last period goes on with the newer station days, which have no map value to compare."""
+    d = accuracy.pairs()
+    last = d["date"].max()
+    if date <= last:
+        return d
+    s = station_check.stations().set_index("sensor_id")
+    new = pd.DataFrame([{"sensor_id": i, "date": day, "cpcb_ugm3": v, "station": s.at[i, "name"], "lat": s.at[i, "lat"], "lon": s.at[i, "lon"]}
+                        for (i, day), v in station_check._stored().items() if day > last and i in station_hours._store()[0]])
+    d = pd.concat([d[d["period"] == d.loc[d["date"].idxmax(), "period"]], new]).assign(period=f"since November {last[:4]}")
+    return d.sort_values(["sensor_id", "date"])
+
+
 def _departure(sensor: int, date: str) -> dict | None:
     """How far a station and the rest of the city were from their own usual level (median of the same Nov-Dec period) on one day."""
-    d = accuracy.pairs()
+    d = _measured(date)
     period = d.loc[d["date"] == date, "period"]
     if period.empty:
         return None
@@ -60,7 +74,7 @@ def _weather(date: str) -> dict[str, tuple[float, int, int]]:
 
 def _focus(place: str, bbox: str, date: str) -> tuple[dict | None, bool]:
     """(the station the questions are about, whether it stands for the named neighbourhood): the nearest one, or the city's highest that day."""
-    d = accuracy.pairs()[lambda p: p["date"] == date]
+    d = _measured(date)[lambda p: p["date"] == date]
     if place in places.PLACES:
         measured = [s for s in places.stations(place) if s["sensor_id"] in set(d["sensor_id"])]
         if not measured:
@@ -136,18 +150,22 @@ def _link(key: str) -> str:
 
 def start(place: str, bbox: str, date: str) -> list[str]:
     """Markdown lines; empty without a stored map or station reading to start from."""
-    if date not in upload_data.available_dates() or date not in set(accuracy.pairs()["date"]):  # newest days: no stored readings yet
+    measured = set(_measured(date)["date"])
+    if date not in upload_data.available_dates():
         return []
+    if date not in measured:  # the newest maps come before the readings
+        return [f"**No CPCB station has a full day of readings stored for {date} yet**, so there is nothing measured to start from. The newest day with readings is {max(measured)}: ask about that one."] if date > max(measured) else []
     station, named = _focus(place, bbox, date)
     if station is None:
-        return [f"**No CPCB station within {places.NEAR_KM:.0f} km of {place} reported on {date}.** There is only our estimate for it, so the first step is a place that was measured, or a measurement of your own."] if named else []
+        return [f"**No usable CPCB reading within {places.NEAR_KM:.0f} km of {place} on {date}.** There is only our estimate for it, so the first step is a place that was measured, or a measurement of your own."] if named else []
     dep, weather, score = _departure(station["sensor_id"], date), _weather(date), accuracy.score_of(date)
     where = station["station"].split(",")[0]
     lines = [f"**Station in focus:** {where}" + (f", {station['km']:.1f} km away" if named else ", the highest in the area that day"), "", "**Before you use these values**"]
     if dep:
-        lines.append(f"- **Measured:** {dep['value']:.0f} µg/m³ (daily mean). **Our map at the same spot:** {dep['map']:.0f}. Use the measured one.")
+        estimate = "Our map of this day has not been compared with the stations yet." if math.isnan(dep["map"]) else f"**Our map at the same spot:** {dep['map']:.0f}. Use the measured one."
+        lines.append(f"- **Measured:** {dep['value']:.0f} µg/m³ (daily mean). {estimate}")
     lines += [f"- **Error of the map:** RMSE {score['rmse']} µg/m³, correlation between places {score['match_places']}. It cannot rank neighbourhoods.",
-              "- **What is missing:** only November and December of 2025 and 2026, so no annual or seasonal claim. The satellite passes once a day, near 13:30.", "", "**1. Why are these values coming?**"]
+              f"- **What is missing:** only November and December of 2025 and 2026{' and the newest days' if date > accuracy.pairs()['date'].max() else ''}, so no annual or seasonal claim. The satellite passes once a day, near 13:30.", "", "**1. Why are these values coming?**"]
     if dep:
         kind = ("close to its usual level, so there is no unusual day to explain here" if abs(dep["change"]) < NOTABLE else
                 "**mostly city-wide**: the other stations moved the same way" if _city_wide(dep) else
@@ -208,7 +226,7 @@ def data_file(place: str, date: str) -> tuple[bytes, str]:
     (no2, no2_others), (pm, pm_others) = (station_hours._pair(sensor, p) or (none, none) for p in ("no2", "pm25"))
     hourly = ([(datetime.fromisoformat(d) + timedelta(hours=h)).strftime("%Y-%m-%d %H:%M"), *(float(a[i, h]) for a in (no2, no2_others, pm, pm_others))]
               for i, d in enumerate(stored) for h in range(24))
-    pairs = accuracy.pairs()[lambda d: d["sensor_id"] == sensor].sort_values("date")
+    pairs = pd.concat([accuracy.pairs(), _measured(max(stored))]).drop_duplicates(["sensor_id", "date"])[lambda d: d["sensor_id"] == sensor].sort_values("date")
     dates, _, u, v = site_evidence._history()
     at, heights = {d: i for i, d in enumerate(dates)}, {}
     for period in {upload_data.period_dir(d) for d in pairs["date"]}:

@@ -1,3 +1,4 @@
+import asyncio
 from datetime import datetime, timezone
 from pathlib import Path
 import re
@@ -28,10 +29,8 @@ async def list_users(supabase: Client) -> List[UserListItem]:
         HTTPException(500): If the database query fails.
     """
     try:
-        response = (
-            supabase.table("profiles")
-            .select("id, email, full_name, role, is_blocked, created_at")
-            .execute()
+        response = await asyncio.to_thread(
+            supabase.table("profiles").select("id, email, full_name, role, is_blocked, created_at").execute
         )
         rows = response.data or []
     except Exception:
@@ -74,8 +73,8 @@ async def block_user(
     """
     # Verify the target user exists
     try:
-        check = (
-            supabase.table("profiles").select("id").eq("id", target_user_id).single().execute()
+        check = await asyncio.to_thread(
+            supabase.table("profiles").select("id").eq("id", target_user_id).single().execute
         )
         if not check.data:
             raise HTTPException(status_code=404, detail="User not found")
@@ -85,7 +84,7 @@ async def block_user(
         raise HTTPException(status_code=404, detail="User not found")
 
     try:
-        supabase.table("profiles").update({"is_blocked": block}).eq("id", target_user_id).execute()
+        await asyncio.to_thread(supabase.table("profiles").update({"is_blocked": block}).eq("id", target_user_id).execute)
     except Exception:
         raise HTTPException(status_code=500, detail="Failed to update user status")
 
@@ -153,7 +152,8 @@ async def upload_dataset(
     storage_path = f"{dataset_type}/{clean_filename}"
 
     try:
-        supabase.storage.from_("datasets").upload(
+        await asyncio.to_thread(
+            supabase.storage.from_("datasets").upload,
             path=storage_path,
             file=file_content,
             file_options={"content-type": file.content_type or "application/octet-stream"},
@@ -162,7 +162,7 @@ async def upload_dataset(
         raise HTTPException(status_code=500, detail="Failed to upload file to storage")
 
     try:
-        supabase.table("raster_catalog").insert(
+        row = supabase.table("raster_catalog").insert(
             {
                 "title": filename,
                 "resolution_type": "COARSE",
@@ -170,7 +170,8 @@ async def upload_dataset(
                 "uploaded_by": admin_user_id,
                 "observation_date": datetime.now(timezone.utc).isoformat(),
             }
-        ).execute()
+        )
+        await asyncio.to_thread(row.execute)
     except Exception:
         raise HTTPException(status_code=500, detail="Failed to catalog uploaded dataset")
 

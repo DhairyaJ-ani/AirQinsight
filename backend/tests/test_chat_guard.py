@@ -10,6 +10,7 @@ import pytest
 from app.agent import guard
 from app.agent.docx_parser import parse_docx
 from app.agent.graph import run_agent
+from app.agent.parser import parse_intent
 from app.services import case_service
 from ml_engine.env import offline
 from ml_engine.ingestion import gee
@@ -151,3 +152,30 @@ def test_a_station_pattern_needs_both_years():
     andheri = station_hours.seasons(12236408)
     assert [y["year"] for y in andheri] == [2025, 2026] and all(y["above"] >= 20 and y["evening"] > 1.5 * y["midday"] for y in andheri)
     assert "In short" not in "\n".join(case_service.brief("Ghatkopar", "2025-11-23")["lines"])  # above the others in one year only
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("question, case", [
+    ("Where should I check first near Worli on 23 Nov 2025, and why?", True),
+    ("Where in Worli would you check first?", True),
+    ("Where should we send an inspector near Worli?", True),
+    ("Worli me pehle kahan check kare?", True),
+    ("वरळीत आधी कुठे तपासावे?", True),
+    ("Where can I check the air quality in Worli?", False),
+    ("Where should I check my asthma first near Worli?", False),
+    ("Where should the drone look first near Worli?", False),
+    ("Where should I check first in Worli today?", False),  # no map of today yet: the station's history
+    ("Where should I check first for PM2.5 in Worli?", False),  # case files are about NO2
+    ("Where should I check first, Worli or Andheri?", False),
+    ("Where should I check first in Mumbai?", False),
+])
+async def test_where_to_check_first_opens_the_case_file_of_one_place(question, case):
+    out = await parse_intent({"user_query": question, "history": []})
+    assert bool(out.get("case_asked")) is case
+    assert not case or out["location"] == "Worli"
+
+
+@pytest.mark.asyncio
+async def test_where_to_check_first_keeps_the_place_and_day_of_before():
+    out = await parse_intent({"user_query": "Where should I check first?", "history": [], "location": "Worli", "observation_date": "2025-11-23"})
+    assert out["case_asked"] and (out["location"], out["observation_date"]) == ("Worli", "2025-11-23")

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -62,11 +63,12 @@ def _find_run(target_date: str, bbox: tuple[float, float, float, float]) -> tupl
     return min(runs, key=lambda r: not r.name.startswith("files_")), date
 
 
+@lru_cache(maxsize=16)
 def _load_surface_map(run_dir: Path, date: str) -> tuple[np.ndarray, GridSpec, bool, np.ndarray | None]:
     """(ground-level NO2 in µg/m³, its grid, estimated, residents per cell) of a stored map.
 
     ``estimated``: clouds hid the whole area, so the map rests on the pipeline's gap-filled column only.
-    Residents are None when the run has no population map."""
+    Residents are None when the run has no population map. Shared by all requests, so the arrays cannot be changed."""
     with xr.open_dataset(run_dir / "coarse_raw.nc", engine="h5netcdf") as raw:
         estimated = not np.isfinite(raw["no2"].sel(time=date).values).any()
     with xr.open_dataset(run_dir / "no2_surface_fine.nc", engine="h5netcdf") as ds:
@@ -77,6 +79,9 @@ def _load_surface_map(run_dir: Path, date: str) -> tuple[np.ndarray, GridSpec, b
         with xr.open_dataset(run_dir / "static_fine.nc", engine="h5netcdf") as static:
             if "population" in static:
                 people = people_per_cell(static, grid)
+    for shared in (field, people):
+        if isinstance(shared, np.ndarray):
+            shared.flags.writeable = False
     return field, grid, estimated, people
 
 

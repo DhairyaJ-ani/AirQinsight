@@ -121,3 +121,46 @@ def test_whole_days_of_station_readings_join_the_stored_ones(home, monkeypatch):
         for f in home.glob("*.csv"):
             f.unlink()
         latest_days.forget()
+
+
+def test_a_new_days_reading_reaches_the_case_file_and_the_research_start(home):
+    """They used to look only at the days compared with the map, and denied readings that the app had."""
+    import io
+    import zipfile
+
+    from app.services import case_service, research_service
+    from ml_engine.report import accuracy, station_hours
+
+    day, empty = "2026-12-30", "2027-01-01"
+    try:
+        arr, t, _ = upload_data.read_day("2026-12-19")
+        (home / "NO2").mkdir()
+        (home / "NO2" / "run.txt").write_text("latest_none")
+        for d in (day, empty):
+            (home / "NO2" / f"no2_raw_coarse_{d}.tif").write_bytes(upload_data.as_tif(arr, t))
+        rows = [(s, 90 + i % 3) for i, s in enumerate(station_hours._store()[0])]
+        pd.DataFrame([{"sensor_id": s, "date": day, "no2": v} for s, v in rows]).to_csv(home / "stations_no2_daily.csv", index=False)
+        pd.DataFrame([{"date": day, "hour": h, "sensor_id": s, "no2": v + h % 2, "pm25": 50} for s, v in rows for h in range(24)]).to_csv(home / "stations.csv", index=False)
+        latest_days.forget()
+        measured = "\n".join(case_service.brief("Worli", day)["lines"])
+        assert "No usable CPCB reading" not in measured and case_service.TEXT["en"]["over"] in measured
+        box = case_service.places.area("Worli")["bbox"]
+        text = "\n".join(research_service.start("Worli", box, day))
+        assert "**Measured:** 9" in text and "not been compared" in text and "since November 2026" in text and " nan" not in text
+        assert f"newest day with readings is {day}" in research_service.start("Mumbai", "72.77,18.88,73.12,19.32", empty)[0]
+        days = zipfile.ZipFile(io.BytesIO(research_service.data_file("Worli", day)[0])).read("days.csv").decode()
+        assert f"\n{day},9" in days and "\n2025-11-2" in days and "nan" not in days
+        assert "Our map at the same spot" in "\n".join(research_service.start("Worli", box, accuracy.pairs()["date"].max()[:8] + "19"))
+    finally:
+        for f in home.glob("*.csv"):
+            f.unlink()
+        latest_days.forget()
+
+
+def test_the_updater_runs_at_low_priority_here():
+    import os
+    import subprocess
+    import sys
+
+    out = subprocess.run([*latest_days.LOW_PRIORITY, sys.executable, "-c", "import os; print(os.nice(0))"], capture_output=True, text=True)
+    assert int(out.stdout) >= min(os.nice(0) + 10, 19)

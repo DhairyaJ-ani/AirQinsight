@@ -17,6 +17,23 @@ def test_city_names_are_whole_words_and_the_longest_wins():
     assert "location" not in rule_based_parse("Puneet wants a map")
 
 
+@pytest.mark.parametrize("question,place", [
+    ("Worli ka AQI kitna ho gaya", "Worli"),  # "ho gaya" = has become, not the city in Bihar
+    ("NO2 near Pali Hill Mumbai on 23 Nov 2025", "Mumbai"),
+    ("pollution on Agra Road in Mumbai", "Mumbai"),
+    ("pollution kam ho gaya kya", None),
+    ("NO2 in Gaya", "Gaya"),
+])
+def test_our_places_win_over_cities_that_share_a_word(question, place):
+    assert (rule_based_parse(question).get("location") or "").split(",")[0] == (place or "")
+
+
+def test_a_marathi_what_if_is_a_scenario():
+    from app.agent.specialists import _WHAT_IF
+
+    assert _WHAT_IF.search("जर वाहतूक बंद केली तर काय होईल")
+
+
 def test_a_question_with_two_tasks_runs_both():
     parsed = rule_based_parse("Show the hotspots and a forecast for Mumbai")
     assert parsed["intent"] == "multi_task" and parsed["tasks"] == ["forecast", "hotspot"]
