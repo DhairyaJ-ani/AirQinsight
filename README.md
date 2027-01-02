@@ -1,6 +1,6 @@
 # 🌍 AirQ Insight: Satellite-Based Air Quality Downscaling & Environmental Decision Support
 
-[![Tests](https://img.shields.io/badge/Tests-1074%20Passed-brightgreen.svg)](SAMPLE_DATA_AND_TEST_CASES.md)
+[![Tests](https://img.shields.io/badge/Tests-1098%20Passed-brightgreen.svg)](SAMPLE_DATA_AND_TEST_CASES.md)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688.svg?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
 [![Next.js](https://img.shields.io/badge/Next.js-16.3-black.svg?logo=next.js&logoColor=white)](https://nextjs.org)
 [![React](https://img.shields.io/badge/React-19.0-61DAFB.svg?logo=react&logoColor=black)](https://react.dev)
@@ -25,7 +25,7 @@
   - [Backend Setup (FastAPI)](#backend-setup-fastapi)
   - [Frontend Setup (Next.js)](#frontend-setup-nextjs)
 - [6. Sample Data Catalog](#6-sample-data-catalog)
-- [7. Automated Testing Suite (1074 Tests)](#7-automated-testing-suite-1074-tests)
+- [7. Automated Testing Suite (1098 Tests)](#7-automated-testing-suite-1098-tests)
 - [8. API Reference](#8-api-reference)
 - [9. Regulatory & Scientific Grounding](#9-regulatory--scientific-grounding)
 - [10. Companion Documentation](#10-companion-documentation)
@@ -202,7 +202,7 @@ AirQinsight/
 ├── ARCHITECTURE.md                # System architectural blueprint & subsystem portal
 ├── SYSTEM_ARCHITECTURE.md         # Parts, models, data flow and live feed
 ├── REQUIREMENTS_FULFILMENT.md     # Requirements traceability matrix (46/54 verified)
-├── SAMPLE_DATA_AND_TEST_CASES.md  # Detailed catalog of sample datasets and 1074 tests
+├── SAMPLE_DATA_AND_TEST_CASES.md  # Detailed catalog of sample datasets and 1098 tests
 │
 ├── backend/                       # Python FastAPI Backend & ML Engine
 │   ├── pyproject.toml             # Python build configuration and dependencies (uv)
@@ -229,7 +229,7 @@ AirQinsight/
 │   │   ├── pollutant_samples/     # 555 daily GeoTIFFs (PM2.5, PM10, SO2, O3, CO)
 │   │   ├── cpcb_stations.csv      # 550+ CPCB CAAQMS station coordinates across India
 │   │   └── cpcb_mumbai.csv        # Mumbai in-situ ground monitoring observations
-│   └── tests/                     # Comprehensive test suite (1074 automated pytest tests)
+│   └── tests/                     # Comprehensive test suite (1098 automated pytest tests)
 │
 ├── edge/                          # Mobile air-quality unit: Raspberry Pi logger, wiring and first drive survey
 │
@@ -368,9 +368,9 @@ AirQ Insight comes pre-packaged with genuine, verified satellite and atmospheric
 
 ---
 
-## 7. Automated Testing Suite (1074 Tests)
+## 7. Automated Testing Suite (1098 Tests)
 
-The backend features an automated test suite containing **1074 tests** that run in about two minutes.
+The backend features an automated test suite containing **1098 tests** that run in about two minutes.
 
 ### Running All Tests
 
@@ -477,7 +477,7 @@ AirQ Insight adheres to the **Central Pollution Control Board (CPCB) National Am
 
 - 📐 **[SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md):** Parts, models, data flow, live feed and security.
 - 🗺️ **[ARCHITECTURE.md](ARCHITECTURE.md):** Architectural summary blueprint and navigation portal.
-- 📊 **[SAMPLE_DATA_AND_TEST_CASES.md](SAMPLE_DATA_AND_TEST_CASES.md):** Detailed guide to all sample data rasters, ground station datasets, and the 1074 automated test cases.
+- 📊 **[SAMPLE_DATA_AND_TEST_CASES.md](SAMPLE_DATA_AND_TEST_CASES.md):** Detailed guide to all sample data rasters, ground station datasets, and the 1098 automated test cases.
 - ✅ **[REQUIREMENTS_FULFILMENT.md](REQUIREMENTS_FULFILMENT.md):** Comprehensive requirements audit (46 fulfilled, 8 partially fulfilled).
 
 ---

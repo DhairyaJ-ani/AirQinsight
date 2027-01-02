@@ -1,5 +1,5 @@
 """Papers and laws the reports and the chat point to. Each paper was looked up in the DOI register (Crossref) and each
-law read at the linked text on 1 January 2027; nothing here is fetched while the app runs."""
+law read at the linked text on 2 January 2027, the Air and Motor Vehicles Acts also in India Code's 2026 text; nothing here is fetched while the app runs."""
 
 from __future__ import annotations
 
@@ -147,11 +147,11 @@ LAWS: list[tuple[str, str, dict[str, tuple[str, str]]]] = [
         "en": ("Give directions, including closure", "Central Government, or whoever it has delegated this to (s. 23)"),
         "hi": ("निर्देश देना, जिसमें बंद कराना शामिल है", "केंद्र सरकार, या जिसे उसने यह अधिकार सौंपा हो (धारा 23)"),
         "mr": ("निर्देश देणे, त्यात बंद करणे येते", "केंद्र सरकार, किंवा ज्याला तिने हा अधिकार सोपवला आहे (कलम 23)")}),
-    ("Motor Vehicles Act 1988, s. 190(2)", "https://cag.gov.in/uploads/media/Mvact1988-20200726065650.pdf", {
+    ("Motor Vehicles Act 1988, s. 190(2)", "https://indiacode.gov.in/act/2bbbcc40-38f1-4b15-ae94-646b85db4ee7", {
         "en": ("Act against vehicles that break the air-pollution standard", "Traffic police, transport department"),
         "hi": ("वायु प्रदूषण मानक तोड़ने वाले वाहनों पर कार्रवाई", "यातायात पुलिस, परिवहन विभाग"),
         "mr": ("वायुप्रदूषण मानक मोडणाऱ्या वाहनांवर कारवाई", "वाहतूक पोलीस, परिवहन विभाग")}),
-    ("Motor Vehicles Act 1988, s. 115", "https://cag.gov.in/uploads/media/Mvact1988-20200726065650.pdf", {
+    ("Motor Vehicles Act 1988, s. 115", "https://indiacode.gov.in/act/2bbbcc40-38f1-4b15-ae94-646b85db4ee7", {
         "en": ("Restrict vehicles on a road or in an area. Its grounds are public safety or convenience, so take legal advice first", "State Government or authorised authority"),
         "hi": ("किसी सड़क या क्षेत्र में वाहनों पर रोक। इसका आधार जन सुरक्षा या सुविधा है, इसलिए पहले कानूनी सलाह लें", "राज्य सरकार या अधिकृत प्राधिकारी"),
         "mr": ("रस्त्यावर किंवा भागात वाहनांवर निर्बंध. याचा आधार सार्वजनिक सुरक्षा किंवा सोय आहे, म्हणून आधी कायदेशीर सल्ला घ्या", "राज्य सरकार किंवा अधिकृत प्राधिकरण")}),

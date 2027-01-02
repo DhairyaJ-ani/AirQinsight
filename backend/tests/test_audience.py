@@ -67,6 +67,7 @@ def test_every_law_has_three_languages_and_every_link_is_https():
     for _, link, words in ref.LAWS:
         assert link.startswith("https://") and set(words) == {"en", "hi", "mr"}
     assert all(p[5].startswith("https://") for p in ref.PAPERS.values())
+    assert not any("Mvact1988" in link for _, link, _ in ref.LAWS)  # the text from before the 2019 and 2026 amendments
 
 
 def _text(pdf: bytes) -> str:

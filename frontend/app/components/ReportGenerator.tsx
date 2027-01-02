@@ -513,7 +513,7 @@ function healthAdvice(level: number): string {
   if (level <= 80)
     return 'Above the WHO guideline: children, older adults and people with asthma or heart disease should limit long or strenuous outdoor exercise near busy roads; others can continue normally.';
   if (level <= 180)
-    return 'Unhealthy: sensitive groups should avoid outdoor exertion; everyone should reduce time near traffic, keep windows on the road side closed at rush hour, and consider a well-fitted mask outdoors.';
+    return 'Unhealthy: sensitive groups should avoid outdoor exertion; everyone should reduce time near traffic, and keep windows on the road side closed at rush hour. Masks do not stop NO₂, because it is a gas.';
   return 'Hazardous: stay indoors where possible, avoid all outdoor exercise, keep asthma medication at hand, and follow local health alerts.';
 }
 

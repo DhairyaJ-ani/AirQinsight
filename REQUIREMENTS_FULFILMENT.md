@@ -2,7 +2,7 @@
 
 *Version: 2.1.0*  
 *Audit Date: 2026-10-13*  
-*Audit Status: Verified against Repository Code, 1074 Automated Tests & Production Builds*  
+*Audit Status: Verified against Repository Code, 1098 Automated Tests & Production Builds*  
 *Companion Document: [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md)*
 
 ---
@@ -402,7 +402,7 @@ This plain-English guide explains AirQ Insight's core capabilities for environme
 
 #### `NFR-007`: Test Suite Coverage & Regression Prevention
 - **Status:** **Fulfilled**
-- **Evidence:** 1074 automated backend tests passing (in `backend/tests` and `backend/ml_engine`).
+- **Evidence:** 1098 automated backend tests passing (in `backend/tests` and `backend/ml_engine`).
 - **Verification:** `uv run pytest tests/ ml_engine/tests ml_engine/forecasting/tests -q` exited with 0.
 
 #### `NFR-008`: Modular Code Extensibility

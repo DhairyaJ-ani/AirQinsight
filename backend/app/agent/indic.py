@@ -135,7 +135,7 @@ ANSWERS: dict[str, dict[str, str]] = {
             "सबसे ज़्यादा कमी यातायात के उपायों से आती है। ये जगहें अलग-अलग हैं, इसलिए इन्हें जोड़ा नहीं जा सकता। यह मॉडल है, मापा हुआ नतीजा नहीं।\n\nस्रोत: [MPCB के लिए NEERI और IIT Bombay](https://www.mpcb.gov.in/sites/default/files/inline-files/Final_SA%20%26%20EI%20Report_Mumbai.pdf), दिसंबर 2023, तालिका 6.1 और 6.3।"
         ),
         "faq:grap": (
-            "**GRAP के तय चरण 1 से 4 दिल्ली और आसपास के लिए हैं।** मुंबई के लिए मुझे कोई \"चरण 3\" नहीं मिला।\n\n**मुंबई में BMC इलाके के हिसाब से कदम उठाती है** (नवंबर-दिसंबर 2025 की ख़बरें):\n"
+            "**GRAP के तय चरण 1 से 4 दिल्ली और आसपास के लिए हैं।** मुंबई के लिए मुझे कोई \"चरण 3\" नहीं मिला।\n\n**मुंबई में BMC इलाके के हिसाब से कदम उठाती है** (नवंबर 2025 की ख़बरें):\n"
             "- आयुक्त ने कहा कि GRAP-4 के सभी उपाय मुंबई पर लागू नहीं होते।\n- **पहले:** पानी का छिड़काव, सड़कों की सफ़ाई, और नियम तोड़ने वाली बेकरी, इकाइयों और निर्माण स्थलों पर कार्रवाई।\n"
             "- **AQI 200 से ऊपर बना रहे तो:** सबसे खराब इलाकों में निर्माण बंद। दिसंबर 2024 में बोरीवली पूर्व और भायखला में लगभग एक हफ़्ते के लिए।\n- इन ख़बरों में कारों पर रोक या स्कूल बंद होने की बात नहीं है।\n\n"
             "**आज क्या लागू है, यह मैं नहीं देख सकता।** BMC से पूछ लें।\n\nSources: [Free Press Journal, 24 Nov 2025](https://www.freepressjournal.in/mumbai/mumbai-news-mazgaon-records-aqi-above-300-bmc-likely-to-implement-complete-ban-on-construction-activities-under-grap-iv), [News On AIR, 12 Nov 2025](https://www.newsonair.gov.in/delhi-enters-severe-pollution-stage-caqm-imposes-strict-stage-iii-grap-measures)"
@@ -245,7 +245,7 @@ ANSWERS: dict[str, dict[str, str]] = {
             "सर्वाधिक घट वाहतुकीच्या उपायांमुळे होते. ही ठिकाणे वेगवेगळी आहेत, म्हणून बेरीज करता येत नाही. हे मॉडेल आहे, मोजलेला निकाल नाही.\n\nस्रोत: [MPCB साठी NEERI आणि IIT Bombay](https://www.mpcb.gov.in/sites/default/files/inline-files/Final_SA%20%26%20EI%20Report_Mumbai.pdf), डिसेंबर 2023, तक्ता 6.1 आणि 6.3."
         ),
         "faq:grap": (
-            "**GRAP चे ठरलेले टप्पे 1 ते 4 दिल्ली आणि आसपासच्या भागासाठी आहेत.** मुंबईसाठी मला \"टप्पा 3\" सापडला नाही.\n\n**मुंबईत BMC भागानुसार पावले उचलते** (नोव्हेंबर-डिसेंबर 2025 च्या बातम्या):\n"
+            "**GRAP चे ठरलेले टप्पे 1 ते 4 दिल्ली आणि आसपासच्या भागासाठी आहेत.** मुंबईसाठी मला \"टप्पा 3\" सापडला नाही.\n\n**मुंबईत BMC भागानुसार पावले उचलते** (नोव्हेंबर 2025 च्या बातम्या):\n"
             "- GRAP-4 चे सर्व उपाय मुंबईला लागू होत नाहीत, असे आयुक्तांनी सांगितले.\n- **आधी:** पाण्याची फवारणी, रस्त्यांची सफाई, आणि नियम मोडणाऱ्या बेकरी, कारखाने व बांधकामांवर कारवाई.\n"
             "- **AQI 200 च्या वर राहिला तर:** सर्वात वाईट भागांत बांधकाम बंद. डिसेंबर 2024 मध्ये बोरिवली पूर्व आणि भायखळा येथे सुमारे एक आठवडा.\n- या बातम्यांत गाड्यांवर बंदी किंवा शाळा बंद असल्याचा उल्लेख नाही.\n\n"
             "**आज काय लागू आहे ते मी पाहू शकत नाही.** BMC ला विचारा.\n\nSources: [Free Press Journal, 24 Nov 2025](https://www.freepressjournal.in/mumbai/mumbai-news-mazgaon-records-aqi-above-300-bmc-likely-to-implement-complete-ban-on-construction-activities-under-grap-iv), [News On AIR, 12 Nov 2025](https://www.newsonair.gov.in/delhi-enters-severe-pollution-stage-caqm-imposes-strict-stage-iii-grap-measures)"

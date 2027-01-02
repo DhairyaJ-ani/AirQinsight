@@ -246,7 +246,7 @@ ANSWERS: dict[str, str] = {
     ),
     "faq:grap": (
         "**GRAP's fixed stages 1 to 4 belong to Delhi and the area around it.** The Commission for Air Quality Management decides them there. I found no \"stage 3\" for Mumbai.\n\n"
-        "**In Mumbai the BMC acts area by area.** From press reports of November and December 2025:\n"
+        "**In Mumbai the BMC acts area by area.** From press reports of November 2025:\n"
         "- The commissioner said that not all GRAP-4 measures apply to Mumbai.\n"
         "- **First:** water misting, deep cleaning of roads, and action against polluting bakeries, units and building sites that break the rules.\n"
         "- **If the AQI stays above 200:** building work stops in the worst areas. In December 2024 that was Borivali East and Byculla, for about a week.\n"
