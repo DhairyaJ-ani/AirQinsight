@@ -1,3 +1,5 @@
+import asyncio
+
 from fastapi import Depends, HTTPException, Request
 from fastapi.security import OAuth2PasswordBearer
 
@@ -62,13 +64,13 @@ async def get_current_user(request: Request, token: str | None = Depends(oauth2_
     supabase = get_supabase()
 
     try:
-        response = (
+        query = (
             supabase.table("profiles")
             .select("id, email, full_name, role, is_blocked, created_at")
             .eq("id", user_id)
             .single()
-            .execute()
         )
+        response = await asyncio.to_thread(query.execute)  # over the internet: other users must not wait for it
         profile = response.data
     except Exception:
         raise HTTPException(status_code=401, detail="User not found")

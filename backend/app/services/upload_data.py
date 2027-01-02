@@ -94,20 +94,29 @@ def covers(bbox: tuple[float, float, float, float]) -> bool:
     return b.left <= (bbox[0] + bbox[2]) / 2 <= b.right and b.bottom <= (bbox[1] + bbox[3]) / 2 <= b.top
 
 
-def _run_day(name: str, date: str, y: np.ndarray, x: np.ndarray):
-    """The day of ``name`` (a file of the model run on the uploaded NO2 days) at the cell centres ``y``/``x``; None
-    without that run or day."""
+@lru_cache(maxsize=48)
+def _stored_day(name: str, date: str):
+    """One day of a file of the model run on the uploaded NO2 days, shared by all requests: do not change it. LookupError
+    without that run or day, which is not remembered."""
     import xarray as xr
 
     from ml_engine.service import _files_run_dir
 
     path = _files_run_dir(period_dir(date)) / name
     if not path.exists():
-        return None
+        raise LookupError(f"No stored {name} for {date}")
     with xr.open_dataset(path, engine="h5netcdf") as ds:
         if date not in ds.time.dt.strftime("%Y-%m-%d").values:
-            return None
-        return ds.sel(time=date).squeeze().sel(y=y, x=x, method="nearest").load()
+            raise LookupError(f"{date} is not in {name}")
+        return ds.sel(time=date).squeeze().load()
+
+
+def _run_day(name: str, date: str, y: np.ndarray, x: np.ndarray):
+    """``_stored_day`` at the cell centres ``y``/``x`` (a copy); None without that run or day."""
+    try:
+        return _stored_day(name, date).sel(y=y, x=x, method="nearest")
+    except LookupError:
+        return None
 
 
 def cell_centres(t: rasterio.Affine, shape: tuple[int, int]) -> tuple[np.ndarray, np.ndarray]:
@@ -130,16 +139,9 @@ def fill_clouds(arr: np.ndarray, t: rasterio.Affine, date: str, pollutant: str =
 
 def fine_day(date: str) -> tuple[np.ndarray, rasterio.Affine] | None:
     """The day's NO2 column (umol/m2) on the ~250 m grid, made by the three-model ensemble; None without a stored run."""
-    import xarray as xr
-
-    from ml_engine.service import _files_run_dir
-
-    path = _files_run_dir(period_dir(date)) / "no2_column_fine.nc"
-    if not path.exists():
-        return None
-    with xr.open_dataset(path, engine="h5netcdf") as ds:
-        day = ds["no2_column_fine"].sel(time=date).load() if date in ds.time.dt.strftime("%Y-%m-%d").values else None
-    if day is None:
+    try:
+        day = _stored_day("no2_column_fine.nc", date)["no2_column_fine"]
+    except LookupError:
         return None
     x, y = day.x.values, day.y.values
     dx, dy = (x[-1] - x[0]) / (len(x) - 1), (y[-1] - y[0]) / (len(y) - 1)

@@ -1,4 +1,7 @@
+import asyncio
 from datetime import datetime, timezone
+
+from app.dependencies import DEMO_USER
 
 
 async def log_activity(
@@ -20,14 +23,17 @@ async def log_activity(
         action: A short string identifying the action (e.g. 'LOGIN').
         details: Optional arbitrary dict stored as JSONB on the row.
     """
+    if user_id == DEMO_USER["id"]:  # no account behind it: the database refuses the row
+        return
     try:
-        supabase_client.table("user_activity_logs").insert(
+        row = supabase_client.table("user_activity_logs").insert(
             {
                 "user_id": user_id,
                 "action": action,
                 "details": details,
                 "created_at": datetime.now(timezone.utc).isoformat(),
             }
-        ).execute()
+        )
+        await asyncio.to_thread(row.execute)  # over the internet: other users must not wait for it
     except Exception as exc:
         print(f"[activity_service] Failed to log activity '{action}' for user {user_id}: {exc}")

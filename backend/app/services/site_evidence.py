@@ -15,10 +15,12 @@ from pathlib import Path
 
 import numpy as np
 import rasterio
+import xarray as xr
 
 from app.services import upload_data
 from app.services.pois_service import CACHE_DIR, _emitting
 from ml_engine.report.texts import DRIVER
+from ml_engine.service import _files_run_dir
 
 USUALLY = 0.65  # share of clear days that makes a pattern
 CLEARLY = 0.05  # this far from the limits of a pattern, it is clear
@@ -55,7 +57,7 @@ def _history() -> tuple[list[str], np.ndarray, np.ndarray, np.ndarray]:
         return z["dates"].tolist(), z["no2"].astype(float), z["u10"], z["v10"]
 
 
-@functools.lru_cache(maxsize=2)
+@functools.lru_cache(maxsize=8)  # more than there are periods: with fewer, every request worked them all out again
 def _mixing_height(period: Path) -> dict[str, float] | None:
     """Mean over the city on each day of one uploaded period (they differ in source, so they are not mixed); None
     without the stored model run."""
@@ -64,10 +66,13 @@ def _mixing_height(period: Path) -> dict[str, float] | None:
     dates = [d for d in upload_data.available_dates() if upload_data.period_dir(d) == period]
     if len(dates) < MIN_DAYS:
         return None
-    days = [upload_data._run_day("coarse_raw.nc", d, y, x) for d in dates]
-    if any(d is None for d in days):
+    path = _files_run_dir(period) / "coarse_raw.nc"
+    if not path.exists():
         return None
-    return {d: float(day["blh"].mean()) for d, day in zip(dates, days)}
+    with xr.open_dataset(path, engine="h5netcdf") as ds:
+        heights = ds["blh"].sel(y=y, x=x, method="nearest").load()
+    stored = dict(zip(heights.time.dt.strftime("%Y-%m-%d").values.tolist(), heights.values))
+    return {d: float(np.nanmean(stored[d])) for d in dates} if stored.keys() >= set(dates) else None
 
 
 def _median(values: np.ndarray) -> float:

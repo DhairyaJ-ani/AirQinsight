@@ -89,6 +89,7 @@ data:
   nginx.conf: |
     events {}
     http {
+      log_format copy 'copy=$upstream_addr $status $request_time $request_uri';  # which copy answered, for deploy/users.sh
       resolver kube-dns.kube-system.svc.cluster.local valid=2s ipv6=off;
       # every copy of the backend; any of them can answer any question, so no sticky sessions
       upstream backend {
@@ -108,6 +109,7 @@ data:
         proxy_set_header X-Forwarded-For 127.0.0.1;
         location ~ ^/(api|files|health|docs|openapi\.json) {
           proxy_pass http://backend;
+          access_log /dev/stdout copy;
           add_header X-Served-By $upstream_addr always;
         }
         location / { proxy_pass http://frontend:3000; }
